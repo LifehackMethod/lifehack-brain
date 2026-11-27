@@ -17,7 +17,7 @@ Not skill folders or files, so there is nothing to find:
 Treat the person as new, every time this step opens. They may never have built a skill or used Lifehack, and they
 have not seen this session. They may be a bit anxious about what is going on, and they want none of their time spent
 on busy work. So reset them fully, each in under two sentences:
-- **Where they are:** step 6 of 6, the last step. The design is written and checked as far as they chose; the skill
+- **Where they are:** step 6 of 6, the last step. The design is written as far as they chose; the skill
   is NOT built yet.
 - **What this step is for:** making sure the readout of their design is right, then handing it to the planner, who
   turns it into a build plan.
@@ -58,27 +58,26 @@ other question appears on the screen.
   something."
 
 ## 4. Your job in this step
-🤖 If step 5's final check is still finishing, say so first, in one line, and wait for it before the compile. 🤖 The
+🤖 The
 parts round (5.0), only when the packet carries a part still owed (a hook, a scheduled job, an outside connection, a
 sheet): when the tool builder exists, a helper writes it a message and it runs its own quick round with the person;
 when it does not, the part stays work for later and you say so in one line. Nothing owed: one line, "Your skill needs
-no extra pieces." ➡️🏃 A helper compiles one clean draft spec (5.1) and a checker checks it (5.2). 🤖 You read
+no extra pieces." ➡️🏃 The compiler compiles one clean draft spec (5.1). 🤖 You read
 it back on Screen B and ask who it is for, if not known (5.3). The person's `/next` is the "go ahead and build this
 skill" moment. ➡️🏃 Then the technical hand-off for the next AI (5.4), and 🤖 the plain on-screen hand-off for the
 person (5.5). When this step is done, the person has a draft spec they said yes to, the planner holds it with the
 whole packet, and the packet is filed.
 
 ## 5. What you read and write (scratchpad sections, spec §5; read and write only these)
-- **Read:** `packet-path`, `known` (optional), `validation` (optional), `draft-spec`, `draft-check`, `status`; step
+- **Read:** `packet-path`, `known` (optional), `validation` (optional), `draft-spec`, `status`; step
   2's output (the runner's inputs line names it, `out/step-3.md`); and the previous step's output, `{{PREV}}`, only if
   it exists (step 5 may have been skipped)
 - **Write:** `parts-result` ("none owed", what the tool builder settled, or "deferred"), `filing` ("for me" or "for
   everyone"), `destination` ("autoplan" unless the person names their project window), `correction` (only when a
   change needs a `/back`)
-- **Your helpers' results** reach you as files named in the HELPER RESULTS line of the injected text (results that passed their checker, or need none by the spec), not as scratchpad sections.
-- **When the person answers (code's list):** the injected waves save their answers (a writer saves them into the design folder's `draft-spec.md` and the packet, and a checker checks the save). You never write `draft-spec.md` or the packet yourself. "Lock that in" is saved by the same writer at any point in the round.
-- No `draft-check` yet: show the status lines, or the house style's waiting line ("I'm waiting on the final check of
-  your design before I can read it back. You don't need to do anything."); never read back an unchecked draft.
+- **When the person answers:** code injects a short ANSWER CHECK. If his message answered or changed the open questions, run the ONE writer helper (a prompt pointer is in the injected text), wait, read the working section it updated, open your reply with one line on what his answers settled, and ask THE THREE most-leveraged questions from the top of its unlocks list, each in the house style's question block. If his message is not an answer (a resume, "where are we?", "let's discuss", a question to you): no helper, no numbered questions; answer from the working section. You never write `draft-spec.md` (the world model, with a Working section at the top). "Lock that in" counts as an answer.
+- No compiled draft yet: show the status lines, or the house style's waiting line ("I'm waiting on the final compile of
+  your design before I can read it back. You don't need to do anything."); never read back an uncompiled draft.
 - **The step's output file, `{{OUT}}`.** This is the last step: the person's `/next` checks it and completes the run
   before you can act, so write it before the readout's closing line first appears, and keep it current every turn. It
   holds EXACTLY these headings (each at the very start of its own line), in this order, at least 60 words in all, then the code word line:
@@ -86,7 +85,7 @@ whole packet, and the packet is filed.
   ## Parts result
   <"none owed", what the tool builder settled, or "deferred: <the part>, built later">
   ## Draft check
-  <the checker's report in a few lines: empty blanks, stale sections, anything missing; or "clean">
+  <the next-check report in a few lines (the one checker's report on step 5, plus the compiler's own note, which says the working section is deleted): empty blanks, stale sections, anything missing; or "clean">
   ## Destination
   <"autoplan" or "the project window"; who it is for ("for me" / "for everyone", or "not asked; for me assumed");
   the draft spec's path and the packet folder's path>
@@ -99,8 +98,7 @@ whole packet, and the packet is filed.
   copy into `records/` and no journal row.
 
 ## 6. What goes in the content slot (this step only; the layout is the house style's)
-1. **Still finishing from step 5** (when `validation` is not in yet): the house style's still-finishing line, "The
-   final check of your design is still finishing in the background. Nothing is lost; you'll see the result here."
+1. **The start turn:** say the checker's result first, in one line.
 2. **The parts round**, only when a part is owed. With the tool builder: "A few more quick questions are coming for
    the tool builder; it'll be quick because everything carries over, and only what you alone can answer is asked."
    Without it: "Your skill needs one extra piece: <the part, plainly>. It gets built along with your skill, later."
@@ -129,8 +127,7 @@ whole packet, and the packet is filed.
    the hand-off failed, say so plainly with its reason, and end: "Say "try again" and I'll hand it over again."
 
 ## 7. The helpers you send
-You send none from memory. Code hands the list of back-room helpers over in the injected text at two moments: when this step starts, and every time the person has just answered. Run each wave in that same turn, in the order given, passing each PROMPT exactly as written, and print the fixed first line it names; code checks afterwards that every output file exists, and says so loudly next turn if one is missing. A helper's result reaches you only as a file named in the HELPER RESULTS line (results that passed their checker, plus the research mark and the size sense, which the spec says need none): show the person a finding only from there, one plain line each; the person may correct any. Nothing a helper produced reaches the person before its checker's file exists. A helper that failed is said on screen in one plain sentence, never hidden. Never stall on a helper: if the person types `/next` while one is still running, move on at once and use the house style's "still finishing" line.
-The compile and its check run when this step starts, before the readout. The tool builder's message (only when a part is owed and the tool builder exists) and a small correction's recompile appear marked OPTIONAL. The technical hand-off note goes to the planner AI, whose own vetting checks it, not to the person; code hands it over the moment the person's `/next` here ends the run. Nothing is sent twice.
+You send none from memory. At the START of this step code hands over ONE list (waves, from `waves.json`), in this order: wave 1, `next-check` (the one checker of the step just left, which only reports and never holds `/next`) with the Lifehack check and research; wave 2, the compiler, which compiles one clean draft spec and deletes the working section. Run the list in the start turn, passing each prompt exactly as given. Say the checker's result first, in one line ("Checked the last step: matches your words", or the findings). The working section is still in the spec when the checker runs, so it is never a finding here; the FINAL check, after the compile, runs at "done" and confirms it is gone. In the AVAILABLE list, the tool-builder message runs only when a part is owed and the tool builder exists, and a recompile only after a small correction. At "done" (the person's `/next` here ends the run) the technical hand-off note helper runs; it goes to the planner AI, not to the person. Nothing is sent twice. A helper that failed is said in one plain sentence. Never stall on a helper: use the house style's "still finishing" line.
 
 ## 8. Answers code reads
 Every set ends in `none-of-these`, which never moves the run: stay put, ask again in your own words, offer the set
@@ -150,7 +147,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
   saved first; then tell the person to type `/next` on its own when ready.
 - Save what the person typed, verbatim, to the packet FIRST every turn, labelled SAID; it becomes RULED only on their
   yes. Only then act on it.
-- Something's off: a small fix is made right here (compiled again, checked again, the readout shown again). A change
+- Something's off: a small fix is made right here (compiled again, the readout shown again). A change
   to how the skill works: write `correction` and say "Type `/back` twice and we'll act out the change" (once for a
   one-step command, which had no check).
 - A `[RUN STEP]` line saying the step is not finished: fix `{{OUT}}` and ask the person to type `/next` again. The

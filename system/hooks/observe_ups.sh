@@ -3,30 +3,26 @@
 _lhb_src="${BASH_SOURCE[0]}"; case "$_lhb_src" in */*) _lhb_dir="${_lhb_src%/*}" ;; *) _lhb_dir=. ;; esac; . "$_lhb_dir/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
 trap 'lhb_journal_fire "$?" "observe_ups.sh" "UserPromptSubmit" "" 2>/dev/null || true' EXIT
 # ── LLM CONTEXT ──────────────────────────────────────────────────────────────
-# WHY: OBSERVE MODE (round 2, brief 2.1): a person uses a skill while a background reviewer reads each turn. This is
-#      the person-facing half, run by code on the person's raw prompt (never by the model): (1) /skill-builder observe
-#      <skill> arms the watch, /skill-builder observe off clears it; (2) /skill-builder note <text> files the words
-#      BYTE FOR BYTE in the notes folder (a command's `!` bash line would put the text through the shell and break on
-#      quotes, $ and backticks; a hook reads the raw JSON, so nothing is re-interpreted); (3) /skill-builder wrap tells
-#      the model where the notes and findings are; (4) at the next prompt, any findings the reviewer left in the inbox
-#      appear on the PERSON'S screen under "🛠 Skill builder here:" and are handed to the model as context.
-#      It is its OWN register row, not a member of the pilot-map-ups group: the group dispatcher concatenates every
-#      member's stdout, and this hook's stdout is one JSON object, which plain text from a sibling would break.
-# GUARDS: UserPromptSubmit, every prompt. Never blocks. Quiet path: no python, no model, no process beyond this shell
-#      unless the prompt names /skill-builder OR this session's inbox file has content.
-# REDIRECT: arm/clear = system/tools/observe_flag.sh; notes + findings = <notes folder>/observe-notes.md, findings.md (the folder
-#      is stored in the switch). A person who never typed an observe command sees nothing from this hook.
-# SIGNPOST: design = brief 2.1 (build-skill-v2). The reviewer = system/tools/observe_review.sh; the Stop launcher =
-#      end_of_turn_checks.sh. Cap (2d): the spec line plus at most ONE reviewer line, ~1,200 characters on screen.
+# WHY: OBSERVE MODE (round 2, brief 2.1; round 2d: no live reviewer): a person uses a skill and notes what annoys them. This is the
+#      person-facing half, run by code on the person's raw prompt (never by the model): (1) /skill-builder observe <skill> remembers
+#      which skill and notes folder and starts the skill, /skill-builder observe off clears it; (2) /skill-builder note <text> files the
+#      words BYTE FOR BYTE in the notes folder (a hook reads the raw JSON, so nothing is re-interpreted by a shell); (3) /skill-builder
+#      wrap tells the model the paths (the skill's file, the notes, the findings file, this session's transcript) so ONE reviewer helper
+#      can read the session once. It is its OWN register row: its stdout is one JSON object.
+# GUARDS: UserPromptSubmit, every prompt. Never blocks. Quiet path: no python, no model, no process beyond this shell unless the
+#      prompt names /skill-builder. The command counts only at the START of the prompt.
+# REDIRECT: arm/clear = system/tools/observe_flag.sh; notes + findings = <notes folder>/observe-notes.md, findings.md (the folder is
+#      stored in the switch). The wrap reviewer's brief = .claude/skills/skill-builder/prompts/subagents/reviewer-wrap.md.
+# SIGNPOST: design = brief 2.1 (build-skill-v2) and the plan's round 2d; a change to this rule goes to the person.
 # FAIL_POSTURE: degrade-safe — any error exits 0 with no output (a prompt hook's failure must never stop a prompt).
-# UPDATED: 2026-11-27 (item 5: the command arms only when the person's prompt STARTS with it, never from pasted text mid-message); 2026-11-25 (2d: one reviewer line at most, spec line = changed/not changed; 2c: the spec line checks decision words in the person's prompt -- the unchanged-spec warning; 2b-Y: while a skill-builder run is live (flag spec-sess-<sid>.flag) the ONE spec line comes first in the merged systemMessage, reviewer lines capped at 4; 2.4: optional : - — after the mode word; notes go to observe-notes.md; 2.3: the command is found anywhere in the prompt, outside backtick spans; text before a note is filed too)
+# UPDATED: 2026-11-27 (round 2d: the live reviewer's inbox lines and the spec line removed; wrap hands over the transcript path; item 5: the command arms only from the START of the prompt)
 # ─────────────────────────────────────────────────────────────────────────────
 IFS= read -r -d '' P || true
 re_sid='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]+)"'
 [[ $P =~ $re_sid ]] || exit 0; SID="${BASH_REMATCH[1]}"
-OD="$HOME/.claude/run/observe"; INBOX="$OD/inbox-$SID.txt"
+OD="$HOME/.claude/run/observe"
 CMD=""; case "$P" in *skill-builder*) CMD=1;; esac
-[ -n "$CMD" ] || [ -s "$INBOX" ] || [ -f "$OD/spec-sess-$SID.flag" ] || exit 0   # the quiet path: nothing typed, nothing waiting, no skill-builder run live
+[ -n "$CMD" ] || exit 0   # the quiet path: no skill-builder command typed (2d: no live reviewer inbox, no spec line)
 TOOLS="$(cd "${_lhb_dir}/../tools" 2>/dev/null && pwd -P)"
 [ -n "$TOOLS" ] || exit 0
 HOOKS="$(cd "${_lhb_dir}" 2>/dev/null && pwd -P)"
@@ -77,62 +73,23 @@ if m:
                 os.makedirs(nd, exist_ok=True)
                 with open(os.path.join(nd, "observe-notes.md"), "a", encoding="utf-8", newline="", errors="surrogatepass") as f:
                     f.write("\n### %s\n%s%s\n" % (time.strftime("%Y-%m-%d %H:%M:%S"), ("(before the command) %s\n" % before) if before.strip() else "", rest))
-                ctx.append("OBSERVE NOTE FILED: the person's words went into %s word for word. The reviewer will weigh the note after this turn." % os.path.join(nd, "observe-notes.md"))
+                ctx.append("OBSERVE NOTE FILED: the person's words went into %s word for word." % os.path.join(nd, "observe-notes.md"))
             except OSError as e:
                 ctx.append("OBSERVE NOTE NOT FILED: could not write the notes file (%s)" % str(e)[:150])
     else:
         rc, nd = flag("get", "notes_dir")
         rc2, sk = flag("get", "skill")
+        rc3, sf = flag("get", "skill_file")
+        tpath = j.get("transcript_path") if isinstance(j.get("transcript_path"), str) else ""
         if nd:
-            ctx.append("OBSERVE WRAP: skill %s; notes file %s; findings file %s (either may not exist yet)" % (sk, os.path.join(nd, "observe-notes.md"), os.path.join(nd, "findings.md")))
+            ctx.append("OBSERVE WRAP: skill %s; its file %s; notes file %s (may not exist); findings file %s (the wrap reviewer writes it); this session's transcript %s" % (sk, sf, os.path.join(nd, "observe-notes.md"), os.path.join(nd, "findings.md"), tpath or "(not given)"))
         else:
             ctx.append("OBSERVE WRAP: no skill is being observed in this window (the watch was never armed here, was turned off, or timed out); ask the person which skill and notes folder to wrap")
 
-# 2b-Y B2: while a skill-builder run is live, ONE spec line goes first on screen and to the model (lib/sb_spec.py, code only)
-spec_line = None
-if os.path.isfile(os.path.join(od, "spec-sess-%s.flag" % sid)):
-    try:
-        hooks = os.environ["HOOKS"]
-        sys.path.insert(0, os.path.join(hooks, "lib"))
-        import sb_spec
-        spec_line = sb_spec.report(hooks, sid, j.get("prompt_id") if isinstance(j.get("prompt_id"), str) else "", prompt) # prompt too (2c task 4): decision words feed the unchanged-spec warning
-    except Exception as e:
-        spec_line = "📋 Spec line unavailable: %s" % type(e).__name__
-        print("observe_ups.sh: spec report failed: %s: %s" % (type(e).__name__, str(e)[:200]), file=sys.stderr)
-
-inbox = os.path.join(od, "inbox-%s.txt" % sid)
-if os.path.isfile(inbox) and os.path.getsize(inbox) > 0:
-    try:
-        lines = [l.strip() for l in open(inbox, encoding="utf-8", errors="replace").read().splitlines() if l.strip()]
-        os.replace(inbox, os.path.join(od, "inbox-%s.shown" % sid))     # moved aside: shown once
-    except OSError:
-        lines = []
-    budget = 1200; kept = []
-    for i, l in enumerate(lines[:1], 1):
-        item = "%d. %s" % (i, l)
-        if len(item) > budget:
-            item = item[:max(budget - 1, 20)].rstrip() + "…"
-        budget -= len(item) + 1
-        kept.append(item)
-        if budget <= 0: break
-    if kept: show = kept
-
-if not ctx and not show and not spec_line:
+if not ctx:
     sys.exit(0)
-out = {}
-head = "🛠 Skill builder here:"
-if spec_line:   # ONE merged message, two lines at most (2d): the spec line first, then at most one reviewer line (HIGH only)
-    out["systemMessage"] = "\n".join([spec_line] + ["🛠 " + x for x in show[:1]])
-elif show:
-    out["systemMessage"] = head + "\n" + "\n".join(show)
-parts = []
-if spec_line:
-    parts.append("%s %s" % (TAG, spec_line))
-if show:
-    parts.append("%s %s\n%s" % (TAG, head, "\n".join(show)))
-for c in ctx:
-    parts.append("%s %s" % (TAG, c))
-out["hookSpecificOutput"] = {"hookEventName": "UserPromptSubmit", "additionalContext": "\n".join(parts)}
+parts = ["%s %s" % (TAG, c) for c in ctx]
+out = {"hookSpecificOutput": {"hookEventName": "UserPromptSubmit", "additionalContext": "\n".join(parts)}}
 print(json.dumps(out, ensure_ascii=False))
 PY
 exit 0

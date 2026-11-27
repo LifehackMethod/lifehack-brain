@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """prompt_sections.py — the prompt-section check.
 
-CALLER: run by skill-builder 2.1's checker (checker-step-prompts) after the
+CALLER: run by a skill-builder step after the
 step-prompt-drafter helper writes one draft per agreed step, and again whenever
 a step prompt under prompts/ is edited. Usage:
 

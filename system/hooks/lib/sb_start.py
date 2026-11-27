@@ -9,12 +9,11 @@ the model sees the message. If it cannot start, the model is told one line and m
 WHAT: detect(prompt) -> (mode, arg): mode is None (not about the skill builder), "other" (observe / note / wrap: owned by
 observe_ups.sh, this code does nothing), "normal" (the interview), or "catchup". begin() starts or resumes the run and
 returns the lines to inject. catchup() starts a fresh run in an existing design folder from the step files already
-written. per_turn() is the one-line run state for every later prompt (plus, from lib/sb_spec.py, the code-made bars, a bar mismatch and
-the files read last turn, and, from lib/sb_waves.py, the ANSWER-moment wave list: the back-room helpers the AI runs in the turn).
+written. per_turn() is the one-line run state for every later prompt (plus, from lib/sb_spec.py, the code-made bars and a bar mismatch, and, from lib/sb_waves.py, the short ANSWER CHECK: run ONE writer helper if
+his message answered the open questions, none if not; the AI decides).
 begin()/catchup() also create the draft spec shell and flag the session for the spec reporter. handover() is the START-moment wave
 list for a step that has just begun (called by the mover after /next and /back; begin() adds it for a fresh or resumed run).
-after_move() prepares the next catch-up step file. The background writer is gone (2c): code hands over the list, the AI runs the
-waves in the turn, code checks the receipts at Stop.
+after_move() prepares the next catch-up step file. Round 2d: no receipts, no answer-moment list; code hands over the START list and the ANSWER CHECK, the AI runs what applies.
 Every function returns lines to print; none raises (a failure is a NO RUN line). Nothing here writes a run record,
 a pass, a person line or a handover: only stage_runner.py does that.
 """
@@ -53,7 +52,7 @@ MODE_WORDS = ("observe", "note", "wrap")
 # ITEM 5 (2026-11-27): observe / note / wrap count ONLY when the person's prompt STARTS with the command (leading whitespace
 # trimmed; the plugin form too). The same pattern as system/hooks/observe_ups.sh, so the two never disagree.
 _MODE_LEAD = re.compile(r"\s*/(?:[A-Za-z0-9_-]+:)?skill-builder[ \t]+(observe|note|wrap)(?:[ \t]*[:\-\u2014][ \t\r\n]*|[ \t\r\n]+|$)")
-_CMD = re.compile(r"(?:^|(?<=\s))/(?:[A-Za-z0-9_-]+:)?skill-builder(?![A-Za-z0-9_-])(?P<rest>[^\n]*)")
+_LEAD = re.compile(r"\s*/(?:[A-Za-z0-9_-]+:)?skill-builder(?![A-Za-z0-9_-])(?P<rest>[^\n]*)")   # the command, at the START of the message only
 
 
 def _blank(prompt):
@@ -64,31 +63,25 @@ def _blank(prompt):
 
 
 def detect(prompt):
-    """(mode, arg). An observe/note/wrap command at the START of the prompt wins ("other"); a mode word mentioned anywhere else
-    (pasted or quoted text) is ignored altogether, never routed to observe and never to the normal job; then catch-up; then the normal job."""
+    """(mode, arg). Round 2d: a command counts ONLY at the START of the person's message (leading whitespace trimmed; the plugin form
+    too; a command shown in code is blanked first). An observe/note/wrap command wins ("other": observe_ups.sh owns it); then
+    catch-up; then the normal job. The same words pasted, quoted or mid-message are just text: None, nothing starts or resumes."""
     if not isinstance(prompt, str) or "skill-builder" not in prompt:
         return None, ""
     if _MODE_LEAD.match(prompt):
         return "other", ""
-    scan = _blank(prompt)
-    found = []
-    for m in _CMD.finditer(scan):
-        rest = prompt[m.start("rest"):m.end("rest")].strip()
-        first = (rest.split() or [""])[0].lower().rstrip(":-—")
-        found.append((first, rest))
-    if not found:
+    m = _LEAD.match(_blank(prompt))
+    if not m:
         return None, ""
-    found = [(first, rest) for first, rest in found if first not in MODE_WORDS]   # a pasted mode mention is nothing
-    if not found:
-        return None, ""
-    for first, rest in found:
-        if first in ("catch-up", "catchup"):
-            return "catchup", rest.split(None, 1)[1].strip() if len(rest.split(None, 1)) > 1 else ""
-    rest = found[0][1]
+    rest = prompt[m.start("rest"):m.end("rest")].strip()
+    first = (rest.split() or [""])[0].lower().rstrip(":-\u2014")
+    if first in MODE_WORDS:
+        return None, ""   # a mode word with no separator after it is not the command
+    if first in ("catch-up", "catchup"):
+        return "catchup", rest.split(None, 1)[1].strip() if len(rest.split(None, 1)) > 1 else ""
     tok = (rest.split() or [""])[0]
     # a skill name is a kebab word with a hyphen (monthly-budget); any other word is just speech ("/skill-builder to ...")
-    name = tok if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", tok) else ""
-    return "normal", name
+    return "normal", tok if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", tok) else ""
 
 
 def _plug(hooks):
@@ -210,6 +203,13 @@ def active_run(stage_runner, hooks, cwd, sid):
     return None
 
 
+def _empty_holding(wd):
+    """A holding run nobody has used: no step output yet and none of his words logged. It never wins over a real unfinished run
+    (fix 7) and is never offered."""
+    return (os.path.basename(os.path.normpath(wd)).startswith("_holding-") and not glob.glob(os.path.join(wd, "out", "step-*.md"))
+            and not os.path.isfile(os.path.join(wd, "turns.md")))
+
+
 def _run_dir(stage_runner, wd):
     found = stage_runner.find_run(wd)
     if not found:
@@ -240,8 +240,8 @@ def handover(stage_runner, hooks, wd, sid, pid):
 
 
 def per_turn(stage_runner, hooks, cwd, sid, pid="", prompt="", tp=""):
-    """The run state for a later prompt while a skill-builder run is live; [] otherwise. Carries the bars and, when the person has
-    just answered (a prompt that is not a slash command), the ANSWER-moment wave list."""
+    """The run state for a later prompt while a skill-builder run is live; [] otherwise. Carries the bars and, for a prompt that is not
+    a slash command, the ANSWER CHECK."""
     try:
         a = active_run(stage_runner, hooks, cwd, sid)
         if not a:
@@ -254,7 +254,13 @@ def per_turn(stage_runner, hooks, cwd, sid, pid="", prompt="", tp=""):
             out.append("per-turn bars unavailable: %s" % type(e).__name__)
             print("sb_start.py: per-turn bars failed: %s: %s" % (type(e).__name__, str(e)[:200]), file=sys.stderr)
         if pid and isinstance(prompt, str) and prompt.strip() and not prompt.lstrip().startswith("/"):
-            out += waves_lines(stage_runner, hooks, a[0], a[1], sid, pid, "answer", prompt, tp)
+            try:   # 2d: keep his words and the window's last reply, then the one short ANSWER CHECK (the AI decides; no list, no receipts)
+                import sb_spec
+                import sb_waves
+                sb_spec.log_turn(a[0], pid, prompt, tp)
+                out += sb_waves.answer_text(_plug(hooks), hooks, a[0], _run_dir(stage_runner, a[0]), sid, pid)
+            except Exception as e:
+                print("sb_start.py: answer check failed: %s: %s" % (type(e).__name__, str(e)[:200]), file=sys.stderr)
         return out
     except Exception:
         return []
@@ -342,6 +348,8 @@ def unfinished_runs(stage_runner, hooks, brain, sid, limit=40):
             when = os.path.getmtime(os.path.join(run_dir, "record.jsonl"))
         except OSError:
             when = 0
+        if _empty_holding(wd) or (when and time.time() - when > STALE_DAYS * 86400):
+            continue   # 2d: an unused placeholder, or a run left more than two weeks ago, drops off the list (never deleted)
         item = {"wd": wd, "name": _design_name(wd), "step": None, "total": None, "damaged": False, "updated": False,
                 "holding": os.path.basename(wd).startswith("_holding-"), "when": when}
         rc, st = _status(hooks, wd, sid)
@@ -375,6 +383,7 @@ def unfinished_runs(stage_runner, hooks, brain, sid, limit=40):
     return real or out
 
 
+STALE_DAYS = 14
 DAMAGED_NOTE = "its record is damaged, so it cannot be picked up"
 UPDATED_NOTE = "the skill was updated since you started"
 
@@ -393,17 +402,17 @@ def _offer_lines(runs):
     if len(runs) == 1:
         r = runs[0]
         if r["damaged"]:
-            text = "You left off at %s, but %s. Start new? (start new)" % (_where(r), DAMAGED_NOTE)
+            text = "Start new, or pick up one you left? You left off at %s, but %s, so only: start new." % (_where(r), DAMAGED_NOTE)
         elif r.get("updated"):
-            text = "You left off at %s: %s; %s? (yes / start new)" % (_where(r), UPDATED_NOTE, _carry(r))
+            text = "Start new, or pick up one you left? You left off at %s: %s; %s? (start new / yes)" % (_where(r), UPDATED_NOTE, _carry(r))
         else:
-            text = "You left off at %s. Pick up? (yes / start new)" % _where(r)
+            text = "Start new, or pick up one you left? You left off at %s. (start new / yes, pick up)" % _where(r)
         return [ask + "[[" + text + "]]"]
     rows = []
     for i, r in enumerate(runs, 1):
         note = (" (%s)" % DAMAGED_NOTE) if r["damaged"] else ((" (%s; %s)" % (UPDATED_NOTE, _carry(r))) if r.get("updated") else "")
         rows.append("%d. %s%s" % (i, _where(r), note))
-    text = "You have %d unfinished runs, most recent first:\n%s\nType the number to pick one up, or start new." % (len(runs), "\n".join(rows))
+    text = "Start new, or pick up one you left? You have %d unfinished runs, most recent first:\n%s\nType start new, or the number to pick one up." % (len(runs), "\n".join(rows))
     return [ask + "[[" + text + "]]"]
 
 
@@ -477,7 +486,11 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
             return _fail("the skill builder's card.json was not found next to the plugin")
         notes = []
         drop_offer(sid)
-        a = None if (pick or fresh) else active_run(stage_runner, hooks, cwd, sid)
+        a = None if (pick or fresh or name) else active_run(stage_runner, hooks, cwd, sid)
+        if a and _empty_holding(a[0]):
+            _b = _brain(hooks)
+            if _b and unfinished_runs(stage_runner, hooks, _b, sid):
+                a = None   # fix 7: a stale empty placeholder must not hide the offer of a real unfinished run
         if a:
             wd = a[0]
         elif pick:
@@ -487,14 +500,19 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
             if not brain:
                 return _fail("your notes folder is not set, so there is nowhere to keep the design folder")
             base = os.path.join(brain, "drafts", "builds")
-            if not name and not fresh:
-                runs = unfinished_runs(stage_runner, hooks, brain, sid)
-                if runs:
-                    _save_offer(sid, [{k: r[k] for k in ("wd", "name", "step", "total", "damaged", "updated")} for r in runs])
-                    return _offer_lines(runs)
-            if name:
-                wd = os.path.join(base, name)
-            else:
+            runs = [] if fresh else unfinished_runs(stage_runner, hooks, brain, sid)
+            wd = ""
+            if name:   # 2d: a named skill goes straight to ITS run: the unfinished one (a packet too), else a new one in drafts/builds/<name>
+                mine = [r for r in runs if r["name"] == name]
+                if mine and (mine[0]["damaged"] or mine[0].get("updated")):
+                    runs = mine   # not straight in: the offer asks (a damaged run cannot be picked up; an updated skill asks first)
+                else:
+                    wd = mine[0]["wd"] if mine else os.path.join(base, name)
+                    runs = []
+            if runs:   # the bare command, with unfinished runs: ask, "start new" first (nothing moves until he answers)
+                _save_offer(sid, [{k: r[k] for k in ("wd", "name", "step", "total", "damaged", "updated")} for r in runs])
+                return _offer_lines(runs)
+            if not wd:
                 wd = os.path.join(base, "_holding-" + (sid or "nosession")[:8])
                 if fresh:   # an explicit start new is always a NEW run: never the folder of one already in progress
                     n = 1

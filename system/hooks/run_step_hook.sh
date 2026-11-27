@@ -75,7 +75,7 @@ try:
     import sb_start
 except Exception:
     sb_start = None
-    if "/skill-builder" in ptext and not any(w in ptext for w in ("observe", "note", "wrap")):
+    if ptext.lstrip().startswith(("/skill-builder", "/lifehack-brain:skill-builder")) and not any(w in ptext for w in ("observe", "note", "wrap")):
         print(NORUN % "the run starter could not load")
         sys.exit(0)
 sb_mode, sb_arg = sb_start.detect(ptext) if sb_start else (None, "")

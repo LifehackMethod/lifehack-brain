@@ -7,7 +7,7 @@
 #      machine-local (CLAUDE_CODE_SESSION_ID; refuses to arm without it, because the Stop and prompt hooks find the
 #      switch by the session id in their payload). TTL 8h (OBSERVE_TTL_HOURS).
 # REDIRECT: flag ~/.claude/run/observe/observe-sess-<id>.flag. Writers: the observe prompt hook (arm/clear) and the
-#      reviewer (set offset). Readers: end_of_turn_checks.sh (does the file exist), observe_review.sh, observe_ups.sh.
+#      reviewer (set offset). Readers: observe_ups.sh (round 2d: no live reviewer; the Stop step no longer reads it).
 #      Off: `clear`, `/skill-builder observe off`, or the TTL. Notes live in the PERSON'S notes folder, never the plugin.
 # SIGNPOST: key derivation, TTL and sweep live in system/hooks/lib/flag.sh. Design: brief 2.1 (build-skill-v2 project).
 # UPDATED: 2026-11-25 (new, 2.1)

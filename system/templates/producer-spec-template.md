@@ -11,6 +11,18 @@ use: "Copy to author a PRODUCER SPEC for an interactive human-in-the-loop skill.
 
 # `<SKILL-NAME>` — PRODUCER SPEC (build blueprint)
 
+## Working section: drafting only (delete this whole section when the spec is finished and made official)
+
+*Kept by the writer while the spec is being drafted; it is never part of the finished spec. His words stay in the packet (said.md, rulings.md).*
+
+Saved through: (none yet)
+
+**Open blanks and what each one unlocks** (most-unlocking first; name a blank by its place in the spec, never copy its text)
+- (none yet)
+
+**Rulings so far** (his words; each marked confirmed or not yet confirmed)
+- (none yet)
+
 Which sections apply depends on the kind of skill: §9 only for skills with tiered inputs, §10 only for multi-turn or long runs, Layer 3 only for multi-turn skills, and the ambient column of §5 only if something happens before anyone is in the room; a section that doesn't apply gets one line, "doesn't apply, because…", never a filled-in section.
 
 > **Where this sits in the stack.** `system/templates/skill-template/` scaffolds the skill's FILES

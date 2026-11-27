@@ -49,8 +49,7 @@ End with exactly one signal on its own last line:
 - `failed (<reason>)` — the plugin could not be read. The main window shows "stopped: search failed: <reason>".
 
 ## Who checks you
-The checker at 1.7 (`checker-base.md` + `checker-harness-findings.md`), confirms every
-finding exists where you say. Nothing reaches the person before it passes (L11).
+The one checker (`checker-next.md`) compares the spec with his words at the next step start; nothing else checks your output, so it is a proposal.
 
 — TEST CARD — (everything below this line is for the tester and the grader; the spawner sends the helper only the text above it)
 - **Desired result:** a "partly" verdict naming the planning skill that already exists, with real paths and

@@ -58,7 +58,7 @@ question uses the house style's question block and carries all three: *Recommend
   then the bar from code. The bar line and its footer phrase come from code; no figure from code this turn → no bar line, and the heading stays. When this turn's `RUN:` line is followed by `PAGE BAR (from code ...)` or `FIGURE (from code)` lines, print them exactly as given, never typed from memory or redrawn; a line that says unavailable or none means show no bar.
   The figure line is the output of `scripts/completion.py --spec <packet folder>/draft-spec.md`, printed as is; never
   computed by the AI.
-- **The findings come in pages, six to a page.** Once the findings checker has passed them, set up the page file:
+- **The findings come in pages, six to a page.** Once the merger has written the findings file (the FINDINGS FILE line names it), set up the page file:
   `scripts/page_bar.py init --workdir <packet folder> --section findings --label "Findings" --total <pages>`
   (the finding count divided by six, rounded up; `--reset` if the person comes back after a `/back` and the findings
   changed). Every findings page goes on screen with `current`, then the page bar is `bar`'s printed line, copied
@@ -75,15 +75,13 @@ question uses the house style's question block and carries all three: *Recommend
 First read the step count in step 3's output. **A one-step command:** send no helpers, write nothing, and show only:
 "Your skill is a single step, so it doesn't need the five-angle check; nothing is lost by skipping it. You can skip
 this: type `/next`." Otherwise, in this order, never reordered:
-1. ➡️🏃 Bring the spec up to date before anything is shown (4.0a): every ruling made so far is written in and checked. The four reviewers wait for it: the wave list holds them back until the 4.0a check has written its file (code-held).
-2. 🤖 The prep report (4.0): what is still undecided; the person decides now or lets the reviewers guess first.
-3. ➡️🏃 The four reviewers, one angle each, at the same time where possible (4.1a) → the research pass, one small
+1. 🤖 The prep report (4.0): what is still undecided; the person decides now or lets the reviewers guess first.
+2. ➡️🏃 The four reviewers, one angle each, at the same time where possible (4.1a) → the research pass, one small
    helper per open item that looking can answer (4.1b) → the rulebook proposer, always last, with those facts (4.1c)
-   → the findings checker, which verifies, merges duplicates and orders them (4.2).
-4. 🤖 The findings, up to six at a time, as many rounds as it takes (4.3). A change that needs acting out again sends
+   → the merger, which merges duplicates and orders them into the findings file (4.2).
+3. 🤖 The findings, up to six at a time, as many rounds as it takes (4.3). A change that needs acting out again sends
    the person back one step (4.4).
-5. ➡️🏃 The validation moment (4.5): the person's answers are written into the spec and the whole design is checked
-   again, most important parts first; 100% is a hope, never a demand. 🤖 Its screen (4.6).
+4. 🤖 The validation moment (4.5): the person's yes on the rulings is saved by the writer into the spec (a ruling in the spec is the writer's job); 100% is a hope, never a demand. Its screen (4.6).
 When this step is done, the person has ruled on every finding they chose to see, and knows which parts of the design
 are filled and which are still open.
 
@@ -92,8 +90,7 @@ are filled and which are still open.
   `packet-path`), `status`; step 3's output (the runner's inputs line names it, `out/step-3.md`); and the previous
   step's output, `{{PREV}}`, only if it exists (step 4 may have been skipped)
 - **Write:** `prep-decisions`, `tension-rulings` (the person's rulings, for step 4 after a `/back`)
-- **Your helpers' results** reach you as files named in the HELPER RESULTS line of the injected text (results that passed their checker, or need none by the spec), not as scratchpad sections.
-- **When the person answers (code's list):** the injected waves save their answers (a writer saves them into the design folder's `draft-spec.md` and the packet, and a checker checks the save) and, after the first answer, the five-angle check runs in order, each wave when the one before it has finished. You never write `draft-spec.md` or the packet yourself. "Lock that in" is saved by the same writer at any point in the round.
+- **When the person answers:** code injects a short ANSWER CHECK. If his message answered or changed the open questions, run the ONE writer helper (a prompt pointer is in the injected text), wait, read the working section it updated, open your reply with one line on what his answers settled, and ask THE THREE most-leveraged questions from the top of its unlocks list, each in the house style's question block. If his message is not an answer (a resume, "where are we?", "let's discuss", a question to you): no helper, no numbered questions; answer from the working section. You never write `draft-spec.md` (the world model, with a Working section at the top). "Lock that in" counts as an answer.
 - No `steps-draft` or no packet: show the status lines, or in plain words "I'm waiting on the steps we agreed"; send
   no helpers on nothing.
 - **The step's output file, `{{OUT}}`.** Write it only once the person has done real work in this step (their first
@@ -106,16 +103,13 @@ are filled and which are still open.
   <each finding shown, one line each, with the person's ruling, or "open: not yet shown" for findings they did not
   reach>
   ## Validation
-  <the validation result, the missing parts each with a best guess, "running: finishes at the start of step 6", or
-  "not run yet">
+  <the parts still missing, each with a best guess, or "not run yet">
   Code word: {{CODE}}
   ```
   If the runner hands you a new code word, change that line to it.
 
 ## 6. What goes in the content slot (this step only; the layout is the house style's)
-1. **While the spec is brought up to date:** the house style's waiting line, "I'm waiting on the design being brought
-   up to date before the check can start. You don't need to do anything." If that fails, say so plainly; the reviewers
-   never read an out-of-date design.
+1. **The start turn:** say the checker's result first, in one line, then the prep report below.
 2. **The first screen: the check explained and the prep report.** "The design is mostly written; nothing is built.
    This step is a five-angle check, so the design holds up over time and nothing is missing. Four reviewers each read
    it from one angle: is every screen clear to someone new; does the logic hold, especially where the AI hands work to
@@ -133,19 +127,17 @@ are filled and which are still open.
    "**<short name> · Optional**", one or two conversational lines on what the problem is and why it matters, then the
    *Recommendation:* (the fix), *Confidence:* and *Load-bearing:*. "Needs you" means their answer changes the design;
    "Optional" means a fix exists and the design works either way. Nothing is applied without their yes. Then the next
-   page (their "next page", or after they rule), until all are shown or they move on. After they rule on a page, the wave list saves those rulings first (the writer); show the next page once that turn's waves have run. Nothing found: "The five readers found nothing that changes the work. I
+   page (their "next page", or after they rule), until all are shown or they move on. After they rule on a page, the writer saves those rulings (the ANSWER CHECK); then show the next page. Nothing found: "The five readers found nothing that changes the work. I
    checked the screens, the logic, what gets saved, the order and Lifehack's rulebook."
 5. **A redesign that needs acting out again:** "That changes how the skill works. Type `/back` once and we'll act out
    the change." A small fix that needs no acting is made right here.
-6. **The validation screen.** "Your answers are in, and I checked the whole design." Then either "All of the
+6. **The validation screen.** "Your answers are in." Then either "All of the
    important parts are filled." or the parts still missing as the questions under `# QUESTIONS`, up to six, each with its
    recommendation, confidence, load-bearing and one line on why it matters. A missing part never blocks; it stays an
    open item with a recommendation. The footer phrase from code is the last word, and it informs, never insists.
 
 ## 7. The helpers you send
-You send none from memory. Code hands the list of back-room helpers over in the injected text at two moments: when this step starts, and every time the person has just answered. Run each wave in that same turn, in the order given, passing each PROMPT exactly as written, and print the fixed first line it names; code checks afterwards that every output file exists, and says so loudly next turn if one is missing. A helper's result reaches you only as a file named in the HELPER RESULTS line (results that passed their checker, plus the research mark and the size sense, which the spec says need none): show the person a finding only from there, one plain line each; the person may correct any. Nothing a helper produced reaches the person before its checker's file exists. A helper that failed is said on screen in one plain sentence, never hidden. Never stall on a helper: if the person types `/next` while one is still running, move on at once and use the house style's "still finishing" line.
-The spec is brought up to date and checked first (start of the step), then the person decides; the four reviewers, the research pass, the rulebook proposer and the findings checker follow in order after their first answer, each wave only when the one before it has finished. The validation waves are marked OPTIONAL: run them when the person has ruled on the last batch they want to see; if the step ends first, they run at the start of step 6. A failed reviewer, research item or proposer is run once more, then the person is told plainly.
-
+You send none from memory. At the START of this step code hands over ONE list (waves, from `waves.json`): the four reviewers, the research pass, the proposer and the merger (`tensions-check`), then `next-check`, the one checker of the step just left, which only reports and never holds `/next`. Run it in the start turn, in order, passing each prompt exactly as given. Say the checker's result first, in one line ("Checked the last step: matches your words", or the findings; if findings, run the writer helper once more with its file as extra input). The merger's output is the findings file, named in a FINDINGS FILE line. Show a finding only from that file, six at a time as pages. At the validation moment, the person's yes on the rulings is saved by the same ONE writer helper. A failed reviewer, research item or proposer is run once more, then the person is told plainly. Never stall on a helper: if the person types `/next` while one is still running, move on and use the house style's "still finishing" line.
 
 ## 8. Answers code reads
 Every set ends in `none-of-these`, which never moves the run: stay put, ask again in your own words, offer the set
@@ -156,10 +148,8 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
   and the reviewers start now
 - The findings: `more | redesign | move-on | none-of-these` · more → the next batch of up to six · redesign → the
   person types `/back` once and the change is acted out in step 4 (a small fix is made here instead) · move-on → the
-  validation runs and its screen follows; if they type `/next` instead, the step moves at once and the validation
-  finishes at the start of step 6
-- The validation: `fill-gaps | move-on | none-of-these` · fill-gaps → their answers are written in and the spec is
-  checked again · move-on → the person types `/next` (to the hand-off); a part still missing stays open with a
+  its screen follows; if they type `/next` instead, the step moves at once
+- The validation: `fill-gaps | move-on | none-of-these` · fill-gaps → their answers are written in by the writer · move-on → the person types `/next` (to the hand-off); a part still missing stays open with a
   recommendation and never blocks
 - On a repeat after a `/back`, a full or targeted rerun of the reviewers is your judgment.
 
@@ -181,7 +171,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
   seen; "can't tell" is the answer. L5, L7
 - Ask what you could look up, or ask again what the person has already said. L12
 - Describe later steps beyond one line: "Next, I read the finished design back to you and hand it on."
-- Show a finding its checker has not passed, or more than six at a time, or duplicates left unmerged. L11, L16
+- Show a finding that is not in the findings file, or more than six at a time, or duplicates left unmerged. L11, L16
 - Fill a blank yourself, or apply a fix without their yes. L3, L5
 - Block them over a gap or over how thorough they choose to be; hold the screen for a running check. L9, L18, L25
 - Run the reviewers for a one-step command. L19

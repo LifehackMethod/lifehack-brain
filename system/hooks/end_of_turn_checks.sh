@@ -44,10 +44,9 @@ trap 'lhb_journal_fire "$?" "end_of_turn_checks.sh" "Stop" "" 2>/dev/null || tru
 #          reported it lets that turn end, logs "UNREPORTED after 3 asks" to push-warnings.log and keeps the marker,
 #          so each later turn nudges once more until reported. Never silently dropped.
 #          Its text rides along with any other end-of-turn block in the same message.
-# UPDATED: 2026-11-26 (2c: the detached spec writer and its lock/pid launch block removed; the Stop check now also checks the wave receipts). 2026-11-25 (observe mode: one file test, then a detached reviewer when this session is watching a skill; see the step after the session id is read)
-#      observe mode (2026-11-25, brief 2.1): if ~/.claude/run/observe/observe-sess-<session>.flag exists, launch system/tools/observe_review.sh
-#          detached (one per session) and carry on; never waits, never blocks, never changes this hook's decision. Unarmed = one file test.
-#      bar check + wave receipts (2b-Y; 2c 2026-11-26: the background writer is gone, the writer is a helper in the turn's waves): spec-sess-<session>.flag or spec-wave-<session>.json present -> lib/sb_spec.py stop only (bars, files read, receipts); absent = two file tests.
+# UPDATED: 2026-11-27 (round 2d: the detached observe reviewer launch and the wave receipt check removed; the Stop check is the bar check only:
+#      spec-sess-<session>.flag present -> lib/sb_spec.py stop compares a bar in the reply with what code gave; nothing is launched, nothing blocks).
+#      Earlier history (observe launch, receipts) is in git and in archive/skill-builder-machinery-retired-2026-11-27/.
 # 2026-11-02
 # ─────────────────────────────────────────────────────────────────────────────
 . "$_lhb_dir/lib/roundb.sh" 2>/dev/null || roundb_on() { return 1; }
@@ -62,31 +61,12 @@ IFS= read -r -d '' P || true
 re_sid='"session_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]+)"'; re_pid='"prompt_id"[[:space:]]*:[[:space:]]*"([A-Za-z0-9_-]+)"'
 [[ $P =~ $re_sid ]] || exit 0; SID="${BASH_REMATCH[1]}"
 PID=""; [[ $P =~ $re_pid ]] && PID="${BASH_REMATCH[1]}"
-# OBSERVE MODE (round 2, brief 2.1): if THIS session is watching a skill (system/tools/observe_flag.sh arm), launch the
-# detached reviewer and fall through at once. Not armed = ONE file test: no python, no model, no process, nothing written.
-# A review already running for this session (pid file, < 10 min old) means this turn is skipped; its text is still read
-# next time, because the reviewer reads the transcript from a saved offset.
 OBSD="$HOME/.claude/run/observe"
-if [ -f "$OBSD/observe-sess-$SID.flag" ]; then
-  _obs_run=""
-  [ -f "$OBSD/review-$SID.pid" ] && kill -0 "$(cat "$OBSD/review-$SID.pid" 2>/dev/null)" 2>/dev/null \
-    && [ -n "$(find "$OBSD/review-$SID.pid" -mmin -10 2>/dev/null)" ] && _obs_run=1
-  if [ -z "$_obs_run" ]; then
-    if printf '%s' "$P" > "$OBSD/stop-$SID.json"; then
-      nohup bash "$_lhb_dir/../tools/observe_review.sh" "$OBSD/stop-$SID.json" "$SID" </dev/null >/dev/null 2>&1 &
-      echo $! > "$OBSD/review-$SID.pid"; disown
-    else
-      echo "end_of_turn_checks: observe mode could not save the stop payload; no review this turn" >&2
-    fi
-  fi
-fi
-# BAR CHECK + WAVE RECEIPTS (brief 2c, 2026-11-26): if a skill-builder run is live in THIS session (flag set by the run starter), or this
-# session has a wave pointer (the turn that completed the run still gets its receipts checked), run lib/sb_spec.py stop: the cheap
-# bar/read-list check and the receipt check (lib/sb_waves.py: did every back-room job this turn's list handed over leave its output
-# file in the run folder for THIS turn? a miss is written as a one-shot warning the NEXT turn's injected text says loudly).
-# Nothing is launched here (the background writer is gone) and nothing blocks. No flag and no pointer = TWO file tests.
-if [ -f "$OBSD/spec-sess-$SID.flag" ] || [ -f "$OBSD/spec-wave-$SID.json" ]; then
-  printf '%s' "$P" | python3 "$_lhb_dir/lib/sb_spec.py" stop "$SID" >/dev/null || echo "end_of_turn_checks: the bar and receipt check failed (see ~/.claude/run/observe/spec-errors.log)" >&2
+# BAR CHECK (2b-Y; round 2d: the receipt check and the live observe reviewer are gone): if a skill-builder run is live in THIS session
+# (spec-sess-<session>.flag, set by the run starter), run lib/sb_spec.py stop: does a bar in the reply match what code gave? A mismatch
+# is a one-shot line the NEXT turn says. Nothing is launched and nothing blocks. No flag = ONE file test.
+if [ -f "$OBSD/spec-sess-$SID.flag" ]; then
+  printf '%s' "$P" | python3 "$_lhb_dir/lib/sb_spec.py" stop "$SID" >/dev/null || echo "end_of_turn_checks: the bar check failed (see ~/.claude/run/observe/spec-errors.log)" >&2
 fi
 DIR="${LHB_TURN_WRITES_DIR:-$HOME/.claude/run/turn-writes}"; LIST="$DIR/$SID.list"
 # push warnings (fc_private_push_mode=warn): unreported findings of a push this session made -> PWMSG (empty = nothing owed)

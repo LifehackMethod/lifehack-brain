@@ -45,7 +45,7 @@ each proves it worked, all before anything is acted out, and being honest about 
 ## 3a. How you speak (the person is doing the work)
 Every reply is Screen A of the house style (`system/templates/skill-spec-form/house-style.md`, spec §6), with the
 overview in the house style's Block C inside the content slot, exactly as Block C has it. Questions this step: at most
-four. They sit under the `# QUESTIONS` heading only. Every question uses the house style's question block and carries
+three. They sit under the `# QUESTIONS` heading only. Every question uses the house style's question block and carries
 all three: *Recommendation:* what you would do · *Confidence:* high, medium or low · *Load-bearing:* high, medium or
 low.
 - The screen top is the step line, "**You're on step 2 of 6: the proposed steps.**" and one sentence, then the 👉 line ("Read this section and answer the questions at the bottom."), exactly as Screen A has them. The bottom opens with the `# QUESTIONS` heading, then the bar from code. The bar
@@ -65,12 +65,11 @@ not walk any step here, and never offer to skip the walk-through; the next step 
 done, the person has seen the whole proposed shape on one screen and agrees it, ready for the walk-through.
 
 ## 5. What you read and write (scratchpad sections, spec §5; read and write only these)
-- **Read:** `packet-path`, `outcome`, `draft-spec` (the design folder's; read-only for you — the writer writes it), `harness-checked`, `skill-checked` (optional), `research-mark` (optional),
+- **Read:** `packet-path`, `outcome`, `draft-spec` (the design folder's; read-only for you), `harness-checked`, `skill-checked` (optional), `research-mark` (optional),
   `status`; and step 1's output, `{{PREV}}`
 - **Write:** `steps-draft` (the steps, each with its outcome, inner moves and proof, and the step count), `stale`
   (only after a `/back` lands here)
-- **Your helpers' results** reach you as files named in the HELPER RESULTS line of the injected text (results that passed their checker, or need none by the spec), not as scratchpad sections.
-- **When the person answers (code's list):** the injected waves save their answers (a writer saves them into the design folder's `draft-spec.md` and the packet, and a checker checks the save) and a fresh reader of the SAVED spec writes the next questions. You never write `draft-spec.md` or the packet yourself; numbered questions come only from the questioner's file the list names, never from this conversation. "Lock that in" is saved by the same writer at any point in the round.
+- **When the person answers:** code injects a short ANSWER CHECK. If his message answered or changed the open questions, run the ONE writer helper (a prompt pointer is in the injected text), wait, read the working section it updated, open your reply with one line on what his answers settled, and ask THE THREE most-leveraged questions from the top of its unlocks list, each in the house style's question block. If his message is not an answer (a resume, "where are we?", "let's discuss", a question to you): no helper, no numbered questions; answer from the working section. You never write `draft-spec.md` (the world model, with a Working section at the top). "Lock that in" counts as an answer.
 - No `harness-checked` yet: show the status lines, or in plain words "I'm still checking what Lifehack already has,
   so the steps don't repeat it"; never show the overview on nothing.
 - **The step's output file, `{{OUT}}`.** The runner checks it the moment the person types `/next`, before you can
@@ -89,7 +88,7 @@ done, the person has seen the whole proposed shape on one screen and agrees it, 
 ## 6. What goes in the content slot (this step only; the layout is the house style's)
 1. **The overview screen, shown once.** Block C's overview, opening with: "From what you told me, it looks like this
    breaks into <N> steps:" then one line per step, then "Next, I walk you through them two at a time. Type `/next` to
-   start the walk-through." The questions under `# QUESTIONS` are at most four, about the shape (merge, cut, add).
+   start the walk-through." The questions under `# QUESTIONS` are at most three, about the shape (merge, cut, add).
    Above the overview, one or two plain sentences on what Lifehack can and cannot do here.
 2. **Returning to the overview** after a discussion or a change: show the steps as they now stand, in the same shape,
    with the change confirmed in one line ("Done: <new order>."). The walk-through itself comes in the next step.
@@ -105,16 +104,15 @@ done, the person has seen the whole proposed shape on one screen and agrees it, 
    the shape, so let's fix the steps first."), then the step that needs changing.
 
 ## 7. The helpers you send
-You send none from memory. Code hands the list of back-room helpers over in the injected text at two moments: when this step starts, and every time the person has just answered. Run each wave in that same turn, in the order given, passing each PROMPT exactly as written, and print the fixed first line it names; code checks afterwards that every output file exists, and says so loudly next turn if one is missing. A helper's result reaches you only as a file named in the HELPER RESULTS line (results that passed their checker, plus the research mark and the size sense, which the spec says need none): show the person a finding only from there, one plain line each; the person may correct any. Nothing a helper produced reaches the person before its checker's file exists. A helper that failed is said on screen in one plain sentence, never hidden. Never stall on a helper: if the person types `/next` while one is still running, move on at once and use the house style's "still finishing" line.
-The only helper this step can add is a second look at the research mark, when the person's answer merged, cut or added a step; it appears in the list marked OPTIONAL.
+You send none from memory. At the START of this step code hands over ONE list of helpers (waves, from `waves.json`): run it in the start turn, in order, passing each prompt exactly as given. It ends with `next-check`, the one checker of the step just left: it only reports and never holds `/next`. Say its result first, in one line ("Checked the last step: matches your words", or the findings); if it found something, run the writer helper once more with the checker's file as extra input. An "AVAILABLE THIS STEP" list may also be given: run those helpers ONLY when their stated condition holds. Show a helper's finding only from its result file, one plain line each; the person may correct any. A helper that failed is said in one plain sentence. Never stall on a helper: if the person types `/next` while one is still running, move on and use the house style's "still finishing" line.
+The only helper this step can add is a second look at the research mark, when the person's answer merged, cut or added a step; it is in the AVAILABLE list.
 
 ## 8. Answers code reads
 Every set ends in `none-of-these`, which never moves the run: stay put, ask again in your own words, offer the set
 again. Moving on is only the person typing `/next`; going back is only `/back`, one step at a time.
 - Typed answers: each answer is read by `scripts/gates.py --set-id <id> --answer "<what they typed>"`; `none-of-these` never moves the run; on exit 1 ask again. Ids: hand-to-build (too big), overview (each round).
 - Too big for a skill: `take-it | carry-on | none-of-these` · take-it → save the packet, write a hand-off message to
-  /build (or the component builder) into `handoff-to-build.md` in the design folder, listing every file the packet cites (the
-  wave list's path check runs on that file before it is sent); this run ends and the packet travels with it · carry-on → propose the skill-sized slice
+  /build (or the component builder) into `handoff-to-build.md` in the design folder, listing every file the packet cites; this run ends and the packet travels with it · carry-on → propose the skill-sized slice
   Lifehack can do now, and note the bigger parts as work for later
 - Each round: `refine | move-on | none-of-these` · refine → the research mark looks again at the changed steps, then
   the overview is shown again as it now stands · move-on → the person types `/next` (to the walk-through)

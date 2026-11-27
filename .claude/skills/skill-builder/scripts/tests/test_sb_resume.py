@@ -132,15 +132,15 @@ class OneUnfinished(Base):
         before = self.runs(wd)
         out = self.bare()
         self.assertEqual(len(out), 1)
-        self.assertIn("[[You left off at step 1 of component-builder. Pick up? (yes / start new)]]", out[0])
+        self.assertIn("[[Start new, or pick up one you left? You left off at step 1 of component-builder. (start new / yes, pick up)]]", out[0])
         self.assertEqual(self.runs(wd), before)
         self.assertEqual(self.holdings(), [])          # no holding run, no new run
         self.assertEqual(self.pointer(), "")           # the pointer is not touched until yes
 
     def test_packet_folder_is_found_and_named_without_the_prefix(self):
-        wd = self.start_run(os.path.join(self.brain, "state", "projects", "build-x", "packet-component-builder"))
+        wd = self.start_run(os.path.join(self.brain, "state", "projects", "build-x", "packet-demo-design"))
         out = "\n".join(self.bare())
-        self.assertIn("step 1 of component-builder.", out)
+        self.assertIn("step 1 of demo-design.", out)
         self.assertEqual(self.holdings(), [])
         self.assertTrue(os.path.isdir(wd))
 
@@ -272,7 +272,7 @@ class UpdatedCardRun(Base):
     def test_a_single_updated_run_offers_yes_and_start_new(self):
         self.damaged_design("changed-design")
         out = "\n".join(self.bare())
-        self.assertIn("You left off at step 1 of changed-design: " + UPDATED_TEXT + "; carry on with the new version from step 1? (yes / start new)", out)
+        self.assertIn("You left off at step 1 of changed-design: " + UPDATED_TEXT + "; carry on with the new version from step 1? (start new / yes)", out)
 
     def test_nothing_changes_until_the_person_answers(self):
         bad = self.damaged_design("changed-design")
@@ -319,14 +319,61 @@ class HoldingFolders(Base):
         self.start_run(os.path.join(self.brain, "drafts", "builds", "_holding-abcd1234"))
         self.design("component-builder")
         out = "\n".join(self.bare())
-        self.assertIn("step 1 of component-builder. Pick up?", out)
+        self.assertIn("Start new, or pick up one you left? You left off at step 1 of component-builder.", out)
         self.assertNotIn("_holding", out)
 
-    def test_holding_offered_when_nothing_else_exists(self):
+    def test_an_unused_holding_run_is_never_offered_and_never_hides_a_real_run(self):   # 2d fix 7
         self.start_run(os.path.join(self.brain, "drafts", "builds", "_holding-abcd1234"))
         out = "\n".join(self.bare())
+        self.assertNotIn("RESUME OFFER", out)   # nothing real to pick up: a plain start, not an offer of the empty placeholder
+
+
+class Round2dMenu(Base):
+    """Round 2d: bare = ask with 'start new' first; named = straight to its run; a run left over two weeks drops off; an unused
+    placeholder neither hides nor replaces a real unfinished run."""
+
+    def named(self, name, sid="newsess"):
+        return sb_start.begin(stage_runner, HOOKS, self.cwd, sid, self.pid(), name)
+
+    def test_the_offer_puts_start_new_first(self):
+        self.design("component-builder")
+        out = "\n".join(self.bare())
+        self.assertIn("Start new, or pick up one you left?", out)
+        self.assertLess(out.index("start new"), out.index("yes, pick up"))
+
+    def test_a_named_skill_goes_straight_to_its_unfinished_run_with_no_offer(self):
+        wd = self.design("monthly-budget")
+        self.design("other-skill")
+        out = "\n".join(self.named("monthly-budget"))
+        self.assertNotIn("RESUME OFFER", out)
+        self.assertIn("folder (%s)" % wd, out)
+
+    def test_a_named_skill_with_no_run_starts_a_new_one_in_its_own_folder(self):
+        self.design("other-skill")
+        out = "\n".join(self.named("monthly-budget"))
+        self.assertNotIn("RESUME OFFER", out)
+        self.assertTrue(os.path.isdir(os.path.join(self.brain, "drafts", "builds", "monthly-budget", "runs")))
+
+    def test_the_name_wins_over_the_window_s_current_run(self):
+        a = self.design("first-skill")
+        sb_start._set_pointer(HOOKS, a, "newsess")
+        out = "\n".join(self.named("second-skill"))
+        self.assertIn("builds/second-skill)", out)
+        self.assertNotIn("folder (%s)" % a, out)
+
+    def test_a_run_left_more_than_two_weeks_ago_is_not_offered_and_not_deleted(self):
+        wd = self.design("old-one", age=15 * 86400)
+        out = "\n".join(self.bare())
+        self.assertNotIn("RESUME OFFER", out)
+        self.assertTrue(os.path.isfile(os.path.join(wd, ".stage-runner.json")))
+
+    def test_a_stale_empty_placeholder_pointer_does_not_hide_the_real_run(self):
+        hold = self.start_run(os.path.join(self.brain, "drafts", "builds", "_holding-abcd1234"))
+        sb_start._set_pointer(HOOKS, hold, "newsess")
+        self.design("component-builder")
+        out = "\n".join(self.bare())
         self.assertIn("RESUME OFFER", out)
-        self.assertIn("_holding-abcd1234", out)
+        self.assertIn("component-builder", out)
 
 
 class ModeCommandOnlyAtStart(unittest.TestCase):
@@ -346,7 +393,11 @@ class ModeCommandOnlyAtStart(unittest.TestCase):
         self.assertEqual(sb_start.detect("/skill-builder"), ("normal", ""))
         self.assertEqual(sb_start.detect("/skill-builder monthly-budget"), ("normal", "monthly-budget"))
         self.assertEqual(sb_start.detect("/skill-builder catch-up 3 /x/y"), ("catchup", "3 /x/y"))
-        self.assertEqual(sb_start.detect("paste: /skill-builder note x\nthen /skill-builder"), ("normal", ""))
+        self.assertEqual(sb_start.detect("paste: /skill-builder note x\nthen /skill-builder"), (None, ""))   # 2d: a command counts only at the start
+        self.assertEqual(sb_start.detect("  \n /skill-builder monthly-budget"), ("normal", "monthly-budget"))
+        self.assertEqual(sb_start.detect("/lifehack-brain:skill-builder"), ("normal", ""))
+        for p in ("please run /skill-builder for me", "look: `/skill-builder`", "> /skill-builder", "text\n/skill-builder x-y"):
+            self.assertEqual(sb_start.detect(p), (None, ""), p)
         self.assertEqual(sb_start.detect("/skill-builder noted-things"), ("normal", "noted-things"))   # a kebab word is a skill name, not a mode
         self.assertEqual(sb_start.detect("no command here"), (None, ""))
 
@@ -364,7 +415,7 @@ class HookEndToEnd(Base):
     def test_offer_then_yes(self):
         wd = self.design("component-builder")
         out = self.fire("/skill-builder")
-        self.assertIn("You left off at step 1 of component-builder. Pick up? (yes / start new)", out)
+        self.assertIn("Start new, or pick up one you left? You left off at step 1 of component-builder. (start new / yes, pick up)", out)
         self.assertEqual(self.holdings(), [])
         out = self.fire("yes")
         self.assertIn("RUN: step 1 of", out)

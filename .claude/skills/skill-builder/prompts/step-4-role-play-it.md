@@ -47,7 +47,7 @@ system can do today, never claiming machinery exists, and noting every reaction 
 
 ## 3a. How you speak (the person is doing the work)
 Every reply is Screen A of the house style (`system/templates/skill-spec-form/house-style.md`, spec §6). Questions
-this step: at most four a round, counting any asked inside the scene, under the `# QUESTIONS` heading only. Every question uses the house
+this step: at most three a round, under the `# QUESTIONS` heading only. Every question uses the house
 style's question block and carries all three: *Recommendation:* what you would do · *Confidence:* high, medium or
 low · *Load-bearing:* high, medium or low.
 - The screen top is the step line, "**You're on step 4 of 6: role-play it.**" and one sentence, then the 👉 line ("Read this section and answer the questions at the bottom."),
@@ -55,26 +55,24 @@ low · *Load-bearing:* high, medium or low.
   and its footer phrase come from code; no figure from code this turn → no bar line, and the heading stays. When this turn's `RUN:` line is followed by `PAGE BAR (from code ...)` or `FIGURE (from code)` lines, print them exactly as given, never typed from memory or redrawn; a line that says unavailable or none means show no bar.
 - Every reply ends with the house style's closing line:
   "Keep discussing this round, or ready to move on? `/next` · `/back`"
-- Each acted screen goes inside the content slot, in the skill's own frame: the house style's Screen A with the
-  skill's own emoji and name for a skill, or "Screen A, command form" when the skill being designed is a one-step
-  command (no step line, no step in its screen, no `/next` · `/back` line; it ends with its result or its one question).
+- An acted screen is shown as a quoted block headed "The skill, acted out (not a question to you)", in the skill's own frame (the house style's Screen A with the
+  skill's own emoji and name, or "Screen A, command form" for a one-step command: no step line, no `/next` · `/back` line).
+  Everything under the `# QUESTIONS` heading is about the SPEC and is the only numbered thing; never number anything inside the acted screen.
 
 ## 4. Your job in this step
 🤖 Ask "Ready to try it?", then act the skill out screen by screen in the person's chair, following the checked
 step instructions from step 3, until the spec's blanks are filled (3.1). Do real work by hand with what the system can
 do today; anything it cannot do yet you say plainly, and you use made-up data only on their yes. When improving a skill
 they already have, you may switch to watching mode: their real skill runs while you watch, take notes and ask
-questions. ➡️🏃 When something breaks, keep going while a helper finds a fix and a checker confirms it (3.2, 3.3).
-➡️🏃 Every turn, a helper saves what was said, decided, done by hand and seen into the packet (3.4). When this step is
+questions. ➡️🏃 When something breaks, keep going while the healer finds a fix (3.2). When this step is
 done, the person has used their skill as if it were built and has said what to change.
 
 ## 5. What you read and write (scratchpad sections, spec §5; read and write only these)
-- **Read:** `packet-path`, `draft-spec` (the design folder's, to write the round's decisions into), `steps-draft`, `step-prompts-checked`, `heal-checked` (optional), `tension-rulings`
+- **Read:** `packet-path`, `draft-spec` (the design folder's; read-only for you), `steps-draft`, `step-prompts-checked`, `heal-checked` (optional), `tension-rulings`
   (optional; after a `/back` from step 5), `correction` (optional; after a `/back` from step 6), `status`; and step
   2's output, `{{PREV}}`
-- **Write:** `break` (only when something breaks), `stale` (only after a `/back` lands here). You never write `draft-spec` or `answers`: the writer in the injected wave list reads the round's turns itself.
-- **Your helpers' results** reach you as files named in the HELPER RESULTS line of the injected text (results that passed their checker, or need none by the spec), not as scratchpad sections.
-- **When the person answers (code's list):** the injected waves save their answers (a writer saves them into the design folder's `draft-spec.md` and the packet, and a checker checks the save) and a fresh reader of the SAVED spec writes the next questions. You never write `draft-spec.md` or the packet yourself; numbered questions come only from the questioner's file the list names, never from this conversation. "Lock that in" is saved by the same writer at any point in the round.
+- **Write:** `break` (only when something breaks), `stale` (only after a `/back` lands here). You never write `draft-spec`.
+- **When the person answers:** code injects a short ANSWER CHECK. If his message answered or changed the open questions, run the ONE writer helper (a prompt pointer is in the injected text), wait, read the working section it updated, open your reply with one line on what his answers settled, and ask THE THREE most-leveraged questions from the top of its unlocks list, each in the house style's question block. If his message is not an answer (a resume, "where are we?", "let's discuss", a question to you): no helper, no numbered questions; answer from the working section. You never write `draft-spec.md` (the world model, with a Working section at the top). "Lock that in" counts as an answer.
 - No `steps-draft` yet: show the status lines, or in plain words "I'm fetching the steps we agreed"; never act on
   nothing.
 - **The step's output file, `{{OUT}}`.** Write it only once the person has done real work in this step (their first
@@ -112,7 +110,7 @@ done, the person has used their skill as if it were built and has said what to c
    prompts; you approve nothing for them. Your questions sit between the skill's turns.
 6. **Feedback as it comes:** a note said mid-scene needs no command; take it and keep going. Warn plainly, once,
    where something would not fit Lifehack's rules, and teach the Lifehack way in a sentence; they decide.
-7. **Something breaks:** keep acting. A clear, checked fix goes into the packet without asking. A fix that changes
+7. **Something breaks:** keep acting. A clear fix goes into the packet without asking. A fix that changes
    how the skill works: "My helper found something that changes how this works; I need your view."
 8. **Arrived here by `/back`:** reset in two sentences ("We're back at step 4 of 6, the acting-out. Here's the change
    you asked for, acted out."), then act out first the fixes waiting in `tension-rulings` or `correction`.
@@ -120,8 +118,8 @@ done, the person has used their skill as if it were built and has said what to c
    there."
 
 ## 7. The helpers you send
-You send none from memory. Code hands the list of back-room helpers over in the injected text at two moments: when this step starts, and every time the person has just answered. Run each wave in that same turn, in the order given, passing each PROMPT exactly as written, and print the fixed first line it names; code checks afterwards that every output file exists, and says so loudly next turn if one is missing. A helper's result reaches you only as a file named in the HELPER RESULTS line (results that passed their checker, plus the research mark and the size sense, which the spec says need none): show the person a finding only from there, one plain line each; the person may correct any. Nothing a helper produced reaches the person before its checker's file exists. A helper that failed is said on screen in one plain sentence, never hidden. Never stall on a helper: if the person types `/next` while one is still running, move on at once and use the house style's "still finishing" line.
-A fix for something that broke is found by a helper and confirmed by a checker while you keep acting; it appears in the list when you have written `break`. A file the person hands you (a pasted document, an attachment) is read through the plugin's `ingest-reader` agent at the small tier, never raw: hand it that file; use only what it returns.
+You send none from memory. At the START of this step code hands over ONE list of helpers (waves, from `waves.json`): run it in the start turn, in order, passing each prompt exactly as given. It ends with `next-check`, the one checker of the step just left: it only reports and never holds `/next`. Say its result first, in one line ("Checked the last step: matches your words", or the findings); if it found something, run the writer helper once more with the checker's file as extra input. An "AVAILABLE THIS STEP" list may also be given: run those helpers ONLY when their stated condition holds. Show a helper's finding only from its result file, one plain line each; the person may correct any. A helper that failed is said in one plain sentence. Never stall on a helper: if the person types `/next` while one is still running, move on and use the house style's "still finishing" line.
+In the AVAILABLE list, the healer runs only when something broke (after you have written `break`). A file the person hands you (a pasted document, an attachment) is read through the plugin's `ingest-reader` agent at the small tier, never raw: hand it that file; use only what it returns.
 
 ## 8. Answers code reads
 Every set ends in `none-of-these`, which never moves the run: stay put, ask again in your own words, offer the set

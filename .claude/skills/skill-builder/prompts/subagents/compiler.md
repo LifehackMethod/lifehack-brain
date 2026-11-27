@@ -31,6 +31,7 @@ everything gathered behind it.
 6. Carry the step-prompt drafts into §11 WHOLE, never summarised. Fold in **parts-result**.
 7. Keep every `[inferred]` and `[hypothesis]` mark; keep the section "FOR THE PLANNER AND THE BUILD". Rework
    logs and draft history stay in the packet, not the spec.
+8. The compiled spec has no working section: delete the whole section whose heading starts "## Working section: drafting only".
 
 ## What you return, and where
 - You write the draft spec at the output path, and nothing else.
@@ -47,7 +48,7 @@ everything gathered behind it.
 shows "stopped: compile failed: <reason>". Last line.
 
 ## Who checks you
-The final checker at 5.2 (`checker-base.md` + `checker-draft-spec.md`).
+The one checker (`checker-next.md`) compares the spec with his words at the next step start; nothing else checks your output, so it is a proposal.
 
 — TEST CARD — (everything below this line is for the tester and the grader; the spawner sends the helper only the text above it)
 - **Desired result:** all forty rulings in DECISIONS with ruling 39 marked superseded, research by pointer, both

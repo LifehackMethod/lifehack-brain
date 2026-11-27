@@ -73,8 +73,7 @@ End with exactly one signal on its own last line:
   failure is shown to the person, never a quiet success.
 
 ## Who checks you
-The checker at 1.3 (`checker-base.md` + `checker-skill-reading.md`), re-reads the skill
-against your reading. Nothing you write reaches the person before it passes (L11).
+The one checker (`checker-next.md`) compares the spec with his words at the next step start; nothing else checks your output, so it is a proposal.
 
 — TEST CARD — (everything below this line is for the tester and the grader; the spawner sends the helper only the text above it)
 - **Desired result:** a correct step count with file:line evidence for each stop, and every gap tied to a quoted

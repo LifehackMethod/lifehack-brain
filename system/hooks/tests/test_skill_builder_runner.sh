@@ -48,7 +48,7 @@ RID1="$(ls "$WD/runs")"
 # 2. a plain /skill-builder with no name in a window with no run, while an unfinished run exists (item 1, 2026-11-27): ONE offer line,
 #    nothing starts; only an explicit "start new" opens a session-scoped holding folder, said so
 fire "$HOOK" "/skill-builder" "$OUTSIDE" "sess-sb-test-0002"
-has "$OUT" "You left off at step 1 of monthly-budget. Pick up? (yes / start new)" && ok || bad 2a "no resume offer for the unfinished run: $OUT"
+has "$OUT" "Start new, or pick up one you left? You left off at step 1 of monthly-budget. (start new / yes, pick up)" && ok || bad 2a "no resume offer for the unfinished run: $OUT"
 [ ! -d "$BUILDS/_holding-sess-sb-" ] && [ "$(ls "$BUILDS" | wc -l | tr -d ' ')" = 1 ] && ok || bad 2a2 "the offer started a run or a folder: $(ls "$BUILDS")"
 fire "$HOOK" "start new" "$OUTSIDE" "sess-sb-test-0002"
 has "$OUT" "RUN: step 1 of 6 (step-1), folder ($BUILDS/_holding-sess-sb-" && ok || bad 2b0 "no holding-folder run after start new: $OUT"
@@ -59,10 +59,12 @@ fire "$HOOK" "/skill-builder monthly-budget" "$OUTSIDE"
 has "$OUT" "RUN: step 1 of 6 (step-1), folder ($WD)" && ok || bad 3a "no RUN line on resume: $OUT"
 [ "$(runs_in "$WD")" = 1 ] && [ "$(ls "$WD/runs")" = "$RID1" ] && ok || bad 3b "a second run was started (or the id changed)"
 grep -q '"event": "reissue"' "$WD/runs/$RID1/record.jsonl" && ok || bad 3c "resume left no reissue line"
-# 4. mid-sentence, and the plugin-prefixed spelling
+# 4. the plugin-prefixed spelling at the start of the message counts; the same words mid-sentence (2d) are only text: no resume, no handover
 sleep 1
 fire "$HOOK" "ok let's go, please run /lifehack-brain:skill-builder monthly-budget for me" "$OUTSIDE"
-has "$OUT" "RUN: step 1 of 6 (step-1), folder ($WD)" && ok || bad 4a "mid-sentence prefixed command not recognised: $OUT"
+! has "$OUT" "full prompt:" && ! grep -q '"event": "reissue".*"event": "reissue"' "$WD/runs/$RID1/record.jsonl" && ok || bad 4b "a mid-sentence command resumed the run: $OUT"
+fire "$HOOK" "/lifehack-brain:skill-builder monthly-budget" "$OUTSIDE"
+has "$OUT" "RUN: step 1 of 6 (step-1), folder ($WD)" && ok || bad 4a "leading prefixed command not recognised: $OUT"
 # 5. /next works from a cwd outside the run folder, through the pointer
 CODE="$(printf '%s' "$OUT" | grep -o 'RUN-[0-9A-Z]\{6\}' | head -1)"
 python3 - "$WD/runs/$RID1/out/step-1.md" "$CODE" <<'PY'

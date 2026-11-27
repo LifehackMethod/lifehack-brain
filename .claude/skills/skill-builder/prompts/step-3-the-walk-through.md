@@ -76,16 +76,15 @@ words>"`. A "maybe", a question or silence is not a yes; no ✅. The bar is code
 folder, a file only that script writes: never write it by hand, and never put a page in the runner's record, which
 only the runner writes. A change that re-cuts the pages (a merge, a cut, an added step changes the count) starts the
 bar over: run `init ... --reset`, say so in one line, and show each page again for a new yes; never carry a ✅ over.
-➡️🏃 For each agreed step, quietly have its start-of-step instruction drafted and checked, never shown (2.1). When this
+➡️🏃 For each agreed step, quietly have its start-of-step instruction drafted, never shown (2.1). When this
 step is done, the person has seen every step of their skill walked through and agrees the shape.
 
 ## 5. What you read and write (scratchpad sections, spec §5; read and write only these)
-- **Read:** `packet-path`, `outcome`, `draft-spec` (the design folder's; read-only for you — the writer writes it), `steps-draft`, `harness-checked`, `skill-checked` (optional), `research-mark`
+- **Read:** `packet-path`, `outcome`, `draft-spec` (the design folder's; read-only for you), `steps-draft`, `harness-checked`, `skill-checked` (optional), `research-mark`
   (optional), `status`; and step 2's output, `{{PREV}}`
 - **Write:** `steps-draft` (kept current: each step's outcome, inner moves, proof, and whether the person agreed it),
   `stale` (only after a `/back` lands here)
-- **Your helpers' results** reach you as files named in the HELPER RESULTS line of the injected text (results that passed their checker, or need none by the spec), not as scratchpad sections.
-- **When the person answers (code's list):** the injected waves save their answers (a writer saves them into the design folder's `draft-spec.md` and the packet, and a checker checks the save) and a fresh reader of the SAVED spec writes the next questions. You never write `draft-spec.md` or the packet yourself; numbered questions come only from the questioner's file the list names, never from this conversation. "Lock that in" is saved by the same writer at any point in the round.
+- **When the person answers:** code injects a short ANSWER CHECK. If his message answered or changed the open questions, run the ONE writer helper (a prompt pointer is in the injected text), wait, read the working section it updated, open your reply with one line on what his answers settled, and ask THE THREE most-leveraged questions from the top of its unlocks list, each in the house style's question block. If his message is not an answer (a resume, "where are we?", "let's discuss", a question to you): no helper, no numbered questions; answer from the working section. You never write `draft-spec.md` (the world model, with a Working section at the top). "Lock that in" counts as an answer.
 - **The page file:** `pages.json` in the packet folder, written only by `scripts/page_bar.py`.
 - No `steps-draft` yet: show the status lines, or in plain words "I'm fetching the steps we agreed"; never start the
   walk-through on nothing. No `harness-checked` yet: say "I'm still checking what Lifehack already has, so the steps
@@ -126,8 +125,8 @@ step is done, the person has seen every step of their skill walked through and a
    change how a step works, so let's fix that first."), then the page that needs changing.
 
 ## 7. The helpers you send
-You send none from memory. Code hands the list of back-room helpers over in the injected text at two moments: when this step starts, and every time the person has just answered. Run each wave in that same turn, in the order given, passing each PROMPT exactly as written, and print the fixed first line it names; code checks afterwards that every output file exists, and says so loudly next turn if one is missing. A helper's result reaches you only as a file named in the HELPER RESULTS line (results that passed their checker, plus the research mark and the size sense, which the spec says need none): show the person a finding only from there, one plain line each; the person may correct any. Nothing a helper produced reaches the person before its checker's file exists. A helper that failed is said on screen in one plain sentence, never hidden. Never stall on a helper: if the person types `/next` while one is still running, move on at once and use the house style's "still finishing" line.
-The quiet drafting of each agreed step's start-of-step instruction (and its checker) appears in the list marked OPTIONAL; run it when the person agreed another step in this answer. The drafts are never shown to the person.
+You send none from memory. At the START of this step code hands over ONE list of helpers (waves, from `waves.json`): run it in the start turn, in order, passing each prompt exactly as given. It ends with `next-check`, the one checker of the step just left: it only reports and never holds `/next`. Say its result first, in one line ("Checked the last step: matches your words", or the findings); if it found something, run the writer helper once more with the checker's file as extra input. An "AVAILABLE THIS STEP" list may also be given: run those helpers ONLY when their stated condition holds. Show a helper's finding only from its result file, one plain line each; the person may correct any. A helper that failed is said in one plain sentence. Never stall on a helper: if the person types `/next` while one is still running, move on and use the house style's "still finishing" line.
+In the AVAILABLE list, drafting a step's start-of-step instruction (step-drafter) runs only when the person agreed a step in this answer; the drafts are never shown to the person.
 
 ## 8. Answers code reads
 Every set ends in `none-of-these`, which never moves the run: stay put, ask again in your own words, offer the set

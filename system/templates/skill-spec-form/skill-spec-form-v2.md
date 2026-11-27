@@ -30,6 +30,18 @@ Not skill folders, so there is no file to find:
 
 > ⛔ `/receipt-total` is not a skill folder: a made-up example command.
 
+## Working section: drafting only (delete this whole section when the spec is finished and made official)
+
+*Kept by the writer while the spec is being drafted; it is never part of the finished spec. His words stay in the packet (said.md, rulings.md).*
+
+Saved through: (none yet)
+
+**Open blanks and what each one unlocks** (most-unlocking first; name a blank by its place in the spec, never copy its text)
+- (none yet)
+
+**Rulings so far** (his words; each marked confirmed or not yet confirmed)
+- (none yet)
+
 ## LEGEND (pre-filled)
 
 **Blanks and line kinds**
