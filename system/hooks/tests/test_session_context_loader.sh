@@ -52,43 +52,51 @@ runit() {
 says()    { printf '%s' "$OUT" | grep -q "$1"; }
 saysnot() { ! printf '%s' "$OUT" | grep -q "$1"; }
 
-echo "── the root canon, which four documents promise is loaded every session ──"
+echo "── 2026-11-28 (Enver's ruling): root canon and TELOS are NO LONGER injected ──"
+# Three top layers only (plugin, personal, desk persona). The notes root canon file and state/telos.md
+# stay on disk, opened on demand; this hook must not paste them.
 printf '# Canon\n\nMy name is spelled with one L.\n' > "$NOTES/canon.md"
+mkdir -p "$NOTES/state"; printf 'TELOS: ship the harness this year.\n' > "$NOTES/state/telos.md"
 runit
-says "one L" && ok || bad "root canon is loaded" "it was not in the output"
-[ "$RC" = 0 ] && ok || bad "root canon: exit code" "expected 0, got $RC"
-
-# ⭐ The exact regression: this used to print "no subject folders, nothing to load" and exit BEFORE
-# ever looking at the root canon — so on day one, the file the system had just told you was carried
-# into every conversation was the one thing it never read.
+saysnot "one L" && ok || bad "root canon not injected" "root canon is still being pasted"
+saysnot "ship the harness" && ok || bad "TELOS not injected" "TELOS is still being pasted"
+says "Your notes: " && ok || bad "brain root still announced" "the 'Your notes:' line is gone"
+[ "$RC" = 0 ] && ok || bad "no-desk run: exit code" "expected 0, got $RC"
+# day-one case: no desks folder at all must still come up cleanly
 mv "$NOTES/desks" "$SANDBOX/desks-parked"
 runit
-says "one L" && ok || bad "root canon with no subjects yet" "the day-one case dropped it entirely"
-saysnot "^No subject folders yet — nothing standing to load\." && ok || bad "day-one wording" "still claims nothing to load"
+says "Your notes: " && ok || bad "no desks yet" "the day-one case dropped the header"
+[ "$RC" = 0 ] && ok || bad "no desks yet: exit code" "expected 0, got $RC"
 mv "$SANDBOX/desks-parked" "$NOTES/desks"
 
-echo "── the subject folders, DESK-SCOPED (P-71) ───────────────────────────────"
-# P-71 (2026-11-02): a desk window loads only that desk's knowledge. A session in the lamps desk
-# gets lamps' canon and NOTHING from money; the no-desk case is covered by the dedicated suite
-# test_session_context_loader_desk_scope.sh. Select the desk with the same signal the loader reads.
+echo "── the desk, DESK-SCOPED (P-71): ONLY persona.md is injected ─────────────"
+# P-71 (2026-11-02): a desk window loads only that desk's knowledge. 2026-11-28: and of that desk, only
+# persona.md. The no-desk case is covered by test_session_context_loader_desk_scope.sh.
 printf 'Prefer warm bulbs, 2700K.\n' > "$NOTES/desks/lamps/canon/current.md"
 printf 'The tax year ends in April.\n' > "$NOTES/desks/money/canon/current.md"
+printf 'You are Lumen, the lamps desk. Warm and brief.\n' > "$NOTES/desks/lamps/persona.md"
 LOADER_DESK=lamps runit
-says "2700K"       && ok || bad "subject canon loaded" "lamps missing"
-! says "ends in April" && ok || bad "P-71: other desks must not load" "money canon leaked into a lamps session"
-says "one L"       && ok || bad "root canon still loaded alongside subjects" "root dropped"
-says "lamps (this session's desk)" && ok || bad "the desk is named" "did not say which desk loaded"
+says "You are Lumen" && ok || bad "persona injected" "lamps persona missing from output"
+says "^--- desk persona: lamps ---" && ok || bad "persona header" "header not printed"
+saysnot "2700K" && ok || bad "full desk canon not injected" "the desk's canon leaked into the output"
+saysnot "ends in April" && ok || bad "P-71: other desks must not load" "money canon leaked into a lamps session"
+saysnot "one L" && ok || bad "root canon not injected (desk)" "root canon leaked into a desk session"
+# no persona.md yet: ONE line pointing at the canon folder, no paste
+LOADER_DESK=money runit
+says "Desk money: no persona.md yet; its canon is in $NOTES/desks/money/canon/ (open it when needed)\." && ok || bad "missing persona line" "the one-line pointer was not printed"
+saysnot "ends in April" && ok || bad "missing persona: no paste" "money canon pasted despite no persona"
+[ "$(printf '%s\n' "$OUT" | grep -c '^Desk money: no persona')" = 1 ] && ok || bad "missing persona: exactly one line" "line count is not 1"
 unset LOADER_DESK
 
 echo "── the ceiling announces itself rather than dropping the tail quietly ─────"
-python3 -c "print('x'*400)" > "$NOTES/desks/lamps/canon/current.md"
-python3 -c "print('y'*400)" > "$NOTES/desks/money/canon/current.md"
+python3 -c "print('x'*400)" > "$NOTES/desks/lamps/persona.md"
+python3 -c "print('y'*400)" > "$NOTES/desks/money/persona.md"
 OUT="$(env HOME="$SANDBOX" LIFEHACK_ROOT="$NOTES" LIFEHACK_DESK=lamps SESSION_CONTEXT_CHAR_CEIL=300 bash "$LOADER" 2>&1)"
 says "STOPPED HERE" && ok || bad "ceiling" "truncated without saying so — the worst outcome"
 says "NOT loaded" && ok || bad "ceiling" "did not name what was left out"
-! says "yyyy" && ok || bad "ceiling: P-71" "another desk's canon loaded under the ceiling"
-printf 'Prefer warm bulbs, 2700K.\n' > "$NOTES/desks/lamps/canon/current.md"
-printf 'The tax year ends in April.\n' > "$NOTES/desks/money/canon/current.md"
+! says "yyyy" && ok || bad "ceiling: P-71" "another desk's persona loaded under the ceiling"
+printf 'You are Lumen, the lamps desk. Warm and brief.\n' > "$NOTES/desks/lamps/persona.md"
+rm -f "$NOTES/desks/money/persona.md"
 
 echo "── it never reports success while delivering nothing ─────────────────────"
 # A remembered folder that is not there. This is a cloud drive that did not mount, and it must NOT
@@ -96,7 +104,7 @@ echo "── it never reports success while delivering nothing ─────�
 # folder and lose the link to everything they have written.
 OUT="$(env HOME="$SANDBOX" LIFEHACK_ROOT="$SANDBOX/vanished" bash "$CLONE_LOADER" 2>&1)"; RC=$?
 says "NOT WHERE THIS SYSTEM REMEMBERS THEM\|No data root set yet" && ok || bad "missing root" "said neither of the two honest things"
-saysnot "one L" && ok || bad "missing root" "claimed to load canon from a folder that is not there"
+saysnot "Your notes: " && ok || bad "missing root" "claimed to load notes from a folder that is not there"
 # ⚠ exit 0, DELIBERATELY, even though this IS a real failure. Confirmed against the official
 # SessionStart hook contract: this event cannot block regardless of exit code, and on a non-zero
 # exit Claude Code discards this hook's stdout instead of injecting it into the model's context —
@@ -146,26 +154,17 @@ if [ "$(id -u)" = "0" ]; then
 elif [ "$_IS_POSIX_CHMOD" = 0 ]; then
   echo "  (skipped: uname reports '$_UNAME' — chmod does not restrict access on Windows/NTFS, so this assertion would be vacuous there; issue #79)"
 else
-  printf '# Canon\nshould not leak\n' > "$NOTES/canon.md"
-  chmod 000 "$NOTES/canon.md"
-  runit
-  says "COULD NOT READ" && says "canon.md" && ok || bad "unreadable root canon" "no visible failure message"
-  saysnot "should not leak" && ok || bad "unreadable root canon" "leaked content despite chmod 000 -- check test environment, not just the hook"
-  [ "$RC" = 0 ] && ok || bad "unreadable root canon: exit code" "session must still come up — expected 0, got $RC"
-  chmod 644 "$NOTES/canon.md"
-  printf '# Canon\n\nMy name is spelled with one L.\n' > "$NOTES/canon.md"
-
-  printf 'good money notes\n' > "$NOTES/desks/money/canon/current.md"
-  printf 'should not leak either\n' > "$NOTES/desks/lamps/canon/current.md"
-  chmod 000 "$NOTES/desks/lamps/canon/current.md"
+  # the desk persona is now the only file this hook reads from the notes; unreadable = loud, never silent
+  printf 'should not leak either\n' > "$NOTES/desks/lamps/persona.md"
+  chmod 000 "$NOTES/desks/lamps/persona.md"
   LOADER_DESK=lamps runit
-  says "COULD NOT READ" && says "lamps" && ok || bad "unreadable subject canon" "no visible failure message naming lamps"
-  says "one L" && ok || bad "unreadable subject canon" "the OTHER, readable context (root canon) stopped loading too"
-  saysnot "should not leak either" && ok || bad "unreadable subject canon" "leaked content despite chmod 000"
+  says "COULD NOT READ" && says "persona.md" && says "lamps" && ok || bad "unreadable persona" "no visible failure message naming lamps"
+  says "Your notes: " && ok || bad "unreadable persona" "the rest of the context stopped loading too"
+  saysnot "should not leak either" && ok || bad "unreadable persona" "leaked content despite chmod 000"
   unset LOADER_DESK
-  [ "$RC" = 0 ] && ok || bad "unreadable subject canon: exit code" "expected 0, got $RC"
-  chmod 644 "$NOTES/desks/lamps/canon/current.md"
-  printf 'Prefer warm bulbs, 2700K.\n' > "$NOTES/desks/lamps/canon/current.md"
+  [ "$RC" = 0 ] && ok || bad "unreadable persona: exit code" "expected 0, got $RC"
+  chmod 644 "$NOTES/desks/lamps/persona.md"
+  printf 'You are Lumen, the lamps desk. Warm and brief.\n' > "$NOTES/desks/lamps/persona.md"
 fi
 
 echo ""
@@ -241,7 +240,7 @@ else
   cr_run "$H4" "$CR_FAKE"
   chmod 755 "$H4/.config/lifehack"
   [ "$RC" = 0 ] && ok || bad "code-root: unwritable dir: exit code" "expected 0, got $RC"
-  says "one L" && ok || bad "code-root: unwritable dir" "the normal context was not printed"
+  says "Your notes: " && ok || bad "code-root: unwritable dir" "the normal context was not printed"
   [ -z "$(ls "$H4/.config/lifehack" | grep 'tmp')" ] && ok || bad "code-root: unwritable dir" "a .tmp file was left behind"
   [ ! -e "$H4/.config/lifehack/code-root" ] && ok || bad "code-root: unwritable dir" "pointer exists despite unwritable dir"
 fi

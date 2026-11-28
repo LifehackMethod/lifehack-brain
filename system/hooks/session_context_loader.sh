@@ -9,8 +9,8 @@ trap 'lhb_journal_fire "$?" "session_context_loader.sh" "SessionStart" "" 2>/dev
 #      memory. This SessionStart hook puts the standing-true floor in front of every session without
 #      anyone having to think to search for it.
 # GUARDS: Nothing — this is a context loader, not a blocker. It never stops a session.
-# REDIRECT: N/A (non-blocking). Reads <data root>/canon.md (always) and, for the ONE desk this
-# session is in (cwd under <root>/desks/<desk>/ or $LIFEHACK_DESK), that desk's canon/current.md —
+# REDIRECT: N/A (non-blocking). Reads (2026-11-28) ONLY, for the ONE desk this
+# session is in (cwd under <root>/desks/<desk>/ or $LIFEHACK_DESK), that desk's persona.md —
 #      resolved through shared/brain_root.py. Set the data root with: python3 (or python) shared/brain_root.py --set <path>
 #      Also invokes `system/tools/health_line.py <ledger>` (see _findings_banner() below) once ROOT is
 #      resolved, to render the Hospital/Efficiency findings banner nothing else was calling.
@@ -36,6 +36,7 @@ trap 'lhb_journal_fire "$?" "session_context_loader.sh" "SessionStart" "" 2>/dev
 #      No exit code changed — every path is still `exit 0`.
 #      2026-10-27: writes ~/.config/lifehack/code-root, the pointer every scheduled job's launch
 #      line reads to find job-run.sh (self-monitoring plan §B.1). Silent and fail-soft, no exit change.
+# 2026-11-28, Enver's ruling: three top layers only (plugin, personal, desk persona); root canon, TELOS and full desk canon are no longer injected.
 # 2026-11-02 (COMPASS P-71, decision 2g): the standing floor is now DESK-SCOPED — at most ONE
 # desk's canon loads (the desk named by $LIFEHACK_DESK, else the desk the cwd is inside), never
 # every desk's. No desk signal and a cwd outside every desk loads no desk canon at all.
@@ -230,67 +231,12 @@ echo "Your notes: $ROOT"
 
 TOTAL=0
 
-# ── THE ROOT CANON: the few things true for every conversation, on any subject ───────────────────
-# ⭐ THIS BLOCK IS A BUG FIX (2026-08-11), and the bug was a promise nothing kept. This loader read
-# the subject folders and stopped there — while FOUR shipped places told the person the opposite:
-# `system/tools/bootstrap.py` writes the sentence "a cold session loads this file before it loads
-# anything else… carried into every conversation that follows, forever" INTO THE FILE ITSELF, and
-# `.claude/skills/ingest/phases/4-place.md` says it three more times, once while making the person
-# read every line of it aloud precisely because of that weight. None of it was true. `/read` opens
-# the file on demand, which is a different claim entirely — on demand is not every session.
-# It is the same shape as the journal bug found on the same day: a path that looks fine, is never
-# exercised, and fails in the direction that looks like "you have not written anything yet."
-#
-# IT GOES FIRST, and it is never the thing the ceiling drops. It is the smallest file here — the
-# canon-write guard caps it at 3,200 characters — and it is the one every subject defers up to. A
-# session that has the subjects but not the root has the details without the frame.
-ROOT_CANON="$ROOT/canon.md"
-if [ -s "$ROOT_CANON" ]; then
-  # `-s` already proved this file is non-empty. So if the read below still comes back empty, the
-  # READ failed (permissions, a race with a delete) — that is NOT the same state as "nothing to
-  # show," and silently falling through here was the exact bug this file is built against, one
-  # file down from the root-resolution case above. Say so; don't just skip it.
-  RC_BODY="$(cat "$ROOT_CANON" 2>/dev/null)"
-  if [ -n "$RC_BODY" ]; then
-    TOTAL=${#RC_BODY}
-    echo ""
-    echo "--- true for everything ---"
-    printf '%s\n' "$RC_BODY"
-  else
-    echo ""
-    echo "!! COULD NOT READ $ROOT_CANON — it exists and is non-empty, but the read returned nothing (check permissions). Root canon NOT loaded this session."
-  fi
-fi
-
-# ── TELOS: the year-long strategic brief — ONLY if this person actually has one ──────────────────
-# ⭐ THE GATE IS THE WHOLE ARGUMENT, and it is the answer to BOTH sides of a real tension.
-# This block was cut when this loader was ported, and the reason was good AT THE TIME: the same week,
-# this repo's root canon was reduced 87.7% precisely to shrink what every single session pays for, and
-# an UNCONDITIONAL strategic-brief block is exactly the always-on cost that reduction was buying back.
-# But the opposite failure is the one this entire file exists against: `.claude/skills/telos/` writes
-# `<notes>/state/telos.md` and calls it the standing answer to "what am I optimizing for this year" —
-# and a standing answer that nothing ever opens is the library-nobody-opens bug, one more time.
-# `-s` settles both without compromise, because the two populations are disjoint:
-#   · fresh install / never ran /telos -> no state/telos.md -> ZERO bytes, ZERO lines, nothing printed
-#   · someone who wrote one            -> gets their own strategic frame back at every session start
-# An EMPTY telos.md (the starter at system/templates/telos-starter.md copied and never filled) is
-# treated as ABSENT — which is the truth about it, not a fudge.
-# It counts against TOTAL/CEIL like everything else, so the ceiling's accounting stays honest.
-# Same LOUD-READ posture as the root canon above: `-s` has already proved the file non-empty, so an
-# empty read is a READ FAILURE, not "nothing to say" — it says so instead of silently falling through.
-TELOS_FILE="$ROOT/state/telos.md"
-if [ -s "$TELOS_FILE" ]; then
-  TL_BODY="$(cat "$TELOS_FILE" 2>/dev/null)"
-  if [ -n "$TL_BODY" ]; then
-    TOTAL=$(( TOTAL + ${#TL_BODY} ))
-    echo ""
-    echo "--- what you are optimizing for this year (state/telos.md — read-only here; /telos is the one writer) ---"
-    printf '%s\n' "$TL_BODY"
-  else
-    echo ""
-    echo "!! COULD NOT READ $TELOS_FILE — it exists and is non-empty, but the read returned nothing (check permissions). TELOS NOT loaded this session."
-  fi
-fi
+# 2026-11-28, Enver's ruling: three top layers only (plugin, personal, desk persona); root canon, TELOS and full desk canon are no longer injected.
+# WHY: the plugin brief and the personal CLAUDE.md already load as the first two layers, and the desk persona is
+# the third. The old pastes here (the notes root canon file, state/telos.md, the desk's whole canon/ folder) were a
+# fourth, fifth and sixth layer that mostly repeated or out-sized the three that matter, and every line is paid for
+# on every turn. Their blocks are REMOVED, not gated: canon stays on disk and is opened on demand. /telos is still
+# the one writer of state/telos.md; it simply is not pasted at session start any more.
 
 # ── The standing floor, DESK-SCOPED (COMPASS P-71, decision 2g — fixed 2026-11-02) ────────────────
 # /ingest PHASE 4 builds <root>/desks/<subject>/canon/current.md — "the things that stay true" — and
@@ -361,14 +307,14 @@ case "$DESK" in
   missing:*)
     _bad="${DESK#missing:}"
     echo ""
-    echo "!! DESK NOT FOUND: \$LIFEHACK_DESK='$_bad' names no folder under $ROOT/desks/ and no desk_id in your desk list — no desk canon loaded this session."
+    echo "!! DESK NOT FOUND: \$LIFEHACK_DESK='$_bad' names no folder under $ROOT/desks/ and no desk_id in your desk list — no desk persona loaded this session."
     DESK=""; _DESK_SAID=1
     ;;
   listerr:*)
     _rest="${DESK#listerr:}"
     echo ""
     echo "!! DESK NOT FOUND: \$LIFEHACK_DESK='${_rest%%|*}' is not a folder under $ROOT/desks/, and your desk list could not be read to look it up: ${_rest#*|}"
-    echo "!! No desk canon loaded this session."
+    echo "!! No desk persona loaded this session."
     DESK=""; _DESK_SAID=1
     ;;
 esac
@@ -386,45 +332,38 @@ if [ -n "$DESK" ]; then
 fi
 
 if [ -z "$DESK" ] && [ -n "${_DESK_SAID:-}" ]; then
-  :   # the DESK NOT FOUND line above already said why no desk canon loaded; the shared canon still did
+  :   # the DESK NOT FOUND line above already said why no desk persona loaded
 elif [ -z "$DESK" ]; then
   echo ""
   echo "No desk this session — the cwd is not inside a desk folder and \$LIFEHACK_DESK names none, so no"
-  echo "desk canon was loaded (P-71: a desk window loads only that desk's knowledge). The shared root"
-  echo "canon above still loads. Open a session inside <notes>/desks/<desk>/ to load that desk's canon."
-elif [ ! -s "$ROOT/desks/$DESK/canon/canon.md" ] && [ ! -s "$ROOT/desks/$DESK/canon/current.md" ]; then
+  echo "desk persona was loaded (P-71: a desk window loads only that desk's knowledge). Open a session inside"
+  echo "<notes>/desks/<desk>/ to load that desk's persona."
+elif [ ! -s "$ROOT/desks/$DESK/persona.md" ]; then
+  # 2026-11-28: no persona yet is a normal state, so ONE line: say so and point at the canon folder
+  # (opened on demand) instead of pasting it. `-s` = absent or empty both count as "none".
   echo ""
-  echo "Desk '$DESK' has no canon/canon.md (or legacy canon/current.md) yet — nothing standing to"
-  echo "load for it. Run /ingest or /save in that desk to write one. No other desk's canon was loaded (P-71)."
+  echo "Desk $DESK: no persona.md yet; its canon is in $ROOT/desks/$DESK/canon/ (open it when needed)."
 else
-  # 2026-11-08 (Enver's ruling): a desk's canon file is canon.md. current.md is the legacy
-  # name from /ingest's scaffold; it still loads if it is all a desk has, but a desk with
-  # both loads canon.md. One canon file per desk, and it is called canon.md.
-  if [ -s "$ROOT/desks/$DESK/canon/canon.md" ]; then
-    DESK_CANON="$ROOT/desks/$DESK/canon/canon.md"
-  else
-    DESK_CANON="$ROOT/desks/$DESK/canon/current.md"
-  fi
-  # Same reasoning as the root canon above: `-s` already proved non-empty, so an empty read means
-  # the file could not be read (permissions), not that it had nothing to say. Say so; don't skip.
-  BODY="$(cat "$DESK_CANON" 2>/dev/null)"
+  # Same LOUD-READ posture as before: `-s` already proved non-empty, so an empty read means the file
+  # could not be read (permissions), not that it had nothing to say. Say so; don't skip.
+  PERSONA="$ROOT/desks/$DESK/persona.md"
+  BODY="$(cat "$PERSONA" 2>/dev/null)"
   if [ -z "$BODY" ]; then
     echo ""
-    echo "!! COULD NOT READ $DESK_CANON ($DESK) — it exists and is non-empty, but the read returned nothing (check permissions). Desk canon NOT loaded this session."
+    echo "!! COULD NOT READ $PERSONA ($DESK) — it exists and is non-empty, but the read returned nothing (check permissions). Desk persona NOT loaded this session."
   else
     LEN=${#BODY}
-    # ⚠ CEILING, and it announces itself. Measured on the system this came from: an unbounded canon
-    # emit reached 62 KB in ONE session start. Silently dropping the tail would be worse than the
-    # flood — a session would believe it had the whole floor. So: stop, and say what was left out.
+    # ⚠ CEILING, and it announces itself: silently dropping content would let a session believe it had
+    # the whole persona. So: stop, and say what was left out.
     if [ $(( TOTAL + LEN )) -gt "$CEIL" ]; then
       echo ""
-      echo "!! STOPPED HERE — ${CEIL} characters is the ceiling, and the desk canon for '$DESK' was"
+      echo "!! STOPPED HERE — ${CEIL} characters is the ceiling, and the desk persona for '$DESK' was"
       echo "!! NOT loaded. You do NOT have the whole picture this session. Read it directly, or raise"
       echo "!! SESSION_CONTEXT_CHAR_CEIL."
     else
       TOTAL=$(( TOTAL + LEN ))
       echo ""
-      echo "--- $DESK (this session's desk) ---"
+      echo "--- desk persona: $DESK ---"
       printf '%s\n' "$BODY"
     fi
   fi

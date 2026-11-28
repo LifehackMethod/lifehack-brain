@@ -34,6 +34,8 @@ printf 'Shared root canon: one L.\n' > "$NOTES/canon.md"
 printf 'ALPHA canon: prefer warm bulbs 2700K.\n' > "$NOTES/desks/alpha/canon/current.md"
 printf 'BETA canon: the tax year ends in April.\n' > "$NOTES/desks/beta/canon/current.md"
 printf 'BETA NESTED canon: nested subject facts.\n' > "$NOTES/desks/beta/nested-subject/canon/current.md"
+printf 'ALPHA persona: you are Alpha, the lighting desk.\n' > "$NOTES/desks/alpha/persona.md"
+printf 'BETA persona: you are Beta, the tax desk.\n' > "$NOTES/desks/beta/persona.md"
 # Deliberately NO desk-registry.yaml and no $LIFEHACK_DESK_LIST: the desk is inferred from the
 # folder schema, and a missing desk list must mean "no desks to consult", never a crash.
 
@@ -53,25 +55,25 @@ saysnot() { ! printf '%s' "$OUT" | grep -q "$1"; }
 
 echo "── 1: cwd inside desk alpha -> alpha's canon, and ONLY alpha's ────────────"
 runin "$NOTES/desks/alpha"
-says "2700K" && ok || bad "in desk A: A loads" "alpha canon missing from output"
-saysnot "ends in April" && ok || bad "in desk A: B must not load" "beta canon leaked into a desk-alpha session"
-says "alpha (this session's desk)" && ok || bad "in desk A: header" "the desk is not named in the output"
+says "you are Alpha" && ok || bad "in desk A: A loads" "alpha canon missing from output"
+saysnot "you are Beta" && ok || bad "in desk A: B must not load" "beta canon leaked into a desk-alpha session"
+says "desk persona: alpha" && ok || bad "in desk A: header" "the desk is not named in the output"
 [ "$RC" = 0 ] && ok || bad "in desk A: exit code" "expected 0, got $RC"
 
 echo "── 2: cwd outside every desk -> NO desk canon ─────────────────────────────"
 runin "$SANDBOX"
-saysnot "2700K" && ok || bad "outside desks: A must not load" "alpha canon leaked into a no-desk session"
-saysnot "ends in April" && ok || bad "outside desks: B must not load" "beta canon leaked into a no-desk session"
+saysnot "you are Alpha" && ok || bad "outside desks: A must not load" "alpha canon leaked into a no-desk session"
+saysnot "you are Beta" && ok || bad "outside desks: B must not load" "beta canon leaked into a no-desk session"
 says "No desk this session" && ok || bad "outside desks: wording" "did not say no desk canon was loaded"
 [ "$RC" = 0 ] && ok || bad "outside desks: exit code" "expected 0, got $RC"
 
 echo "── 3: the shared root canon still loads, in a desk and out of one ────────"
 runin "$NOTES/desks/beta"
-says "one L" && ok || bad "shared canon in desk" "root canon dropped inside a desk"
-says "ends in April" && ok || bad "shared canon in desk: B loads" "beta canon missing in a beta session"
-saysnot "2700K" && ok || bad "shared canon in desk: A must not load" "alpha canon leaked into a desk-beta session"
+saysnot "one L" && ok || bad "root canon not pasted in desk" "root canon dropped inside a desk"
+says "you are Beta" && ok || bad "shared canon in desk: B loads" "beta canon missing in a beta session"
+saysnot "you are Alpha" && ok || bad "shared canon in desk: A must not load" "alpha canon leaked into a desk-beta session"
 runin "$SANDBOX"
-says "one L" && ok || bad "shared canon outside desks" "root canon dropped outside desks"
+saysnot "one L" && ok || bad "shared canon outside desks" "root canon dropped outside desks"
 [ "$RC" = 0 ] && ok || bad "shared canon outside: exit code" "expected 0, got $RC"
 
 echo "── 4: a missing desk list means no desks, never a crash ───────────────────"
@@ -79,22 +81,22 @@ echo "── 4: a missing desk list means no desks, never a crash ────�
 # silence), no $LIFEHACK_DESK, no $LIFEHACK_DESK_LIST, cwd in a desk that exists only as folders.
 [ ! -e "$NOTES/desks/desk-registry.yaml" ] && ok || bad "fixture" "a desk-registry.yaml appeared — the no-list case tests nothing"
 runin "$NOTES/desks/alpha"
-says "2700K" && ok || bad "missing desk list: desk still loads" "a missing registry stopped desk inference"
+says "you are Alpha" && ok || bad "missing desk list: desk still loads" "a missing registry stopped desk inference"
 [ "$RC" = 0 ] && ok || bad "missing desk list: exit code" "expected 0, got $RC"
 
 echo "── the explicit signal: \$LIFEHACK_DESK selects the desk from anywhere ───"
 OUT="$(cd "$SANDBOX" && env -u CLAUDE_PLUGIN_ROOT -u LIFEHACK_DESK_LIST \
       HOME="$SANDBOX" LIFEHACK_ROOT="$NOTES" LIFEHACK_DESK=beta bash "$LOADER" 2>&1)"; RC=$?
-says "ends in April" && ok || bad "env signal" "LIFEHACK_DESK=beta did not load beta's canon"
-saysnot "2700K" && ok || bad "env signal: A must not load" "alpha canon leaked despite LIFEHACK_DESK=beta"
+says "you are Beta" && ok || bad "env signal" "LIFEHACK_DESK=beta did not load beta's canon"
+saysnot "you are Alpha" && ok || bad "env signal: A must not load" "alpha canon leaked despite LIFEHACK_DESK=beta"
 [ "$RC" = 0 ] && ok || bad "env signal: exit code" "expected 0, got $RC"
 
 echo "── a desk name that matches no folder is a LOUD miss ─────────────────────"
 OUT="$(cd "$SANDBOX" && env -u CLAUDE_PLUGIN_ROOT -u LIFEHACK_DESK_LIST \
       HOME="$SANDBOX" LIFEHACK_ROOT="$NOTES" LIFEHACK_DESK=ghost bash "$LOADER" 2>&1)"; RC=$?
 says "DESK NOT FOUND" && ok || bad "unknown desk" "no visible message for a desk with no folder"
-saysnot "2700K" && ok || bad "unknown desk: nothing loads" "canon loaded despite an unknown desk name"
-saysnot "ends in April" && ok || bad "unknown desk: nothing loads (2)" "canon loaded despite an unknown desk name"
+saysnot "you are Alpha" && ok || bad "unknown desk: nothing loads" "canon loaded despite an unknown desk name"
+saysnot "you are Beta" && ok || bad "unknown desk: nothing loads (2)" "canon loaded despite an unknown desk name"
 [ "$RC" = 0 ] && ok || bad "unknown desk: exit code" "expected 0, got $RC"
 
 echo "── the nested-canon warning (Issue #96-§5) still fires for the chosen desk"
@@ -109,15 +111,15 @@ OUT="$(cd "$SANDBOX" && env -u CLAUDE_PLUGIN_ROOT -u LIFEHACK_DESK_LIST \
       HOME="$SANDBOX" LIFEHACK_ROOT="$NOTES" LIFEHACK_DESK=root bash "$LOADER" 2>&1)"; RC=$?
 saysnot "DESK NOT FOUND" && ok || bad "root sentinel" "LIFEHACK_DESK=root reported as a missing desk"
 says "No desk this session" && ok || bad "root sentinel: wording" "did not say no desk canon was loaded"
-says "one L" && ok || bad "root sentinel: shared canon" "root canon dropped"
+saysnot "one L" && ok || bad "root sentinel: shared canon" "root canon dropped"
 
 echo "── a desk_id that is not a folder name is mapped through the desk list ───"
 LIST="$SANDBOX/desk-registry.yaml"
 printf 'schema_version: 2\ndesks:\n  - desk_id: taxes\n    open_loops_path: desks/beta/state/open-loops.md\n    purpose_path: desks/beta/canon/purpose.md\n' > "$LIST"
 OUT="$(cd "$SANDBOX" && env -u CLAUDE_PLUGIN_ROOT HOME="$SANDBOX" LIFEHACK_ROOT="$NOTES" \
       LIFEHACK_DESK_LIST="$LIST" LIFEHACK_DESK=taxes bash "$LOADER" 2>&1)"; RC=$?
-says "ends in April" && ok || bad "desk list mapping" "desk_id 'taxes' -> desks/beta did not load beta's canon"
-saysnot "2700K" && ok || bad "desk list mapping: A must not load" "alpha canon leaked"
+says "you are Beta" && ok || bad "desk list mapping" "desk_id 'taxes' -> desks/beta did not load beta's canon"
+saysnot "you are Alpha" && ok || bad "desk list mapping: A must not load" "alpha canon leaked"
 saysnot "DESK NOT FOUND" && ok || bad "desk list mapping: no false miss" "a listed desk_id reported as missing"
 [ "$RC" = 0 ] && ok || bad "desk list mapping: exit code" "expected 0, got $RC"
 
@@ -131,8 +133,8 @@ says "DESK NOT FOUND" && ok || bad "broken desk list" "an unmapped desk_id under
 if python3 -c 'import yaml' 2>/dev/null; then
   says "desk list could not be read" && ok || bad "broken desk list: named" "a broken list was not named"
 fi
-says "one L" && ok || bad "broken desk list: shared canon" "root canon dropped"
-saysnot "ends in April" && ok || bad "broken desk list: nothing loads" "a desk loaded from a broken list"
+saysnot "one L" && ok || bad "broken desk list: shared canon" "root canon dropped"
+saysnot "you are Beta" && ok || bad "broken desk list: nothing loads" "a desk loaded from a broken list"
 [ "$RC" = 0 ] && ok || bad "broken desk list: exit code" "expected 0, got $RC"
 says "=== end session context ===" && ok || bad "broken desk list: completes" "loader did not finish"
 
