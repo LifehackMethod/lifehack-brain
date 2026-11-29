@@ -22,8 +22,8 @@ WHAT THE GATE ACTUALLY DOES (documented here because it was nowhere else)
       overrides; otherwise the pm_flag's project brief `## SCRATCHPAD` section;
       otherwise it stays dormant.  Capture comes due on a token bucket (+100k past the
       last checkpoint).  When due it bounces ONCE, mechanically diffing the pad against
-      a sidecar checkpoint and handing the model the exact ADDED lines to confirm and
-      print as a receipt.  Loop-safe (`stop_hook_active` -> exit 0).  It never calls a
+      a sidecar checkpoint and handing the model the COUNT of ADDED lines (never their
+      text) to confirm and print as a receipt.  Loop-safe (`stop_hook_active` -> exit 0).  It never calls a
       model, and its fail posture is degrade-safe: any error exits 0 rather than
       wedging a turn.
 
@@ -151,8 +151,12 @@ def selftest():
             pass
         report("BOUNCES the turn when capture comes due (known-bad)", blocked,
                f"out={out[:60]!r}")
-        report("hands back the ADDED line mechanically, not a vague nag",
-               "a NEW decision made since the last checkpoint" in reason)
+        # 2026-11-29: the gate hands back the COUNT of added lines, never their text (no third copy
+        # of saved text in the main window). One line was added above, so the count is exactly 1.
+        report("hands back the ADDED count mechanically, not a vague nag",
+               "1 lines captured" in reason)
+        report("does NOT echo the added line's text back",
+               "a NEW decision made since the last checkpoint" not in reason)
         report("demands a VISIBLE receipt in the reply",
                "Scratchpad: N lines captured, verified" in reason)
 

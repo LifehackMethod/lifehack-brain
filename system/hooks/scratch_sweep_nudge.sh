@@ -2,6 +2,13 @@
 # LHB fire-journal (B4.1): observes only; never alters this hook's decision/exit/stdout/stderr.
 _lhb_src="${BASH_SOURCE[0]}"; case "$_lhb_src" in */*) _lhb_dir="${_lhb_src%/*}" ;; *) _lhb_dir=. ;; esac; . "$_lhb_dir/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
 trap 'lhb_journal_fire "$?" "scratch_sweep_nudge.sh" "UserPromptSubmit" "" 2>/dev/null || true' EXIT
+# ════ RETIRED 2026-11-29 (decision-trees step 7, approved by the V2 coordinator): its ~600k fresh-window line now rides inside the check-in, system/hooks/inject_work_altitude.sh.
+# Kept as the record (nothing is deleted outright). UNREGISTERED from system/register/register.jsonl,
+# hooks/hooks.json and .claude/settings.json; the `exit 0` below makes a stray run print nothing.
+# The old rule (armed scratchpad or brief; once per 100k bucket past SWITCH_AT=600000) is replaced by the plain
+# condition TOK >= 600000 on every check-in fire. The text below is the record of the old behaviour.
+# ═══════════════════════════════════════════════════════════════════════════════
+exit 0
 # ── LLM CONTEXT ──────────────────────────────────────────────────────────────
 # WHY: As context fills, reasoning frays (past ~65% of window) — the user should jump to
 #      a FRESH session before it does. This UserPromptSubmit INJECT warns to switch.

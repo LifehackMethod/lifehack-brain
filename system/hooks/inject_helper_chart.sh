@@ -2,6 +2,12 @@
 # LHB fire-journal (B4.1): observes only; never alters this hook's decision/exit/stdout/stderr.
 _lhb_src="${BASH_SOURCE[0]}"; case "$_lhb_src" in */*) _lhb_dir="${_lhb_src%/*}" ;; *) _lhb_dir=. ;; esac; . "$_lhb_dir/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
 trap 'lhb_journal_fire "$?" "inject_helper_chart.sh" "PreToolUse" "Agent" 2>/dev/null || true' EXIT
+# ════ RETIRED 2026-11-29 (decision-trees step 7, approved by the V2 coordinator): its once-per-session helper chart is replaced by the helper check-in tree in inject_work_altitude.sh.
+# Kept as the record (nothing is deleted outright). UNREGISTERED from system/register/register.jsonl,
+# hooks/hooks.json and .claude/settings.json; the `exit 0` below makes a stray run print nothing.
+# The chart itself stays in canon/helpers-and-model-routing-sop.md (the long form); this hook no longer prints it.
+# ═══════════════════════════════════════════════════════════════════════════════
+exit 0
 # ── LLM CONTEXT ──────────────────────────────────────────────────────────────
 # WHY: helpers skim whole documents and report the read as complete — debt ledger §9 item 42
 #      ("the AI answers one section at a time"; 4 of 6 cheap-model readers skimmed long documents while

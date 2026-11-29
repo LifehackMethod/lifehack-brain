@@ -6,11 +6,10 @@ no file was written, so the file-based own-list check had nothing to inspect. Sp
 
 Usage: inline_keep.py <transcript.jsonl> <already_saved 0|1> <state_file>
        inline_keep.py --last-message   < the Stop payload   -> prints the session's last message (capped), for the offer to hand back
-Prints nothing (stay silent) or ONE line "keep<TAB>cmd" / "offer<TAB>cmd". Never raises: any error = silent.
+Prints nothing (stay silent) or ONE line "keep<TAB>cmd" (the "offer" form was cut 2026-11-29). Never raises: any error = silent.
   keep : the person's words (this turn, or the turn just before) show keep-intent, this turn ran an inline Bash command
          (>= MIN_CHARS), and no file was saved -> block once.
-  offer: no keep-intent, but the inline command is LONG and REUSABLE (is_reusable) -> at most one per session
-         (state_file holds a line "offer" once spent; a line "cmd:<sha>" per command already nudged).
+  (offer: CUT 2026-11-29. No keep-intent = silent, however long the command.)  state_file holds a line "cmd:<sha>" per command already nudged.
 Only REAL text counts: user entries that are not isMeta, with every <system-reminder>...</system-reminder> span stripped
 (injected context is not what the person said), tool_result blocks ignored. Also skipped (plan item 15, 2026-11-02):
 compaction summaries (isCompactSummary / isVisibleInTranscriptOnly -- they quote OLD words back), and any row whose origin.kind
@@ -174,8 +173,7 @@ def analyse(path, saved):
         return None
     if keep:
         return ("keep", cmds[-1])
-    reus = [c for c in cmds if is_reusable(c)]
-    return ("offer", reus[-1]) if reus else None
+    return None   # the guessing "offer" form (long reusable-looking command, no keep-intent) was cut 2026-11-29; is_reusable stays for other callers
 
 
 def last_message():

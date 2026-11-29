@@ -25,11 +25,22 @@ trap 'lhb_journal_fire "$?" "inject_work_altitude.sh" "UserPromptSubmit" "" 2>/d
 # REDIRECT: N/A (non-blocking). Watermark ~/.claude/run/altitude/alt-<KEY>.state. Manual rungs
 #      via `altitude_flag.sh set` (flag ~/.claude/run/altitude/alt-<KEY>.flag) or /altitude.
 #      Retune cadence with ALTITUDE_CAPTURE_EVERY / ALTITUDE_OFFSET env vars.
-# SIGNPOST: The RULE lives in system/work-altitude-doctrine.md (three rungs + the four-member
-#      closed answer set + why NO-FRAME is correct). Change the rule THERE, never by editing this
+# SIGNPOST: The RULE lives in system/work-altitude-doctrine.md (three rungs; the answer is three lines
+#      every fire, even when nothing changed; a rung with no frame says so plainly, never invented;
+#      the old four-word closed set is retired, 2026-11-29). Change the rule THERE, never by editing this
 #      hook.
 # UPDATED: 2026-08-11 (ported; the shasum shim added, and the two sibling-hook paths now resolve
 #      from this script's own location instead of a clone name that does not exist here)
+#      2026-11-29 (decision-trees step 7, approved by the V2 coordinator): THE CHECK-IN. This hook is now the ONE
+#      now-and-then check-in, in EVERY window (the plan-armed check and the every-3rd counter are gone). Every fire
+#      carries (a) the three altitude lines, (b) the helper check-in tree, wording as tested on Haiku 2026-11-29
+#      (records/decision-trees/checkin-tested.md; fix: "Unsure which model -> Sonnet"), (c) the owner's parallel-sub-agents
+#      sentence, and (d) past ~600k context only, the fresh-session line (moved here from the retired
+#      scratch_sweep_nudge.sh; same token measure, a condition inside this fire, not a second schedule; env
+#      ALTITUDE_FRESH_AT).
+# KNOWN EXCEPTION (size): ~396 tokens per fire (~449 past 600k), about once per 50k tokens, accepted by the V2
+#      coordinator on 2026-11-29: the tested helper tree alone is ~192 tokens; trimming would cut tested wording.
+#      Over hook-sop 3.3's ~150; do NOT 'fix' without the owner's word. MAX_CHARS below still caps the altitude part only.
 # FAIL_POSTURE: degrade-safe (any error -> exit 0 silently; a missed re-anchor must never wedge a turn)
 # ─────────────────────────────────────────────────────────────────────────────
 # ── hash_key: the fallback session key, and it MUST match everywhere ──────────────────────────────
@@ -162,13 +173,12 @@ emit() {
   if [ -n "$SET5" ]; then src5="set: ${SET5}"
   elif [ -n "$p" ];  then src5="read ${p}"
   else                    src5="no plan — the seam, or the learning produced"; fi
-  printf '%s\n' "[WORK ALTITUDE (${REASON}) — harness-injected, not user input.]"
-  printf '%s\n' "Name your three altitudes in your reply, then carry on:"
-  printf '%s\n' "  10,000 — what this is for: ${src10}"
-  printf '%s\n' "   5,000 — what it sits inside: ${src5}"
+  printf '%s\n' "[CHECK-IN (${REASON}) — harness-injected, not user input.] A check-in, not a command."
+  printf '%s\n' "Print these three lines in your reply EVERY time, even if nothing changed, then carry on:"
+  printf '%s\n' "  10,000 ft — what this is for: ${src10}"
+  printf '%s\n' "   5,000 ft — what it sits inside: ${src5}"
   printf '%s\n' "  ground — what you are touching now"
-  printf '%s\n' "Reply exactly one of: FRAMED | PARTIAL (name the gap) | NO-FRAME | UNCHANGED."
-  printf '%s\n' "NO-FRAME (ground only, no larger frame) is CORRECT here — never invent a rung. Rule: system/work-altitude-doctrine.md"
+  printf '%s\n' "One short line each. A rung with no frame says so plainly (\"5,000 — none written\"), never invented. Rule: system/work-altitude-doctrine.md"
 }
 
 MSG="$(emit "$BRIEF" "$PLAN")"
@@ -180,11 +190,32 @@ if [ "${#MSG}" -gt "$MAX_CHARS" ]; then
   # burn the bucket and lose this re-anchor permanently, with no signal anywhere — the
   # silent-failure mode hook-sop.md §4 exists to prevent. Degrade to a pathless floor
   # that cannot overflow, rather than vanishing.
-  MSG="[WORK ALTITUDE (${REASON}) — harness-injected, not user input.]
-Name your three altitudes (10,000 / 5,000 / ground) in your reply, then carry on.
-Reply exactly one of: FRAMED | PARTIAL (name the gap) | NO-FRAME | UNCHANGED.
-NO-FRAME (ground only, no larger frame) is CORRECT here — never invent a rung. Rule: system/work-altitude-doctrine.md"
+  MSG="[CHECK-IN (${REASON}) — harness-injected, not user input.] A check-in, not a command.
+Print three lines in your reply EVERY time, even if nothing changed: 10,000 ft / 5,000 ft / ground, one short line each, then carry on.
+A rung with no frame says so plainly ("5,000 — none written"), never invented. Rule: system/work-altitude-doctrine.md"
 fi
 
 printf '%s\n' "$MSG"
+
+# The rest of the check-in: the helper tree (wording as tested on Haiku 2026-11-29), then the owner's
+# sentence on EVERY fire, then (past ~600k only) the fresh-session line. Plain stdout, exit 0 (channel law).
+cat <<'CHECKIN_EOF'
+Protect this window's context: run anything that might go to a helper through this.
+
+1. SOMETHING TO DO
+2. Is it judgment, the person's steering, or your own brief or plan? YES → keep it in this window. NO → 3.
+3. Can plain code do it (find, count, compare, run)? YES → run the command, no helper. NO → 4.
+4. A web page or an email? YES → only the safe readers (web-searcher, ingest agents). NO → 5.
+5. Hard to undo, or goes outside? YES → only on the person's word, in the window doing it. NO → 6.
+6. Mechanical and bounded (find, pull out, list, sweep, a small edit, a build from a written spec)? YES → Haiku, in parallel, in the background. NO → 7.
+7. Judgment is the point (a rulebook against a plan, a review, a whole document someone will rely on, checking Haiku)? YES → Sonnet; a whole document goes through the reading tool. NO → 8.
+8. Design or a big decision? YES → Opus, only on the person's say.
+Unsure which model → Sonnet.
+Maximize the use of parallel background sub-agents as allowed by the plan. This is not a command. It's just a reminder. Use your judgment.
+CHECKIN_EOF
+
+# Past ~600k: the fresh-session line (text and measure moved from the retired scratch_sweep_nudge.sh).
+if [ "$TOK" -ge "${ALTITUDE_FRESH_AT:-600000}" ]; then
+  printf '%s\n' "[scratchpad] Context ~${K}k tokens deep — good point to /save and jump to a FRESH session (paste the /checkin <project> <plan> handoff it gives you). Reasoning frays as context fills; don't wait for auto-compact."
+fi
 exit 0

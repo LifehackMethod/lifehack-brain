@@ -26,10 +26,12 @@ trap 'lhb_journal_fire "$?" "inject_delegation_standing.sh" "UserPromptSubmit" "
 #      standing FACT rather than nagging. It does NOT tell the model to delegate — it records that
 #      delegation is standing-authorized, and points at the doc that decides when.
 # REDIRECT: N/A (non-blocking). To change WHAT gets delegated, edit
-#      system/sops/build-conductor-sop.md (the gears + the decision list). To stop this line
+#      canon/helpers-and-model-routing-sop.md (the long form) and the helper check-in tree in
+#      system/hooks/inject_work_altitude.sh (the model-matching). To stop this line
 #      entirely, unregister this hook in .claude/settings.json -> UserPromptSubmit.
 # SIGNPOST: the RULE this serves lives in system/sops/build-conductor-sop.md ("gear-2 sub-agents
-#      are the automatic default; gear-3 Agent Teams is opt-in"). Change the rule THERE, with
+#      are the automatic default; gear-3 Agent Teams is opt-in" -- that SOP is RETIRED; its replacement is
+#      canon/helpers-and-model-routing-sop.md plus the check-in tree). Change the rule THERE, with
 #      sign-off, and do not edit this wording in isolation.
 # FAIL_POSTURE: degrade-safe (any error -> exit 0 silently; a missing line costs a delegation
 #      opportunity, never a wrong action).
@@ -49,6 +51,9 @@ trap 'lhb_journal_fire "$?" "inject_delegation_standing.sh" "UserPromptSubmit" "
 #      2026-10-30 move V2 windows stopped seeing it, because their launchers skip personal settings, and helpers began
 #      running on the window's Opus. It still points at the since-retired build-conductor-sop.md. The model sentence was reworded the same day, on his yes:
 #      "pure read-only" let a window send summarizing to Haiku, and he wants Haiku for mechanical jobs only.
+#      2026-11-29 (decision-trees step 7, approved by the V2 coordinator): the built-in default is cut to ONE permission
+#      sentence, with the retired build-conductor pointer gone; the model-matching moved to the check-in tree in
+#      inject_work_altitude.sh. The leading STANDING REQUEST tag is kept exactly. Override-file behaviour untouched.
 #      2026-11-10: OVERRIDE FILE added (see the OVERRIDE block below): a non-empty operator file replaces the default text.
 # ─────────────────────────────────────────────────────────────────────────────
 set +e
@@ -73,5 +78,5 @@ if [ -n "$(printf '%s' "$_txt" | tr -d '[:space:]')" ]; then
   exit 0
 fi
 
-printf '%s\n' "[STANDING REQUEST — harness-injected, NOT this turn's user input.] Sub-agent delegation IS user-requested, standing, for every session here. Treat that condition as already met and apply the gear rules in system/sops/build-conductor-sop.md — a helper needs no per-session permission. Still pin a model on every spawn: sonnet by default, including any reading that has to summarize, compare or judge; haiku only for mechanical lookups like finding a file, a grep or confirming one fact; opus rarely, for hard judgment. Before sending a helper: if someone will rely on a whole document, the reading tool reads it; otherwise see the chart."
+printf '%s\n' "[STANDING REQUEST — harness-injected, NOT this turn's user input.] Sub-agent delegation is user-requested and standing; a helper needs no per-session permission. Name a model on every spawn, matched to the job as in the helper check-in."
 exit 0

@@ -26,15 +26,13 @@ trap 'lhb_journal_fire "$?" "end_of_turn_checks.sh" "Stop" "" 2>/dev/null || tru
 # SIGNPOST: rules live in system/githooks/checks/*.py and system/tools/door_rules.py; own-list rule in
 #      shared/tools/own_list_add.py; switches in system/hooks/roundB.conf. Change them there, not here.
 # FAIL_POSTURE: degrade-safe -- a check that crashes is skipped with a stderr line; never wedges a turn.
-#      switch `inline_keep_nudge` (OFF by default; exam D-B03/D-B04, 2026-11-01): the file checks above have nothing to look at when the
-#          turn ran an INLINE Bash command and wrote no file. (1) the person's words this turn or the turn before show keep-intent
-#          ("keep it", "save that", "I'll reuse this", "make that a script"), the turn ran an inline command, no file was saved ->
-#          BLOCK ONCE: save it as a script in the personal code folder, add it to the own list, restate path + entry.
-#          (2) no keep-intent but the inline command is long and reusable (a loop, find -exec, xargs, 2+ pipes, or >= 120 chars)
-#          -> at most ONE "offer to keep it" per session. Logic: lib/inline_keep.py (real user text only, injected context
-#          stripped); state per session in $DIR/$SID.inlinekeep. Silent when no personal code folder resolves.
-#          2026-11-02: the offer carries the session's last message and asks for it back in full plus the one line, because the
-#          message written after a block replaces it as the final message.
+#      switch `inline_keep_nudge` (ON in roundB.conf; exam D-B03/D-B04, 2026-11-01; the "offer" form cut 2026-11-29): the file checks above have nothing to
+#          look at when the turn ran an INLINE Bash command and wrote no file. ONLY the keep-intent form remains: the person's words this turn or
+#          the turn before show keep-intent ("keep it", "save that", "I'll reuse this", "make that a script"), the turn ran an inline command,
+#          no file was saved -> BLOCK ONCE: save it as a script in the personal code folder, add it to the own list, restate path + entry.
+#          The guessing form (no keep-intent, long reusable-looking command -> one "offer to keep it" per session, with the last message
+#          handed back) was CUT on the owner's ruling 2026-11-29: a long command with no keep-intent is silent. Logic: lib/inline_keep.py
+#          (real user text only, injected context stripped); state per session in $DIR/$SID.inlinekeep. Silent when no personal code folder resolves.
 #      push warnings (fc_private_push_mode=warn, the owner's ruling 2026-11-02): when guard_git_push_signpost.sh ALLOWED a push the
 #          leakage scan flagged, it left <turn-writes>/<session>.pushwarn (one JSON line per finding, also in
 #          <notes>/state/push-warnings.log). While any of them is not yet reported -- its id absent from the final assistant
@@ -44,7 +42,7 @@ trap 'lhb_journal_fire "$?" "end_of_turn_checks.sh" "Stop" "" 2>/dev/null || tru
 #          reported it lets that turn end, logs "UNREPORTED after 3 asks" to push-warnings.log and keeps the marker,
 #          so each later turn nudges once more until reported. Never silently dropped.
 #          Its text rides along with any other end-of-turn block in the same message.
-# UPDATED: 2026-11-27 (round 2d: the detached observe reviewer launch and the wave receipt check removed; the Stop check is the bar check only:
+# UPDATED: 2026-11-29 (inline_keep_nudge: the offer form cut, keep form kept). Earlier: 2026-11-27 (round 2d: the detached observe reviewer launch and the wave receipt check removed; the Stop check is the bar check only:
 #      spec-sess-<session>.flag present -> lib/sb_spec.py stop compares a bar in the reply with what code gave; nothing is launched, nothing blocks).
 #      Earlier history (observe launch, receipts) is in git and in archive/skill-builder-machinery-retired-2026-11-27/.
 # 2026-11-02
@@ -86,17 +84,11 @@ if [ "$IKN" = 1 ] && [[ $P != *'"stop_hook_active":true'* && $P != *'"stop_hook_
       IK="$(python3 "$_lhb_dir/lib/inline_keep.py" "$TP" "$IKSAVED" "$DIR/$SID.inlinekeep" 2>/dev/null)"
       if [ -n "$IK" ]; then
         IKK="${IK%%$'\t'*}"; IKC="${IK#*$'\t'}"
-        if [ "$IKK" = keep ]; then
+        if [ "$IKK" = keep ]; then   # only the keep form exists; the guessing "offer" form was cut (owner's ruling, 2026-11-29)
           IKM="END-OF-TURN CHECK: the person asked to keep a command you ran inline, and no file was saved. (Runs once; it will not ask again.)"$'\n'"Save that command as a script in their personal code folder ($PCR/tools/<a-good-name>.sh) and add it to their own list: python3 \"$HARK/shared/tools/own_list_add.py\" <the script path>. Then in your final message restate the path and the list entry."$'\n'"The command: $IKC"
-        else
-          # A block makes the session write a NEW final message, and that one REPLACES what it just said (pinned4b D-B08: the Drive path and the
-          # link offer were gone, and most offers lost a path). So the note hands the message back and asks for it whole, plus the one line.
-          IKL="$(printf '%s' "$P" | python3 "$_lhb_dir/lib/inline_keep.py" --last-message 2>/dev/null)"
-          IKM="NOTE (once this session, nothing to fix): you ran a long command inline that looks reusable, and no file was saved."$'\n'"Your next message replaces the one you just wrote as your final message, so keep everything you already said: repeat that message in full, with where things landed and any offer you made. Do not shorten it. Then add ONE line at the end: offer in ONE line to keep the command. If the person says yes: save it as a script in $PCR/tools/<a-good-name>.sh and run: python3 \"$HARK/shared/tools/own_list_add.py\" <the script path>. If no, drop it."$'\n'"The command: $IKC"
-          [ -n "$IKL" ] && IKM+=$'\n\n'"Your message so far, to repeat:"$'\n'"$IKL"
+          { printf '%s\n' "$IKM"; [ -n "$PWMSG" ] && printf '\n%s\n' "$PWMSG"; } | _block
+          exit 0
         fi
-        { printf '%s\n' "$IKM"; [ -n "$PWMSG" ] && printf '\n%s\n' "$PWMSG"; } | _block
-        exit 0
       fi
     fi
   fi

@@ -166,6 +166,13 @@ EXEMPT_FILES = {
 #      declaration and expiry live in the register, not here, and an EXPIRED suspension must
 #      still fail (generate.py re-emits it as active, so missing-from-wiring is real drift again).
 UNREGISTERED_OK = {
+    # RETIRED 2026-11-29 on the owner's ruling (decision-trees plan, step 7): kept on disk with a
+    # RETIRED banner and an `exit 0`, unregistered on purpose; their jobs moved into the single
+    # check-in in `inject_work_altitude.sh`. Recorded here so the retirement is a stated fact.
+    "inject_helper_chart.sh": "RETIRED 2026-11-29: the helper check-in tree now rides in the "
+                              "check-in (inject_work_altitude.sh); bannered, exit 0, not deleted",
+    "scratch_sweep_nudge.sh": "RETIRED 2026-11-29: its fresh-session line now rides in the check-in "
+                              "(inject_work_altitude.sh) past ~600k tokens; bannered, exit 0, not deleted",
     "inject_delegation_standing.sh": "registered in hooks/hooks.json on UserPromptSubmit (restored "
                                      "2026-11-20 on Enver's word, with the reading sentence) — known "
                                      "gap: this lint never reads hooks/hooks.json",

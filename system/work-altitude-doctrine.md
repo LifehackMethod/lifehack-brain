@@ -3,7 +3,7 @@ id: system-work-altitude-doctrine
 title: Work Altitude — the two altitudes a session names before it works
 record_type: doctrine
 created_at: 2026-08-05
-updated_at: 2026-11-14
+updated_at: 2026-11-29
 status: active
 authority: user
 ---
@@ -53,48 +53,49 @@ goal and silently drop the thing that actually motivated the work.
 **Read them, don't compose them.** When a brief or plan exists, the higher rungs are a **lookup**, not a
 reflection. Open the file and quote it. A rung you wrote from memory is not a rung.
 
-## 3. The closed answer set — the seam
+## 3. The answer shape, and the retired closed set
 
-This doctrine sits on a code/model seam: a hook decides *when* to ask, the model answers, and the answer must
-be one of a **bounded set** (canon: `canon/canonical-principles-sop.md` §5.6a, and `canon/skill-building-sop.md`: code offers a fixed set of outcomes, including "no outcome").
+> **2026-11-29: answer shape changed to three lines every fire, on the owner's word.** The check used to
+> let a window answer with one word, and that hid drift. It now asks for the three lines every time, even
+> when nothing changed, so the owner can see the frame move.
 
-| member | meaning |
-|---|---|
-| `FRAMED` | both rungs named, each traceable to a file or to this session |
-| `PARTIAL` | one rung named; **the missing rung is named as missing** |
-| `NO-FRAME` | **no larger frame — self-contained work. A CORRECT answer.** |
-| `UNCHANGED` | the frame is the same as the last check; one line, no restatement |
+The shape (what the hook asks for):
 
-## 4. `NO-FRAME` is correct, and it is the most important member
+    10,000 ft — <what this is for>
+     5,000 ft — <what it sits inside>
+    ground    — <what you are touching now>
 
-The seam shape (canon) calls for the bounded set to contain **one member meaning no outcome was reached**, precisely
-because a model handed no legal way to say *"nothing was decided"* will manufacture a decision that code
-cannot tell from a real one.
+**Retired, not deleted: the four-word closed answer set.** The hook used to accept exactly one of `FRAMED`
+(both rungs named, each traceable), `PARTIAL` (one rung named, the missing one named as missing), `NO-FRAME`
+(no larger frame, a correct answer) or `UNCHANGED` (same as the last check, one line). A single word
+hid a stale or invented frame, so the set is retired. Its one lasting idea lives on inside the lines:
+**a rung with no frame says so plainly, never invented** (for example `5,000 — none written`).
 
-Here that member is `NO-FRAME`, and it carries the whole design:
+## 4. A missing rung is said plainly, and that is correct
+
+The seam shape (canon: `canon/canonical-principles-sop.md` §5.6a, `canon/skill-building-sop.md`) says a
+bounded answer needs a legal way to say *"nothing was decided"*, because a model handed none will
+manufacture a decision that code cannot tell from a real one. That idea carried the old `NO-FRAME` member
+and now carries the "none written" line:
 
 - **Self-contained work is a real and common shape.** Renaming a variable, fixing a typo, correcting a path —
   these genuinely sit inside no seam and serve no larger goal beyond being correct.
 - **Without a legal "none," every trivial fix grows a fabricated 5,000 and 10,000-foot view.** That is
   confabulation, it reads exactly like the real thing, and it trains the reader to skim the block — which
   kills the mechanism inside a week.
-- **`NO-FRAME` is not a failure and should not be scored lower than `FRAMED`.** Answering it honestly is the
-  behaviour this doctrine wants. Anything that makes it harder to answer than the other three members is a
+- **"None written" is not a failure and should not be scored lower than a named rung.** Answering it honestly is the
+  behaviour this doctrine wants. Anything that makes it harder to say than a named rung is a
   defect in the hook, not in the session.
 
 This is the same discipline as `CLAUDE.md` → *"Confidence needs a source"*: label the absence, never
 assert into it.
 
-## 5. Answer shape
+## 5. Length of each line
 
-Short. Two lines when the frame is live, one line when it has not moved:
-
-    ▲ 10,000 — <the desired outcome, quoted from the brief, or the standing goal>
-    ▲  5,000 — <the Phase ▸ Feature, the seam, or the learning being produced>
-
-`UNCHANGED` is a single line. `NO-FRAME` is a single line saying there is no
-larger frame. **Expand into prose only on a DRIFT** — when the work has moved away from the 5,000 or
-10,000-foot view. That drift is the one thing worth interrupting a human for; everything else is a receipt.
+Short: one line per rung, quoted from the brief or plan where one exists. Printing the same three lines
+when nothing moved is intended; the repetition is the receipt. **Expand into prose only on a DRIFT** —
+when the work has moved away from the 5,000 or 10,000-foot view. That drift is the one thing worth
+interrupting a human for.
 
 ## 6. What fires this
 

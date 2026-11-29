@@ -85,11 +85,6 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/guard_agent_return_channel.sh\"",
             "statusMessage": "Checking this helper can hand its work back..."
-          },
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/inject_helper_chart.sh\"",
-            "statusMessage": "Showing the chart for choosing a helper once, at a session's first helper launch (never blocks; later launches silent)"
           }
         ],
         "matcher": "Agent"
@@ -463,11 +458,6 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/run_step_hook.sh\"",
             "statusMessage": "Moving your skill on when you type /next or /back"
-          },
-          {
-            "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/scratch_sweep_nudge.sh\"",
-            "statusMessage": "Scratchpad sweep check..."
           }
         ]
       }

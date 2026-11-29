@@ -24,7 +24,7 @@ trap 'lhb_journal_fire "$?" "scratch_capture_gate.sh" "Stop" "" 2>/dev/null || t
 #      `## SCRATCHPAD` section (default); (3) else dormant. When capture is DUE
 #      (token bucket +100k past the last checkpoint) it BOUNCES once: it mechanically
 #      diffs the pad vs the last checkpoint (a sidecar file) and hands the model the
-#      exact ADDED lines plus the delegation instruction. Loop-safe (stop_hook_active
+#      COUNT of ADDED lines plus the append instruction (2026-11-29). Loop-safe (stop_hook_active
 #      -> exit 0). Never calls a model itself — the sub-agent it instructs does.
 # REDIRECT: N/A (Stop gate). State ~/.claude/run/scratch-capture/cap-sess-<id>.state
 #      (bucket) + .pad sidecar (last-checkpoint section). Off: scratch_flag.sh clear /
@@ -33,7 +33,7 @@ trap 'lhb_journal_fire "$?" "scratch_capture_gate.sh" "Stop" "" 2>/dev/null || t
 #      brief. Receipt = ONE line, printed by the main window confirming the sub-agent
 #      LAUNCHED in the background (a hook cannot write the reply pane) — its verdict
 #      returns later via task notification, not this turn. The ADDED lines are computed
-#      MECHANICALLY here (proof-not-ask). Token signal reuses scratch_sweep_nudge.sh.
+#      MECHANICALLY here (proof-not-ask). Token signal: same measure as inject_work_altitude.sh (scratch_sweep_nudge.sh retired 2026-11-29).
 #      Change the RULE in the plan/brief first.
 # FAIL_POSTURE: degrade-safe -- any error -> exit 0 (allow stop, never wedge a turn).
 # UPDATED: 2026-09-04 (sub-agent spawn REMOVED on the operator's ruling; the main window
@@ -135,19 +135,15 @@ fi
 # not due yet -> silent (common path)
 if [ "$BUCKET" -le "$LASTBUCKET" ]; then rm -f "$CURSEC_FILE"; exit 0; fi
 
-# DUE -> compute the ADDED lines (current section minus last checkpoint), then bounce
-ADDED="$(python3 -c "
-import sys
+# DUE -> count the ADDED lines (current section minus last checkpoint), then bounce. Only the COUNT
+# goes into the message (see "COUNT, NOT LINES" in the reasoning block below).
+ADDED_N="$(python3 -c "
 cur=open('$CURSEC_FILE',encoding='utf-8',errors='replace').read().splitlines()
 try: old=set(open('$SIDECAR',encoding='utf-8',errors='replace').read().splitlines())
 except: old=set()
-added=[l for l in cur if l.strip() and l not in old and not l.strip().startswith('##')]
-shown=added[:20]
-extra=len(added)-len(shown)
-out='\n'.join(shown)
-if extra>0: out+='\n… (+%d more lines)'%extra
-print(out)
+print(len([l for l in cur if l.strip() and l not in old and not l.strip().startswith('##')]))
 " 2>/dev/null)"
+case "$ADDED_N" in ''|*[!0-9]*) ADDED_N=0;; esac
 
 # advance the watermark (bucket + sidecar) so this checkpoint is banked
 echo "bucket=$BUCKET" > "$SFILE" 2>/dev/null
@@ -200,21 +196,22 @@ rm -f "$CURSEC_FILE"
 #    the same text in one window was correct and still is; both messages below still forbid
 #    it. Removing the spawn restores the writer, not the echo.
 # ─────────────────────────────────────────────────────────────────────────────
-if [ -n "$ADDED" ]; then
-  REASON="SCRATCHPAD CHECKPOINT (~${K}k tokens). Already captured since the last checkpoint — verify it covers the recent work. Anything missing, append it to the '## SCRATCHPAD' section of ${PAD} FROM THIS WINDOW, append-only. ⛔ Do NOT spawn a sub-agent. ⛔ Do NOT reprint the lines. Reply ONE line: '📝 Scratchpad: N lines captured, verified'.
-
-CAPTURED SINCE LAST CHECKPOINT:
-${ADDED}"
+# REASONING REMOVED FROM THE FIRED MESSAGES (2026-11-29, kept here per the RULE above):
+#  - NO SUB-AGENT: a delegated pad-writer truncated a project brief to zero bytes, the third such
+#    loss since 2026-08-30 (see SUPERSEDED note above). Handing a browser and a Drive connector to
+#    a text append was the hazard, not the writing.
+#  - NO REPRINT: the pad is already on disk; echoing it back is a second copy of saved text in the
+#    window the gate exists to protect.
+#  - APPEND-ONLY DOOR: use one the truncation guard can size (the Edit tool, or a shell >> / tee -a),
+#    never an overwrite.
+#  - COUNT, NOT LINES (captured case): printing the captured lines put a third copy of text already
+#    on disk into the main window. The diff is still computed here; only its count is shown.
+if [ "$ADDED_N" -gt 0 ]; then
+  REASON="SCRATCHPAD CHECKPOINT (~${K}k tokens): ${ADDED_N} lines captured since the last checkpoint. Verify they cover the recent work; append anything missing to the '## SCRATCHPAD' section of ${PAD}, from this window, append-only.
+No sub-agent, no reprinting. Reply ONE line: '📝 Scratchpad: N lines captured, verified'."
 else
-  REASON="SCRATCHPAD CHECKPOINT (~${K}k tokens) — nothing captured since the last checkpoint.
-
-Append the decisions / observations / loose-threads worth keeping to the '## SCRATCHPAD' section of ${PAD}, FROM THIS WINDOW, append-only. Nothing worth keeping ⇒ append a dated '— (no new decisions) —' line.
-
-⛔ Do NOT spawn a sub-agent for this. Ruled by the operator 2026-09-04, after a delegated pad-writer truncated a project brief to zero bytes — the third such loss since 2026-08-30.
-⛔ Do NOT reprint what you wrote. The pad is on disk; echoing it back is a second copy of saved text in the window this gate exists to protect.
-⭐ Use an append-only door the truncation guard can size — the Edit tool, or a shell append (>> / tee -a). Never an overwrite.
-
-Then print ONE line: '📝 Scratchpad: N lines appended'."
+  REASON="SCRATCHPAD CHECKPOINT (~${K}k tokens): nothing captured since the last checkpoint. Append decisions, observations and loose threads to the '## SCRATCHPAD' section of ${PAD}, from this window, append-only (Edit or >>, never overwrite); if none, append a dated '— (no new decisions) —' line.
+No sub-agent, no reprinting. Print ONE line: '📝 Scratchpad: N lines appended'."
 fi
 printf '{"decision":"block","reason":%s}\n' "$(printf '%s' "$REASON" | python3 -c 'import sys,json; print(json.dumps(sys.stdin.read()))')"
 exit 0
