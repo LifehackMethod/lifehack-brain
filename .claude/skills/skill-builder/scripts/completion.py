@@ -17,13 +17,16 @@ What counts (from the skill-spec's READY FOR THE PLANNER section; READ BOTH the 
   excluded) that carries one of the form's line-kind marks or a label. DONE means FILLED and CONFIRMED. Per line, first rule
   that fires wins (a mark inside a `code span` is the form mentioning it, never a mark on the line):
     1. `[stale]` (or a trailing `· stale`)                      -> slot, NOT done (stale is never done)
-    2. `[machine guess …]`, or the old `[inferred]`, `[hypothesis]`, `[said …]`
+    2. `[machine guess …]`, or the old `[inferred]`, `[hypothesis]` (the exact old strings)
                                                                   -> slot, NOT done (a machine guess is never confirmed; the
                                                                      weakest label on a line wins)
-    3. `[from canon …]` or `[HITL …]` (or the old `[ruled]`) -> confirmed; the label text is blanked before the next rule,
-                                                                  because a canon quote may hold `<…>`
+    3. `[from canon …]` or `[HITL …]`                           -> confirmed; the label text is blanked before the next rule,
+                                                                  because a canon quote may hold `<…>` or `[…]`; a HITL label whose
+                                                                  ruling is still the placeholder `ruling <n>` is NOT confirmed
     4. an unfilled blank `<…>` still present                      -> slot, NOT done (not filled)
-    5. confirmed, or the old `[builder's choice]`, or `(D<n>)`   -> slot, DONE (old figures do not move)
+    5. confirmed, or the old `[builder's choice]`, or `(D<n>)`   -> slot, DONE
+  OLD MARKS COUNT EXACTLY AS BEFORE ROUND 2E: the old `[said …]`, `[ruled N]` and `[inferred — …]` (with a tail) are not read as
+  labels, so an old spec's figure does not move. A spec that mixes old and new marks follows the new rules for its new labels only.
   Each OPEN §8 item (## 8. OPEN — NOT YET DECIDED, numbered lines) is one extra unfilled slot.
   FOR THE PLANNER AND THE BUILD and READY FOR THE PLANNER sections are NEVER counted. The figure is information; it is not the
   test for when design can stop.
@@ -60,10 +63,14 @@ BLANK_RE = re.compile(r"<[^<>]{1,300}>")
 OPEN_BLANK_RE = re.compile(r"<\[(?:ask|builder|after build)\]")
 OPEN_ITEM_RE = re.compile(r"^\s*\d+\.\s")
 D_CITE_RE = re.compile(r"\(D\d+\)")
-# the three labels (new) and the old marks, matched only OUTSIDE code spans. A label never wraps over two lines (the form's rule).
-MACHINE_RE = re.compile(r"\[(?:machine guess|inferred|hypothesis|said)\b[^\]]*\]")
-CANON_RE = re.compile(r"\[from canon\b[^\]]*\]")
-HITL_RE = re.compile(r"\[(?:HITL|ruled)\b[^\]]*\]")
+# the three NEW labels, matched only OUTSIDE code spans. A label never wraps over two lines (the form's rule). A label's text may
+# hold one level of inner brackets (a canon quote like "arr[0]"): the body walks over them instead of stopping at the first `]`.
+_LABEL_BODY = r"(?:[^\[\]]|\[[^\]]*\])*"
+MACHINE_RE = re.compile(r"\[machine guess\b" + _LABEL_BODY + r"\]")
+CANON_RE = re.compile(r"\[from canon\b" + _LABEL_BODY + r"\]")
+HITL_RE = re.compile(r"\[HITL\b" + _LABEL_BODY + r"\]")
+# a HITL label whose ruling is still the form's placeholder (`ruling <n>`, `ruling D<n>`): nothing was ruled yet
+HITL_PLACEHOLDER_RE = re.compile(r"\bruling\s+D?<[^<>]*>")
 # a `▲ Ground` heading: the divider (`## ▲ Ground …`) or a numbered section tagged at its end (`## 7. … · ▲ Ground`)
 GROUND_RE = re.compile(r"^##\s+(?:▲ Ground\b|.*·\s*▲ Ground\s*$)")
 SECTION_RE = re.compile(r"^##\s+")
@@ -85,6 +92,8 @@ CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
 def _blanks_left(line):
     """True when an unfilled blank is still on the line. The labels' own text is blanked first: a canon quote or a coordinator's
     citation may hold `<…>`, which is a quotation, not a blank."""
+    if any(HITL_PLACEHOLDER_RE.search(m.group(0)) for m in HITL_RE.finditer(line)):
+        return True
     line = CANON_RE.sub(" ", HITL_RE.sub(" ", MACHINE_RE.sub(" ", line)))
     return bool(BLANK_RE.search(line) or OPEN_BLANK_RE.search(line))
 
@@ -96,7 +105,7 @@ def _classify(line):
     stripped = line.strip()
     if "[stale]" in line or stripped.endswith("· stale") or stripped.endswith("- stale"):
         return "not-done"
-    if MACHINE_RE.search(line):
+    if MACHINE_RE.search(line) or "[inferred]" in line or "[hypothesis]" in line:
         return "not-done"
     confirmed = bool(CANON_RE.search(line) or HITL_RE.search(line))
     if _blanks_left(line):

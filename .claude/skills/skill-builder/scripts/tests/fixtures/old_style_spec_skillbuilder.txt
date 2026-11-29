@@ -1,0 +1,142 @@
+# Draft spec: seed-packet-tracker (synthetic example, invented content)
+
+## Working section: drafting only (delete this whole section when the spec is done)
+- Open question for the person: <[ask] how many packets do they own>
+- Guess so far: packets live in a shoebox [inferred]
+- Parked: barcode scanning [hypothesis]
+- Plain prose line, never a slot.
+
+## LEGEND
+- `<[ask] ...>` unfilled; `[stale]` out of date; `(D<n>)` cites a decision.
+- Not counted here: <[ask] never counted> [stale] [hypothesis] (D7) [builder's choice]
+
+## COVER SHEET
+- **Skill name:** seed-packet-tracker (D1)
+- **One-liner:** <[ask] one line, what it does>
+- **Reader:** hobby growers [inferred — <source>]
+- **Version:** first draft [builder's choice]
+
+## 1. WHAT THIS SKILL IS FOR
+- The person it serves: someone with forty seed packets [said, entry 2] (D2)
+- The pain: buying seeds already owned [said, entry 4]
+- The wanted outcome: a list sorted by sow-by date [ruled 1] (D3)
+- Who else sees it: nobody [inferred]
+- The success sign <[ask] what does the grower check first>
+- Out of scope: ordering seeds [ruled 3]
+- Replaced idea: a printed chart [stale]
+- A packet counts as used up when empty (D4) [stale]
+- A guess about shelf life [hypothesis]
+
+## 2. THE LOCKED LIST
+- Each packet has a name and a year (D5)
+- The list is one plain file [builder's choice]
+- Years are four digits [said, entry 7]
+- The sow-by field is optional [inferred, from the notes]
+- No packet is ever removed, only marked used [ruled 5]
+- Notes per packet <[ask] free text or fixed fields> [inferred — <source>]
+- Sorting is done by code, not by the AI (D6)
+- Old rule about colors [stale]
+  - a wrapped continuation line
+- Shelf life lookup [hypothesis]
+
+## 3. HOW IT GETS TRIGGERED · THE DOORS
+- The grower types the skill's name (D7)
+- A spring nudge <[ask] which month>
+- Nothing runs on its own [builder's choice]
+- A door that was only a hunch [inferred]
+
+## 4. THE STEPS (the ladder)
+- Step 1: show the current list [said, entry 9] (D8)
+- Step 2: ask what was bought or used <[ask] one question or two>
+- Step 3: update the file [builder's choice]
+- Step 4: read the change back [ruled 7] (D9)
+- Step 5: sort and save [inferred]
+- Step 6: one closing sentence [said, entry 10]
+- Step 7: suggest what to sow this month [hypothesis]
+- Step 8: a yearly clean-up [stale]
+- Step 9: a prompt that wraps and whose blank opens on this line <[ask] describe
+  the clean-up the grower would accept, in their own words
+
+*Example:* a filled step looks like this (D3) <[ask] never counted>
+  the continuation of the example (D4) [stale]
+
+- Step 10: hand the list back (D10)
+
+```
+- fenced: <[ask] never counted> [stale] (D1)
+```
+
+## 5. HANDOFFS AND THE SCRATCHPAD
+- The scratchpad holds the working list (D11)
+- The saved list goes to the notes folder [builder's choice]
+- The skill reads the saved list first [said, entry 12]
+- Handoff to a calendar <[ask] yes or no> [stale]
+- Nothing leaves the computer [ruled 8] (D12)
+- Old handoff · stale
+- Another old handoff - stale
+- A handoff idea [hypothesis]
+
+## 6. ONE HOME PER FACT
+- Packet names live in the list (D13)
+- Sow-by dates live in the list [builder's choice]
+- Supplier names live nowhere yet <[ask] where do they live>
+- Germination notes live in a note [inferred]
+- The file format lives in this spec only [ruled 9]
+- Moved fact: prices [stale]
+
+## 7. PROOF — HOW WE KNOW IT WORKS
+- A sample list sorts correctly (D14)
+- The saved file matches the screen [builder's choice]
+- An empty list shows a friendly line <[ask] what wording>
+- Checked by hand at first [inferred]
+- Test with a duplicate name [hypothesis]
+
+## 8. OPEN — NOT YET DECIDED
+1. **Track quantities?** Recommendation: no · Confidence: medium · Load-bearing: low
+2. **Where do supplier names go?** Recommendation: the packet note · Confidence: low · Load-bearing: medium
+3. **Keep used-up packets visible?** Recommendation: yes · Confidence: high · Load-bearing: medium
+4. **A second list for saved seed?** Recommendation: later · Confidence: low · Load-bearing: low
+- an unnumbered line here is not counted <[ask] never counted> (D1)
+
+## 9. HOW IT PLUGS IN
+- It sits beside the grower's other notes (D15)
+- Its folder is set once <[ask] which folder>
+- No accounts needed [builder's choice]
+- One command to start it [inferred]
+
+## 10. HOW WE KNOW IT KEEPS WORKING
+- A yearly look at the list (D16)
+- A flag when the file is missing [stale]
+- The grower decides when to retire it [ruled 10]
+
+## 11. STEP PROMPTS AND SUB-AGENT BRIEFS
+- Each step has a short prompt file [builder's choice]
+- The briefs name one job each <[ask] how many briefs>
+- No brief reads outside the notes folder (D17)
+- A brief that is a guess [hypothesis]
+
+## RESEARCH FOLDED IN
+- Seed viability falls with age [inferred — <source>] (D18)
+- A sorted list beats a box of packets [hypothesis]
+- Growers re-buy what they cannot see [builder's choice]
+
+## DECISIONS
+- D1: the skill is called seed-packet-tracker
+- D2: sort by sow-by date (D2)
+- D3: one plain file [builder's choice]
+- D4: no automatic triggers [stale]
+
+## ROUTED NOTES
+- Move the supplier idea to its own note (D19)
+- Park the yearly clean-up [stale]
+- Ask about the shoebox later <[ask] when>
+- A note with no mark at all
+- A guess about labels [inferred]
+
+## FOR THE PLANNER AND THE BUILD
+- Build order: <[builder] never counted> [stale] [inferred] (D1)
+- Files to make: <[ask] never counted>
+
+## READY FOR THE PLANNER?
+- Is everything decided? <[ask] never counted> [stale]
+- A sign-off line (D20)

@@ -27,7 +27,7 @@ anything, change nothing, end with `nothing to add`.
   a line from your own reading, or a guess, ends `[machine guess · low confidence]`; a line a rulebook imposes ends
   `[from canon · high confidence · <file> "<short quoted phrase>"]` (a phrase you actually read in that file; never a line
   number, never invented). The labels' one home is the house style (`system/templates/skill-spec-form/house-style.md`,
-  "Labels on every line an AI writes into a spec"). Old marks (old specs only) still read as a machine guess: `[inferred]`, `[said …]`, `[hypothesis]`;
+  "Labels on every line an AI writes into a spec"). Old marks (old specs only) still read as a machine guess: `[inferred]`, `[said …]`, `[hypothesis]`, `[builder's choice]`;
   when you touch such a line give it its new label, and never convert a line you do not touch.
   Keep every heading exactly (the `· ▲ …` tags are read by code). Any spec shape works (the form's blanks, or a spec with `OPEN:` lines): find the line the answer belongs to.
 - **A confirmed line changes only when his new words contradict it.** Then the old line stays directly beneath, unchanged, ending

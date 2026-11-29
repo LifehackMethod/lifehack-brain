@@ -6,7 +6,8 @@ import tempfile
 import unittest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-SCRIPT = os.path.join(HERE, "..", "completion.py")
+SCRIPT = os.environ.get("COMPLETION_UNDER_TEST") or os.path.join(HERE, "..", "completion.py")
+OLD_SCRIPT = os.path.join(HERE, "fixtures", "completion_pre_round2e.py")  # the last completion.py before round 2e, from git (d670775e^)
 
 BROKEN_DONE_FROM = 'if verdict == "done":'
 BROKEN_DONE_TO = 'if True or verdict == "done":'
@@ -182,12 +183,25 @@ class CompletionNewLabels(unittest.TestCase):
     def test_a_machine_guess_is_never_confirmed_even_beside_a_cite(self):
         self.assertEqual(figure_of("- a line [machine guess · low confidence · coordinator decision 3] (D2)\n")[1], (1, 1, 0))
 
-    def test_ruled_reads_as_hitl_and_stale_still_wins(self):
-        self.assertEqual(figure_of("- decided [ruled]\n")[1], (1, 1, 1))
+    def test_old_ruled_is_not_read_and_stale_still_wins(self):
+        self.assertEqual(figure_of("- decided [ruled]\n")[1], (0, 0, 0))   # an old mark: not read, as before round 2e
         self.assertEqual(figure_of("- decided [HITL · high confidence · ruling D1] [stale]\n")[1], (1, 1, 0))
 
     def test_a_blank_beside_a_label_is_unfilled(self):
         self.assertEqual(figure_of("- <[ask] who it is for> [machine guess · low confidence]\n")[1], (1, 0, 0))
+
+    def test_a_canon_quote_holding_brackets_makes_no_phantom_slot(self):
+        for quote in ('an arr[0] <x>', 'see [ask] and <tag>'):
+            line = '- a line [from canon · high confidence · x.md "%s"]\n' % quote
+            self.assertEqual(figure_of(line)[1], (1, 1, 1), quote)
+        # brackets in a machine guess or a HITL label too
+        self.assertEqual(figure_of('- a [machine guess · low confidence · "b[0] <y>"]\n')[1], (1, 1, 0))
+        self.assertEqual(figure_of('- a [HITL · high confidence · ruling D1 "b[0] <y>"]\n')[1], (1, 1, 1))
+
+    def test_an_unfilled_ruling_placeholder_is_not_confirmed(self):
+        self.assertEqual(figure_of("- a [HITL · high confidence · ruling <n>]\n")[1], (1, 0, 0))
+        self.assertEqual(figure_of("- a [HITL · high confidence · ruling D<n>]\n")[1], (1, 0, 0))
+        self.assertEqual(figure_of("- a [HITL · high confidence · ruling D3]\n")[1], (1, 1, 1))
 
     def test_a_label_inside_a_code_span_is_the_form_mentioning_it_not_a_slot(self):
         text = "- the labels are `[machine guess · low confidence]` and `[HITL · high confidence · ruling <n>]`\n"
@@ -198,9 +212,34 @@ class CompletionOldMarks(unittest.TestCase):
     def test_old_marks_keep_their_meaning(self):
         self.assertEqual(figure_of("- a [inferred]\n")[1], (1, 1, 0))
         self.assertEqual(figure_of("- a [hypothesis]\n")[1], (1, 1, 0))
-        self.assertEqual(figure_of('- a [said "yes, that is it"]\n')[1], (1, 1, 0))
         self.assertEqual(figure_of("- a (D1)\n")[1], (1, 1, 1))
         self.assertEqual(figure_of("- a [builder's choice]\n")[1], (1, 1, 1))   # old figures do not move
+
+    def test_old_marks_with_a_tail_are_not_read_as_labels(self):
+        # the pre-round-2e script did not read these as marks: an old spec's figure must not move
+        self.assertEqual(figure_of('- a [said "yes, that is it"]\n')[1], (0, 0, 0))
+        self.assertEqual(figure_of("- a [ruled 4]\n")[1], (0, 0, 0))
+        self.assertEqual(figure_of("- a [inferred, from the notes]\n")[1], (0, 0, 0))
+        self.assertEqual(figure_of("- a [inferred — <source>]\n")[1], (1, 0, 0))   # only its blank counts, as before
+
+    def test_a_spec_mixing_old_and_new_marks_reads_new_labels_only_by_the_new_rules(self):
+        text = "- old [ruled 4]\n- new [HITL · high confidence · ruling D4]\n- old (D1)\n"
+        self.assertEqual(figure_of(text)[1], (2, 2, 2))
+
+
+class CompletionOldFiguresDoNotMove(unittest.TestCase):
+    """The OLD completion.py (from git) and the NEW one, on two synthetic old-style specs that use every old mark, give identical counts."""
+    FIXTURES = ("old_style_spec_component.txt", "old_style_spec_skillbuilder.txt")
+
+    def test_identical_counts_on_old_style_specs(self):
+        for name in self.FIXTURES:
+            spec = os.path.join(HERE, "fixtures", name)
+            old = run_script(OLD_SCRIPT, "--spec", spec, "--counts")
+            new = run_script(SCRIPT, "--spec", spec, "--counts")
+            self.assertEqual(old[0], 0, old)
+            self.assertEqual(new[0], 0, new)
+            self.assertEqual(new[1], old[1], name)
+            self.assertGreater(int(old[1].split()[0]), 0)
 
 
 GROUND_SPEC = """## 1. WHAT IT IS · ▲ 10,000

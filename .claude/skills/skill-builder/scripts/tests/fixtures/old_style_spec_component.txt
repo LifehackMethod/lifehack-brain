@@ -1,0 +1,143 @@
+# Draft spec: weekly-garden-log (synthetic example, invented content)
+
+## Working section: drafting only (delete this whole section when the spec is done)
+- Next question to ask the person: <[ask] which beds get logged first>
+- Notes so far: the person waters on Sundays [inferred]
+- A line with no mark at all is not a slot, it is just prose.
+- Parked idea: a photo per bed [hypothesis]
+
+## LEGEND
+- `<[ask] ...>` is an unfilled blank; `[inferred]` and `[hypothesis]` are unconfirmed.
+- Mentions inside this section are never counted: <[ask] never counted> [stale] [inferred] (D9)
+- `[said, entry N]` and `[ruled N]` are the old provenance marks.
+
+## COVER SHEET
+- **Skill name:** weekly-garden-log (D1)
+- **One-liner:** <[ask] one line, what it does>
+- **Audience:** home gardeners who keep a paper notebook [inferred — <source>]
+- **Status:** drafting [builder's choice]
+
+## 1. WHAT THIS SKILL IS FOR
+- The person it serves: a gardener with six raised beds [said, entry 3] (D2)
+- What goes wrong today: entries get skipped in busy weeks [said, entry 5]
+- The outcome wanted: one tidy page per week [ruled 2] (D3)
+- Who reads the result: the gardener only [inferred]
+- The success sign: the log has no empty weeks <[ask] how many weeks is enough>
+- What is out of scope: selling produce [ruled 4]
+- Old note that no longer holds: log by bed number [stale]
+- The first week starts in spring (D4) [stale]
+- The prior owner wanted a spreadsheet [hypothesis]
+
+## 2. THE LOCKED LIST
+- Entries are plain text (D5)
+- One file per month [builder's choice]
+- Dates use the day-month-year order [said, entry 8]
+- The file name carries the month [inferred, from the notes]
+- Never delete an entry [ruled 6]
+- Weather is optional <[ask] record it or not> [inferred — <source>]
+- Photos stay in the phone album [builder's choice]
+- Every bed has a short name (D6)
+- The bed names are listed once, at the top [stale]
+  - a wrapped continuation of that locked item
+- The log opens with a one-line summary [hypothesis]
+
+## 3. HOW IT GETS TRIGGERED · THE DOORS
+- The gardener types the skill's name (D7)
+- A Sunday reminder opens it <[ask] which reminder tool>
+- No automatic trigger on harvest days [builder's choice]
+- A door nobody asked for [inferred]
+
+## 4. THE STEPS (the ladder)
+- Step 1: ask what happened in each bed [said, entry 11] (D8)
+- Step 2: ask what was planted or picked <[ask] one question or two>
+- Step 3: write the page [builder's choice]
+- Step 4: read it back for one correction [ruled 9] (D10)
+- Step 5: file it in the month's file [inferred]
+- Step 6: a closing line in the person's own words [said, entry 12]
+- Step 7: an optional tip of the week [hypothesis]
+- Step 8: a monthly roll-up [stale]
+- Step 9: a prompt that wraps over two lines and whose blank opens here <[ask] describe
+  the roll-up the gardener wants, in their words, before it is built
+
+*Example:* a filled step would read like this (D3) <[ask] never counted>
+  and this continuation line is part of the example (D4) [stale]
+
+- Step 10: hand the page back (D11)
+
+```
+- inside a fence: <[ask] never counted> [stale] (D1)
+```
+
+## 5. HANDOFFS AND THE SCRATCHPAD
+- The scratchpad holds the draft page (D12)
+- The finished page goes to the notes folder [builder's choice]
+- The skill reads last week's page first [said, entry 14]
+- Handoff to a reminder tool <[ask] yes or no> [stale]
+- Nothing is sent outside the computer [ruled 10] (D13)
+- A stale handoff · stale
+- A trailing marker that is not the word - stale
+- The page is also copied somewhere [hypothesis]
+
+## 6. ONE HOME PER FACT
+- Bed names live in the top-of-file list (D14)
+- Planting dates live in the entries [builder's choice]
+- Frost dates live nowhere yet <[ask] where do they live>
+- Seed sources live in a separate note [inferred]
+- The log's format lives in this spec only [ruled 11]
+- Moved fact: yields per bed [stale]
+
+## 7. PROOF — HOW WE KNOW IT WORKS
+- A sample week produces one page (D15)
+- The page matches the entries [builder's choice]
+- A missed week is flagged <[ask] how loudly>
+- The check is run by hand at first [inferred]
+- Test with an empty bed [hypothesis]
+
+## 8. OPEN — NOT YET DECIDED
+1. **Should the log carry harvest weights?** Recommendation: yes · Confidence: low · Load-bearing: medium
+2. **Where do frost dates live?** Recommendation: the top list · Confidence: medium · Load-bearing: low
+3. **One notebook or several?** Recommendation: one · Confidence: high · Load-bearing: high
+- an unnumbered line in the open section is not counted <[ask] never counted> (D1)
+
+## 9. HOW IT PLUGS IN
+- It sits beside the gardener's other notes (D16)
+- Its file location is set once <[ask] which folder>
+- It needs no accounts [builder's choice]
+- Plugs in through one command [inferred]
+
+## 10. HOW WE KNOW IT KEEPS WORKING
+- A monthly look at the last four pages (D17)
+- A note when a month has no file [stale]
+- The gardener decides when to retire it [ruled 12]
+
+## 11. STEP PROMPTS AND SUB-AGENT BRIEFS
+- Each step has a short prompt file [builder's choice]
+- The briefs name their one job <[ask] how many briefs>
+- No brief reads outside the notes folder (D18)
+- A brief that is a guess [hypothesis]
+
+## RESEARCH FOLDED IN
+- Paper logs usually fail on the third busy week [inferred — <source>] (D19)
+- A short daily prompt beats a long weekly one [hypothesis]
+- Gardeners keep notebooks near the door [builder's choice]
+
+## DECISIONS
+- D1: the skill is called weekly-garden-log
+- D2: one page per week (D2)
+- D3: plain text only [builder's choice]
+- D4: no automatic triggers [stale]
+
+## ROUTED NOTES
+- Move the seed-source idea to its own note (D20)
+- Park the monthly roll-up [stale]
+- Ask about the photo habit later <[ask] when>
+- Routed note with no mark at all
+- A guess about watering [inferred]
+
+## FOR THE PLANNER AND THE BUILD
+- Build order: <[builder] never counted> [stale] [inferred] (D1)
+- Files to make: <[ask] never counted>
+
+## READY FOR THE PLANNER?
+- Is everything decided? <[ask] never counted> [stale]
+- A sign-off line (D21)
