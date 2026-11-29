@@ -179,17 +179,45 @@ class StartListTest(Base):
         # on a resume the scratchpad section can be missing while out/step-3.md holds the approved steps
         ctx = self.wv.make_ctx(REPO, HOOKS, self.wd, self.run, SID, "p1", self.table, "3")
         job = self.wv._entry(self.table, "step-drafter")
-        self.assertIn("steps-draft = (not written yet)", self.wv.brief_text(job, ctx, self.table))
-        os.makedirs(os.path.join(self.wd, "out"))
-        step3 = os.path.join(self.wd, "out", "step-3.md")
+        self.assertIn("steps-draft = ", self.wv.brief_text(job, ctx, self.table))
+        self.assertIn("treat it as empty", self.wv.brief_text(job, ctx, self.table))
+        self.assertFalse(os.path.isdir(os.path.join(self.wd, "out")))   # the real layout: outputs are in the run folder only
+        os.makedirs(os.path.join(self.run, "out"))
+        step3 = os.path.join(self.run, "out", "step-3.md")
         with open(step3, "w", encoding="utf-8") as f:
             f.write("## Walked steps\n1. one\n")
         self.assertIn('steps-draft = "%s"' % step3, self.wv.brief_text(job, ctx, self.table))
+        os.makedirs(os.path.join(self.wd, "out"))   # the catch-up layout alone still works, and the run's file wins over it
+        legacy = os.path.join(self.wd, "out", "step-3.md")
+        with open(legacy, "w", encoding="utf-8") as f:
+            f.write("## Old\n")
+        self.assertIn('steps-draft = "%s"' % step3, self.wv.brief_text(job, ctx, self.table))
+        os.remove(step3)
+        self.assertIn('steps-draft = "%s"' % legacy, self.wv.brief_text(job, ctx, self.table))
         os.makedirs(os.path.join(self.wd, "scratchpad"))
         sec = os.path.join(self.wd, "scratchpad", "steps-draft.md")
         with open(sec, "w", encoding="utf-8") as f:
             f.write("step 1: one\n")
         self.assertIn('steps-draft = "%s"' % sec, self.wv.brief_text(job, ctx, self.table))   # the section wins when it is there
+
+    def test_step_5_ask_briefs_name_the_prep_decisions_path_so_a_later_run_reads_it(self):
+        self.start(5)
+        pd = os.path.join(self.wd, "scratchpad", "prep-decisions.md")
+        for jid in ("reviewer-screens", "reviewer-logic", "reviewer-saving", "reviewer-order", "proposer"):
+            b = self.brief("p1", jid)
+            self.assertIn('prep-decisions = "%s" (not written when this brief was made' % pd, b, jid)
+            self.assertNotIn("(not written yet)", b)
+        os.makedirs(os.path.dirname(pd), exist_ok=True)
+        with open(pd, "w", encoding="utf-8") as f:
+            f.write("decided: one\n")
+        ctx = self.wv.make_ctx(REPO, HOOKS, self.wd, self.run, SID, "p1", self.table, "5")
+        self.assertIn('prep-decisions = "%s"' % pd, self.wv.brief_text(self.wv._entry(self.table, "proposer"), ctx, self.table))
+
+    def test_the_long_wait_hint_shows_for_an_ask_entry_with_five_or_more_jobs(self):
+        out = "\n".join(self.start(5))
+        self.assertIn("LONG WAIT AHEAD", out)
+        self.assertIn("press Esc, then type /next", out)
+        self.assertNotIn("LONG WAIT AHEAD", "\n".join(self.start(1, pid="p9")))   # step 1: one small ask only
 
     def test_a_resume_lists_only_what_is_undone_and_logs_no_visit(self):
         self.start(3, "p1")

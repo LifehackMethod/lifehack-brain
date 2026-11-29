@@ -171,6 +171,10 @@ def make_ctx(plug, hooks, wd, run_dir, sid, pid, table, step):
             "sop": os.path.join(plug, "canon", "skill-building-sop.md")}
 
 
+ABSENT = "\x00"
+ABSENT_NOTE = (" (not written when this brief was made: read it if it exists now; if it does not, treat it as empty)")
+
+
 def resolve(text, ctx, table, job):
     """Tokens filled in. A substituted PATH containing a space (the owner's own notes folder has one) is double-quoted so it
     stays one word."""
@@ -187,10 +191,11 @@ def resolve(text, ctx, table, job):
         if k == "sec" and a:
             p, mt = section(ctx["wd"], a)
             if mt is None and a == "steps-draft":   # on a resume the section can be gone while step 3's output holds the agreed steps
-                agreed = os.path.join(ctx["wd"], "out", "step-3.md")
-                if os.path.isfile(agreed) and _read(agreed).strip():
-                    return agreed
-            return p if mt is not None else "(not written yet)"
+                for base in (ctx["run"], ctx["wd"]):   # a run's outputs live in the run folder; the design folder is the catch-up layout
+                    agreed = os.path.join(base, "out", "step-3.md")
+                    if os.path.isfile(agreed) and _read(agreed).strip():
+                        return agreed
+            return p if mt is not None else p + ABSENT + ABSENT_NOTE
         if k == "outcome":   # the outcome section the AI wrote; failing that, the draft spec's own first sections
             p, mt = section(ctx["wd"], "outcome")
             return p if mt is not None else os.path.join(ctx["wd"], "draft-spec.md")
@@ -207,9 +212,12 @@ def resolve(text, ctx, table, job):
         v = raw(k, a)
         if v is None:
             return m.group(0)
+        note = ""
+        if ABSENT in v:
+            v, note = v.split(ABSENT, 1)
         if k in PATHY and not v.startswith("(") and " " in v + core:
-            return '"%s"' % (v + core) + trail
-        return v + core + trail
+            return '"%s"' % (v + core) + note + trail
+        return v + core + note + trail
     return TOKEN.sub(sub, text)
 
 
@@ -271,6 +279,9 @@ def render(plug, hooks, wd, run_dir, st, sid, pid, moment="start", prompt="", tp
                 lines.append(" When: %s." % a.get("when", ""))
                 for jid in a.get("jobs", []):
                     lines += render_job(_entry(table, jid), ctx, table)
+        if any(len(a.get("jobs", [])) >= 5 for a in asks):
+            lines.append("LONG WAIT AHEAD: when you run an entry above that has five or more helpers, say once first, in plain words: "
+                         "\"This can take a few minutes; press Esc, then type /next, to move on now.\"")
         if len(waves) >= 5:
             lines.append("This list is long (several minutes). After the lines above, say once in plain words: \"This can take a few "
                          "minutes; press Esc, then type /next, to move on now.\"")
