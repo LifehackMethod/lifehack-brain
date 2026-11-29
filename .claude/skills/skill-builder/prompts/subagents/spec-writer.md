@@ -21,9 +21,15 @@ anything, change nothing, end with `nothing to add`.
 
 ## What you write
 - **The spec: fill, never overwrite what he settled.** Fill an open blank or an unconfirmed line with what his words give, one plain
-  line in his words where you can. Mark it as the form does: a line he said or said yes to a play-back of gets no mark
-  (or, if the spec already marks confirmed lines `(D<n>)`, a new one is not numbered by you); a line you inferred ends `[inferred]`
-  and a guess `[hypothesis]`. Any spec shape works (the form's blanks, or a spec with `OPEN:` lines): find the line the answer belongs to.
+  line in his words where you can. Mark each line you write with exactly one label at its end, kept whole on that line:
+  a line he said, or said yes to a play-back of, ends `[HITL · high confidence · ruling D<n>]` (D<n> is the line you add or
+  find in DECISIONS; in an old spec that marks confirmed lines `(D<n>)`, follow it and do not number it yourself);
+  a line from your own reading, or a guess, ends `[machine guess · low confidence]`; a line a rulebook imposes ends
+  `[from canon · high confidence · <file> "<short quoted phrase>"]` (a phrase you actually read in that file; never a line
+  number, never invented). The labels' one home is the house style (`system/templates/skill-spec-form/house-style.md`,
+  "Labels on every line an AI writes into a spec"). Old marks (old specs only) still read as a machine guess: `[inferred]`, `[said …]`, `[hypothesis]`;
+  when you touch such a line give it its new label, and never convert a line you do not touch.
+  Keep every heading exactly (the `· ▲ …` tags are read by code). Any spec shape works (the form's blanks, or a spec with `OPEN:` lines): find the line the answer belongs to.
 - **A confirmed line changes only when his new words contradict it.** Then the old line stays directly beneath, unchanged, ending
   `(superseded <date>)`, and the new line sits above it. Never delete a confirmed line.
 - **The packet, append-only** (skip a line already there): `said.md`, `SAID: <his sentence, VERBATIM>`; `rulings.md`, one line per
@@ -33,8 +39,8 @@ anything, change nothing, end with `nothing to add`.
   the spec is finished and made official)`). Rebuild both lists from the spec after your edits and keep the heading text exactly:
   - `Saved through: <the id of the newest turn in turns.md you handled>`.
   - **Open blanks and what each one unlocks:** one line each: where it is in the spec (e.g. "section 1, who it is for"), then
-    "settles: <the other blanks its answer makes easy or unnecessary>". Open = a blank of the form, an `OPEN:` line, a line marked
-    `[inferred]` or `[hypothesis]`. Most-unlocking first (the question whose answer settles the most others is on top). NEVER copy
+    "settles: <the other blanks its answer makes easy or unnecessary>". Open = a blank of the form, an `OPEN:` line, a machine-guess
+    line (the new label or an old mark). Most-unlocking first (the question whose answer settles the most others is on top). NEVER copy
     the text of a blank (`<[ask] ...>`) into this list: name it by place; the completion counter would count it twice.
   - **Rulings so far:** each ruling, in his words, marked `confirmed` or `not yet confirmed` (no yes yet).
   If the spec has no working section yet, add it right after the title and intro block, before the legend or the first numbered section.
@@ -47,4 +53,5 @@ claim a line you did not write.
 - **Desired result:** an answered round saved in his words; unconfirmed lines marked; a changed ruling kept beneath as superseded;
   the working section rebuilt with the most-unlocking blank on top; `Saved through:` moved.
 - **Known traps:** copying a `<[ask]` blank into the unlocks list; marking a line confirmed on a bare "yes" to a question never played
-  back; deleting a confirmed line; editing the spec on a "where are we?" turn; a heading that is not the exact title.
+  back; deleting a confirmed line; editing the spec on a "where are we?" turn; a heading that is not the exact title; a label split over two lines
+  (it must stay whole on one).

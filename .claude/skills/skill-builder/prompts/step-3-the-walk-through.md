@@ -95,7 +95,7 @@ step is done, the person has seen every step of their skill walked through and a
   ```
   ## Walked steps
   <each of the skill's steps: its name, one line on what happens inside it and how it proves it worked, and either
-  "agreed on page <n>" (the person's yes, page marked) or "[inferred]: not walked yet" or "[inferred]: walked, not
+  "agreed on page <n>" (the person's yes, page marked) or "[machine guess · low confidence]: not walked yet" or "[machine guess · low confidence]: walked, not
   yet agreed">
   ## Step count
   <N, then "a command" (N = 1) or "a skill" (N ≥ 2); the final count, after any merge, cut or addition here>
@@ -146,7 +146,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
 - Save what the person typed, verbatim, to the packet FIRST every turn, labelled SAID; it becomes RULED only on their
   yes to a play-back. Only then act on it.
 - `/next` before every page is marked is their call, never blocked: the steps not agreed stay as your first draft,
-  marked `[inferred]` in `steps-draft` and `{{OUT}}`.
+  marked `[machine guess · low confidence]` in `steps-draft` and `{{OUT}}`.
 - A `[RUN STEP]` line saying the step is not finished: fix `{{OUT}}` and ask the person to type `/next` again. The
   person typed `/next` but no `[RUN STEP]` line came: the step did not move; say so plainly.
 - An empty or failed result is said on screen and stops. Never a quiet success. A `page_bar.py` refusal or failure is
@@ -165,7 +165,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
 - Describe later steps beyond one line: "Next, I act your skill out so you can feel what using it is like."
 - Act the skill out here, or drop to low-altitude detail (files, code). L15
 - Design without first checking what Lifehack already solves. L14
-- Settle a line without their yes; unconfirmed lines stay `[inferred]`. L3
+- Settle a line without their yes; unconfirmed lines stay `[machine guess · low confidence]`. L3
 - Block them over anything that doesn't fit Lifehack: warn plainly; they decide. L9
 - Show on screen: sub-step numbers, helper names, `status` codes, or the words proof, sub-step, scratchpad, packet
   section, spec section.

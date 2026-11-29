@@ -83,7 +83,7 @@ no question is asked twice. No `handoff-in` means a direct start: begin from emp
   this order, at least 60 words in all, then the code word line:
   ```
   ## Outcome
-  <the latest play-back of what the skill is for, what changes, what it saves, the friction; `[inferred]` until
+  <the latest play-back of what the skill is for, what changes, what it saves, the friction; `[machine guess · low confidence]` until
   they say "yes, that's it">
   ## Harness check
   <the checked Lifehack finds, one line each; "none found: I checked <what>"; or "still running">

@@ -68,6 +68,60 @@ class WorkingSectionTest(unittest.TestCase):
         self.assertIn("Working section: drafting only", json.dumps(json.load(open(os.path.join(SKILL, "waves.json"), encoding="utf-8"))["jobs"]["compiler"]))
 
 
+class StageOneLabelsAndPathsTest(unittest.TestCase):
+    """Round 2e stage one: the form's new home is the one path code, prompts and tests all name; the prompts write the new labels."""
+    def test_the_form_path_code_creates_the_shell_from_exists_and_makes_a_shell(self):
+        self.assertTrue(os.path.isfile(os.path.join(REPO, sb_spec.FORM_REL)), sb_spec.FORM_REL)
+        self.assertTrue(sb_spec.FORM_REL.endswith("skill-spec.md"))
+        with tempfile.TemporaryDirectory() as td:
+            self.assertTrue(sb_spec.ensure_spec(REPO, td))
+            with open(os.path.join(td, "draft-spec.md"), encoding="utf-8") as f:
+                shell = f.read()
+        self.assertIn("## COVER SHEET", shell)
+        self.assertNotIn("the inferred mark", shell)
+
+    def test_the_waves_form_token_points_at_a_file_that_exists(self):
+        import sb_waves
+        with tempfile.TemporaryDirectory() as td:
+            ctx = sb_waves.make_ctx(REPO, HOOKS, td, td, "sid", "pid", {}, 1)
+        self.assertTrue(os.path.isfile(ctx["form"]), ctx["form"])
+
+    def test_the_path_the_compiler_brief_names_exists(self):
+        s = read(".claude/skills/skill-builder/prompts/subagents/compiler.md")
+        paths = re.findall(r"`(system/templates/[^`]+\.md)`", s)
+        self.assertTrue(paths)
+        for p in paths:
+            self.assertTrue(os.path.isfile(os.path.join(REPO, p)), p)
+
+    def test_writer_checker_compiler_and_drafter_write_the_new_labels_and_no_r_numbers(self):
+        for f in ("spec-writer", "checker-next", "compiler", "step-prompt-drafter"):
+            s = read(".claude/skills/skill-builder/prompts/subagents/%s.md" % f)
+            self.assertIn("machine guess", s, f)
+            self.assertNotIn("R<n>", s, f)
+        w = read(".claude/skills/skill-builder/prompts/subagents/spec-writer.md")
+        for lab in ("[HITL · high confidence · ruling D<n>]", "[machine guess · low confidence]", "[from canon · high confidence ·"):
+            self.assertIn(lab, w)
+        self.assertIn("[inferred]", w)       # old marks are still READ
+        self.assertIn("label split over two lines", w)
+
+    def test_every_prompt_that_names_a_spec_mark_writes_the_new_one(self):
+        skill = os.path.join(SKILL, "prompts")
+        files = glob.glob(os.path.join(skill, "step-*.md")) + glob.glob(os.path.join(skill, "subagents", "*.md")) + [os.path.join(SKILL, "SKILL.md")]
+        old_only = []
+        for f in files:
+            with open(f, encoding="utf-8") as fh:
+                for n, ln in enumerate(fh, 1):
+                    if re.search(r"\[(inferred|hypothesis)\]", ln) and "machine guess" not in ln and "old mark" not in ln.lower() and "still read" not in ln.lower():
+                        old_only.append("%s:%d" % (os.path.basename(f), n))
+        # the briefs that must READ both name the old marks next to the new one on the same line, or say "old"
+        self.assertEqual(old_only, [])
+
+    def test_questions_a_round_is_three_everywhere(self):
+        for f in (".claude/skills/skill-builder/prompts/subagents/reviewer-screens.md", "system/templates/skill-spec-form/step-prompt-template.md"):
+            self.assertNotIn("at most four", read(f).lower(), f)
+            self.assertIn("three", read(f).lower(), f)
+
+
 class RemovedMachineryTest(unittest.TestCase):
     OLD = ("questioner", "HELPER RESULTS", "save-check", "questions.md", "receipt", "READ LAST TURN", "saving your answers and running checks")
 

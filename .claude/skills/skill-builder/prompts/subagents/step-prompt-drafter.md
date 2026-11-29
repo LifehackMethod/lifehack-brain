@@ -36,7 +36,7 @@ section **step-prompts** (§5), one draft per agreed step.
 ## Rules
 - Describe THIS step only: never a later step, never the whole run, never the packet's contents.
 - Never invent a section name, helper, tool or path: where the steps-draft is silent, write
-  `(not settled in the steps-draft)` and mark the line `[inferred]`.
+  `(not settled in the steps-draft)` and mark the line `[machine guess · low confidence]` (old marks still read).
 - The reset comes once, at the top; never write "repeat this every turn".
 - You never speak to the person; the person never sees this draft.
 - Draft vs spec: where your draft and the spec (the steps-draft now, the compiled spec later) disagree, the spec

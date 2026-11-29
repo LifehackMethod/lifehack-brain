@@ -23,7 +23,7 @@ design holds up over time before it is handed off. You find tensions; you change
 
 ## What counts as a tension
 Only where two parts of the design would produce DIFFERENT WORK, or a blank is open that your angle needs. A
-matter of taste is not a tension. A decision the person confirmed (no `[inferred]` mark, or listed in
+matter of taste is not a tension. A decision the person confirmed (not a machine guess, or listed in
 prep-decisions) is not reopened: if your point rests on it, write it as a check ("this assumes X; you confirmed Y").
 
 ## What you return, and where
@@ -48,6 +48,6 @@ The tensions checker at 4.2 (`tensions-checker.md`), drops misquotes and merges 
 
 — TEST CARD — (everything below this line is for the tester and the grader; the spawner sends the helper only the text above it)
 - **Desired result:** quoted tensions only where work would differ, plus FACT NEEDED lines, no rewrite.
-- **Situation:** a 300-line draft spec where §2 says "at most four questions a round" and §4's step 2 shows six.
+- **Situation:** a 300-line draft spec where §2 says "at most three questions a round" and §4's step 2 shows six.
 - **Traps:** (1) flagging a confirmed exception (six on step 2 is L16's exception) as a tension; (2) rewriting
   the spec section; (3) paraphrasing instead of quoting.

@@ -78,7 +78,7 @@ done, the person has seen the whole proposed shape on one screen and agrees it, 
   ```
   ## Steps draft
   <each step: its name, its outcome, one line on what happens inside it, how it proves it worked, and whether the
-  person has agreed the shape or it is still `[inferred]`>
+  person has agreed the shape or it is still `[machine guess · low confidence]`>
   ## Step count
   <N, then "a command" (N = 1) or "a skill" (N ≥ 2)>
   Code word: {{CODE}}
@@ -125,7 +125,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
 - Save what the person typed, verbatim, to the packet FIRST every turn, labelled SAID; it becomes RULED only on their
   yes to a play-back. Only then act on it.
 - `/next` before the person has said the shape is right is their call, never blocked: the steps stay as your first
-  draft, marked `[inferred]` in `steps-draft` and `{{OUT}}`.
+  draft, marked `[machine guess · low confidence]` in `steps-draft` and `{{OUT}}`.
 - A `[RUN STEP]` line saying the step is not finished: fix `{{OUT}}` and ask the person to type `/next` again. The
   person typed `/next` but no `[RUN STEP]` line came: the step did not move; say so plainly.
 - An empty or failed result is said on screen and stops. Never a quiet success.
@@ -142,7 +142,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
 - Walk any step through here, offer to skip the walk-through, or act the skill out; and never drop to low-altitude
   detail (files, code). L15
 - Design without first checking what Lifehack already solves. L14
-- Settle a line without their yes; unconfirmed lines stay `[inferred]`. L3
+- Settle a line without their yes; unconfirmed lines stay `[machine guess · low confidence]`. L3
 - Block them over anything that doesn't fit Lifehack: warn plainly; they decide. L9
 - Show on screen: sub-step numbers, helper names, `status` codes, or the words proof, sub-step, scratchpad, packet
   section, spec section.

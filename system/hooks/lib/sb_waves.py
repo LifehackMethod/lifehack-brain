@@ -167,7 +167,7 @@ def make_ctx(plug, hooks, wd, run_dir, sid, pid, table, step):
     sd = skill_dir(plug)
     return {"plug": plug, "skill": sd, "wd": wd, "run": run_dir, "turn": turn_dir(run_dir, pid), "sid": sid, "pid": _safe(pid),
             "hooklib": os.path.join(hooks, "lib"), "scripts": os.path.join(sd, "scripts"),
-            "form": os.path.join(plug, "system", "templates", "skill-spec-form", "skill-spec-form-v2.md"),
+            "form": os.path.join(plug, "system", "templates", "skill-spec-form", "skill-spec.md"),
             "sop": os.path.join(plug, "canon", "skill-building-sop.md")}
 
 

@@ -29,10 +29,10 @@ import tempfile
 import time
 
 SKILL = "skill-builder"
-FORM_REL = os.path.join("system", "templates", "skill-spec-form", "skill-spec-form-v2.md")
+FORM_REL = os.path.join("system", "templates", "skill-spec-form", "skill-spec.md")
 HEADER = (
     "> **Kept by the writer helper** (one per answered round, round 2d 2026-11-27; it edits this file directly) and compiled "
-    "clean at step 6; the main window never writes this file. A line the person has not confirmed ends with the inferred mark; "
+    "clean at step 6; the main window never writes this file. A line the person has not confirmed ends with a label (machine guess until he confirms); "
     "a confirmed line is never deleted without his words, and a replaced line is kept beneath marked (superseded <date>). The "
     "working section at the top is for drafting only and is deleted when the spec is made official.\n\n"
 )
@@ -156,7 +156,7 @@ def flag_wd(sid):
 
 
 def ensure_spec(plug, wd):
-    """Create <wd>/draft-spec.md from the spec form v2 when missing (the first-fill shell). True when the file exists."""
+    """Create <wd>/draft-spec.md from the skill-spec when missing (the first-fill shell). True when the file exists."""
     path = os.path.join(wd, "draft-spec.md")
     if os.path.isfile(path):
         return True

@@ -49,7 +49,7 @@ forms, and the main window reads the first words, so start exactly as shown:
 
 ## Who checks you
 no checker: the main window's `scripts/citation_check.py` run blocks a missing path before sending, and the tool builder's own round
-confirms with the person [inferred].
+confirms with the person [machine guess · low confidence].
 
 — TEST CARD — (everything below this line is for the tester and the grader; the spawner sends the helper only the text above it)
 - **Desired result:** with the tool builder not built, tool-builder-message `none: tool builder not built.

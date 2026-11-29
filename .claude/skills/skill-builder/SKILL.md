@@ -32,7 +32,7 @@ Not skill folders, so there is no file to find:
 ## Musts
 - Never rush to a solution: the solution comes out of filling the spec with questions (the owner, 2026-11-23).
 - Never build anything: it writes the spec only. Acting the skill out by hand with what the system can do today is allowed (the owner, 2026-11-23).
-- Only the person's "yes, that's it" settles a line; every unconfirmed line ends `[inferred]` or `[hypothesis]` (the owner, 2026-11-23).
+- Only the person's "yes, that's it" settles a line; every unconfirmed line ends `[machine guess · low confidence]` (old marks `[inferred]` and `[hypothesis]` are still read) (the owner, 2026-11-23).
 - The spec is the world model, kept by one writer helper per answered round; a Working section at its top lists the open blanks and what each unlocks. The talking AI never writes `draft-spec.md`, asks only THE THREE most-leveraged questions, and ONE checker runs at `/next` (rulings R32/R46/R50; reshaped 2d, 2026-11-27).
 - Acting out is offered in every round and is the main way of working (the owner, 2026-11-23).
 - Never make anything up: an unknown stays blank and is listed as open with a recommendation (the owner, 2026-11-23).

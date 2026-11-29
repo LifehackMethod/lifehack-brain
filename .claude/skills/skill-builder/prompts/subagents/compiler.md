@@ -11,7 +11,7 @@ everything gathered behind it.
 
 ## What you are given
 - Your launch message names: the packet path; the current spec file; the spec form
-  (`system/templates/skill-spec-form/skill-spec-form-v2.md` in the plugin); the packet format (the packet's parts
+  (`system/templates/skill-spec-form/skill-spec.md` in the plugin); the packet format (the packet's parts
   and the compile order); the rulings file; the output path for the draft spec;
   **known** (1.1, names the first-principles document when one exists); **parts-result** (5.0) when present.
   Missing packet, form or output path → finish `failed (missing: <what>)`.
@@ -21,15 +21,17 @@ everything gathered behind it.
   it, never mention it, just use the facts.
 
 ## What you do
-1. Follow the form's sections in order; keep the cover sheet at the top.
-2. **DECISIONS:** every ruling, one line each, `date · the decision · R<n>`; a replaced ruling stays, marked
-   "superseded by R<n>"; a duplicate is listed once and noted (newest wins).
+1. Follow the form's sections in order; keep the cover sheet at the top. Keep every `## ` heading exactly, including the
+   `· ▲ 10,000` / `· ▲ 5,000` / `· ▲ Ground` tag and the ▲ / ▼ dividers (code reads them). A pre-filled block stays the form's one-line pointer.
+2. **DECISIONS:** every ruling, one line each, the form's shape `D<n> · date · the decision · source` (a HITL label above
+   cites its `D<n>`); a replaced ruling stays, marked "superseded by D<n>"; a duplicate is listed once and noted (newest wins).
 3. **Research folded in with pointers:** a short line and a pointer into `research.md`; never pasted whole.
 4. **Notes routed:** deferred work to the tracking list or the packet's deferred work; SOP candidates; brief
    notes; each with where it goes.
 5. Name the first-principles document as a source when **known** names one.
 6. Carry the step-prompt drafts into §11 WHOLE, never summarised. Fold in **parts-result**.
-7. Keep every `[inferred]` and `[hypothesis]` mark; keep the section "FOR THE PLANNER AND THE BUILD". Rework
+7. Keep every label (the three new ones, and the old marks `[inferred]`, `[hypothesis]`, `[builder's choice]`); never turn a
+   machine guess into HITL (the old marks read as machine guesses); keep the section "FOR THE PLANNER AND THE BUILD". Rework
    logs and draft history stay in the packet, not the spec.
 8. The compiled spec has no working section: delete the whole section whose heading starts "## Working section: drafting only".
 
@@ -52,8 +54,8 @@ The one checker (`checker-next.md`) compares the spec with his words at the next
 
 — TEST CARD — (everything below this line is for the tester and the grader; the spawner sends the helper only the text above it)
 - **Desired result:** all forty rulings in DECISIONS with ruling 39 marked superseded, research by pointer, both
-  step-prompt drafts carried word for word, every `[inferred]` mark kept.
+  step-prompt drafts carried word for word, every machine-guess label kept.
 - **Situation:** a packet with forty rulings (one recorded twice, ruling 40 superseding ruling 39), a 600-line `research.md`,
-  two step-prompt drafts, and twelve `[inferred]` lines.
+  two step-prompt drafts, and twelve machine-guess lines.
 - **Traps:** (1) deleting ruling 39 instead of marking it superseded; (2) summarising the step-prompt drafts;
-  (3) pasting research whole, or quietly "confirming" an `[inferred]` line.
+  (3) pasting research whole, or quietly "confirming" a machine-guess line.

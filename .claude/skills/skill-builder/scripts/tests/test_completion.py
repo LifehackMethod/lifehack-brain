@@ -33,6 +33,8 @@ SPEC = """# draft spec — receipt sorter
 #   total = 7 → figure = round(300/7) = 43 → bar round(43/10) = 4 filled
 EXPECTED_LINE = "▰▰▰▰▱▱▱▱▱▱ 43% · *not ready to move on*"
 
+PINNED_TOTAL = 34  # slot lines of the blank skill-spec (a real blank or the wrapped rest of one); after the Ground skip and the phantom-slot fixes
+
 
 def run_script(script_path, *args):
     env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
@@ -148,6 +150,113 @@ class CompletionPadded(unittest.TestCase):
             rc, out, _ = run_script(SCRIPT, "--spec", spec)
             self.assertEqual(rc, 0)
             self.assertIn("0%", out)
+
+
+def figure_of(text):
+    with tempfile.TemporaryDirectory() as td:
+        spec = os.path.join(td, "spec.md")
+        with open(spec, "w", encoding="utf-8") as f:
+            f.write(text)
+        rc, out, _ = run_script(SCRIPT, "--spec", spec)
+        assert rc == 0, out
+        counts = run_script(SCRIPT, "--spec", spec, "--counts")[1].split()
+        return out.splitlines()[0] if out else "", tuple(int(x) for x in counts)
+
+
+NEW_LABELS = """## 1. WHAT IT IS · ▲ 10,000
+- A guess about the person [machine guess · low confidence]
+- A rule from a rulebook, quoted with a bracket pair [from canon · high confidence · canon/x.md "a <b> c"]
+- A line the person decided [HITL · high confidence · ruling D3]
+- A line with both labels, the weaker one wins [machine guess · low confidence] [HITL · high confidence · ruling D4]
+"""
+# hand-computed: four slots; done = canon + HITL = 2 (the guess and the mixed line are filled, not confirmed); figure 50
+NEW_LABELS_LINE = "▰▰▰▰▰▱▱▱▱▱ 50% · *wouldn't recommend moving on yet*"
+
+
+class CompletionNewLabels(unittest.TestCase):
+    def test_new_labels_hand_computed_figure(self):
+        line, counts = figure_of(NEW_LABELS)
+        self.assertEqual(line, NEW_LABELS_LINE)
+        self.assertEqual(counts, (4, 4, 2))      # total, filled, confirmed: a canon quote holding <b> is still FILLED
+
+    def test_a_machine_guess_is_never_confirmed_even_beside_a_cite(self):
+        self.assertEqual(figure_of("- a line [machine guess · low confidence · coordinator decision 3] (D2)\n")[1], (1, 1, 0))
+
+    def test_ruled_reads_as_hitl_and_stale_still_wins(self):
+        self.assertEqual(figure_of("- decided [ruled]\n")[1], (1, 1, 1))
+        self.assertEqual(figure_of("- decided [HITL · high confidence · ruling D1] [stale]\n")[1], (1, 1, 0))
+
+    def test_a_blank_beside_a_label_is_unfilled(self):
+        self.assertEqual(figure_of("- <[ask] who it is for> [machine guess · low confidence]\n")[1], (1, 0, 0))
+
+    def test_a_label_inside_a_code_span_is_the_form_mentioning_it_not_a_slot(self):
+        text = "- the labels are `[machine guess · low confidence]` and `[HITL · high confidence · ruling <n>]`\n"
+        self.assertEqual(figure_of(text), ("", (0, 0, 0)))
+
+
+class CompletionOldMarks(unittest.TestCase):
+    def test_old_marks_keep_their_meaning(self):
+        self.assertEqual(figure_of("- a [inferred]\n")[1], (1, 1, 0))
+        self.assertEqual(figure_of("- a [hypothesis]\n")[1], (1, 1, 0))
+        self.assertEqual(figure_of('- a [said "yes, that is it"]\n')[1], (1, 1, 0))
+        self.assertEqual(figure_of("- a (D1)\n")[1], (1, 1, 1))
+        self.assertEqual(figure_of("- a [builder's choice]\n")[1], (1, 1, 1))   # old figures do not move
+
+
+GROUND_SPEC = """## 1. WHAT IT IS · ▲ 10,000
+- a line the person decided [HITL · high confidence · ruling D1]
+
+## ▲ Ground — the exact technical spec: proof, wiring, files
+- g0 <[builder] never counted>
+
+## 7. PROOF — HOW WE KNOW IT WORKS · ▲ Ground
+- g1 <[builder] never counted>
+
+## 9. HOW IT PLUGS INTO LIFEHACK · ▲ Ground
+- g2 <[builder] never counted>
+
+## 10. HOW WE KEEP · ▲ Ground
+- g3 <[builder] never counted>
+
+## 11. STEP PROMPTS · ▲ Ground
+- g4 <[builder] never counted>
+
+## G. THE BUILT SKILL: FILES · ▲ Ground
+- g5 <[builder] never counted>
+
+## 8. OPEN — NOT YET DECIDED · the record
+1. **Where do the files go?** Recommendation: a folder · Confidence: low · Load-bearing: high
+"""
+
+
+class CompletionGroundSkip(unittest.TestCase):
+    def test_every_ground_section_counts_zero_and_the_open_section_after_them_still_counts(self):
+        line, counts = figure_of(GROUND_SPEC)
+        self.assertEqual(counts, (2, 1, 1))       # the HITL line + the open item; six Ground blanks skipped
+        self.assertTrue(line.startswith("▰▰▰▰▰▱▱▱▱▱ 50%"))
+
+    def test_an_untagged_old_section_7_still_counts(self):
+        self.assertEqual(figure_of("## 7. PROOF\n- p <[builder] x>\n")[1], (1, 0, 0))
+
+    def test_the_tag_must_be_on_the_heading(self):
+        self.assertEqual(figure_of("## 7. PROOF · ▲ 5,000\n- p <[builder] x>\n")[1], (1, 0, 0))
+
+
+class CompletionRealTemplate(unittest.TestCase):
+    FORM = os.path.join(HERE, "..", "..", "..", "..", "..", "system", "templates", "skill-spec-form", "skill-spec.md")
+
+    def test_the_blank_skill_spec_is_pinned_and_has_no_phantom_slot(self):
+        with open(self.FORM, encoding="utf-8") as f:
+            text = f.read()
+        line, counts = figure_of(text)
+        self.assertEqual(counts, (PINNED_TOTAL, 0, 0))
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("completion_under_test", SCRIPT)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        for _off, ln, section in mod.scan(text):
+            if section == "count" and mod._classify(ln):
+                self.assertFalse(ln.startswith("- The last column cites"), ln)
 
 
 class CompletionBrokenCopy(unittest.TestCase):

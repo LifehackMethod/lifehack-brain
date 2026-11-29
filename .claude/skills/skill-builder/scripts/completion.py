@@ -11,17 +11,22 @@ Usage:
     ONE counter; --counts prints those three numbers. A form blank whose `>` is on a later line, and the paragraph that
     follows an *Example:* line, are handled the same way for both.)
 
-What counts (from the form's READY FOR THE PLANNER section + spec extract):
-  A SLOT is a line in the counted sections (COVER SHEET through §11, RESEARCH FOLDED IN, DECISIONS,
-  ROUTED NOTES — the LEGEND, the form header and *Example:* lines are excluded) that carries one of
-  the form's line-kind marks. DONE means FILLED and CONFIRMED. Per line, first rule that fires wins:
-    1. `[stale]` (or a trailing `· stale`)                → slot, NOT done (stale is never done)
-    2. `[inferred]` or `[hypothesis]` marker              → slot, NOT done (unconfirmed)
-    3. an unfilled blank `<…>` still present              → slot, NOT done (not filled)
-    4. `[builder's choice]`                               → slot, DONE ([builder] lines filled count)
-    5. a confirmed citation `(D<n>)`                      → slot, DONE (no marker, cites its D-number)
+What counts (from the skill-spec's READY FOR THE PLANNER section; READ BOTH the three new labels and the old marks):
+  A SLOT is a line in the counted sections (COVER SHEET through §6, the record: RESEARCH FOLDED IN, DECISIONS, ROUTED NOTES,
+  and the open §8 items; the LEGEND, the form header, every `▲ Ground` section (§7, §9, §10, §11, G) and *Example:* lines are
+  excluded) that carries one of the form's line-kind marks or a label. DONE means FILLED and CONFIRMED. Per line, first rule
+  that fires wins (a mark inside a `code span` is the form mentioning it, never a mark on the line):
+    1. `[stale]` (or a trailing `· stale`)                      -> slot, NOT done (stale is never done)
+    2. `[machine guess …]`, or the old `[inferred]`, `[hypothesis]`, `[said …]`
+                                                                  -> slot, NOT done (a machine guess is never confirmed; the
+                                                                     weakest label on a line wins)
+    3. `[from canon …]` or `[HITL …]` (or the old `[ruled]`) -> confirmed; the label text is blanked before the next rule,
+                                                                  because a canon quote may hold `<…>`
+    4. an unfilled blank `<…>` still present                      -> slot, NOT done (not filled)
+    5. confirmed, or the old `[builder's choice]`, or `(D<n>)`   -> slot, DONE (old figures do not move)
   Each OPEN §8 item (## 8. OPEN — NOT YET DECIDED, numbered lines) is one extra unfilled slot.
-  FOR THE PLANNER AND THE BUILD and READY FOR THE PLANNER sections are NEVER counted.
+  FOR THE PLANNER AND THE BUILD and READY FOR THE PLANNER sections are NEVER counted. The figure is information; it is not the
+  test for when design can stop.
 
 Output: ONE finished string on stdout: `<bar> <figure>% · *<phrase>*`, the house style's figure
 line. The bar is ten segments, `▰` filled / `▱` empty, filled = round(figure/10).
@@ -34,8 +39,7 @@ some gaps" reads as at least half):
 
 Exit codes (distinct, documented):
     0 PASS — figure printed; or NOTHING printed when there is no figure to give (zero countable
-             slots — judgment call: the task's "prints NOTHING (and exit 0)" rule is taken literally,
-             so no receipt either).
+             slots — judgment call: the task's "prints NOTHING (and exit 0)" rule is taken literally).
     1 FAIL — never used: this script reports a figure, it does not gate.
     2 COULD-NOT-CHECK — spec path missing/unreadable, bad args, or the timeout fired (loud refusal,
              nothing else).
@@ -56,6 +60,12 @@ BLANK_RE = re.compile(r"<[^<>]{1,300}>")
 OPEN_BLANK_RE = re.compile(r"<\[(?:ask|builder|after build)\]")
 OPEN_ITEM_RE = re.compile(r"^\s*\d+\.\s")
 D_CITE_RE = re.compile(r"\(D\d+\)")
+# the three labels (new) and the old marks, matched only OUTSIDE code spans. A label never wraps over two lines (the form's rule).
+MACHINE_RE = re.compile(r"\[(?:machine guess|inferred|hypothesis|said)\b[^\]]*\]")
+CANON_RE = re.compile(r"\[from canon\b[^\]]*\]")
+HITL_RE = re.compile(r"\[(?:HITL|ruled)\b[^\]]*\]")
+# a `▲ Ground` heading: the divider (`## ▲ Ground …`) or a numbered section tagged at its end (`## 7. … · ▲ Ground`)
+GROUND_RE = re.compile(r"^##\s+(?:▲ Ground\b|.*·\s*▲ Ground\s*$)")
 SECTION_RE = re.compile(r"^##\s+")
 # Sections never counted, matched as prefixes of the `## ` heading.
 SKIP_SECTIONS = ("## LEGEND", "## FOR THE PLANNER AND THE BUILD", "## READY FOR THE PLANNER")
@@ -72,18 +82,26 @@ def refuse(why, what_to_do, rule):
 CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
 
 
+def _blanks_left(line):
+    """True when an unfilled blank is still on the line. The labels' own text is blanked first: a canon quote or a coordinator's
+    citation may hold `<…>`, which is a quotation, not a blank."""
+    line = CANON_RE.sub(" ", HITL_RE.sub(" ", MACHINE_RE.sub(" ", line)))
+    return bool(BLANK_RE.search(line) or OPEN_BLANK_RE.search(line))
+
+
 def _classify(line):
-    """Return 'done', 'not-done' or None (not a slot). First rule that fires wins. A mark inside a `code span` is the
-    form MENTIONING the mark (its own instructions), never a mark on the line: code spans are blanked first."""
+    """Return 'done', 'not-done' or None (not a slot). First rule that fires wins (the list is in the module docstring). A mark
+    inside a `code span` is the form MENTIONING the mark (its own instructions), never a mark on the line: code spans are blanked first."""
     line = CODE_SPAN_RE.sub(" ", line)
     stripped = line.strip()
     if "[stale]" in line or stripped.endswith("· stale") or stripped.endswith("- stale"):
         return "not-done"
-    if "[inferred]" in line or "[hypothesis]" in line:
+    if MACHINE_RE.search(line):
         return "not-done"
-    if BLANK_RE.search(line) or OPEN_BLANK_RE.search(line):
+    confirmed = bool(CANON_RE.search(line) or HITL_RE.search(line))
+    if _blanks_left(line):
         return "not-done"
-    if "[builder's choice]" in line:
+    if confirmed or "[builder's choice]" in line:
         return "done"
     if D_CITE_RE.search(line):
         return "done"
@@ -91,14 +109,14 @@ def _classify(line):
 
 
 def _filled(line):
-    """A slot line is FILLED when no blank is left on it (an unconfirmed [inferred] line is filled, not confirmed)."""
-    line = CODE_SPAN_RE.sub(" ", line)
-    return not (BLANK_RE.search(line) or OPEN_BLANK_RE.search(line))
+    """A slot line is FILLED when no blank is left on it (a machine-guess line is filled, not confirmed)."""
+    return not _blanks_left(CODE_SPAN_RE.sub(" ", line))
 
 
 def scan(spec_text):
     """Yield (offset, line, section) for every line that can be a slot: not in a fence, not an *Example:* paragraph (the
-    example line and its continuation up to the next blank line), not in a skipped section. section is "count" or "open"
+    example line and its continuation up to the next blank line), not in a skipped section (the LEGEND, the planner and ready
+    sections, every ▲ Ground section). section is "count" or "open"
     (the numbered items of the open section). One reader of the form's layout, used by counts() and by the spec writer."""
     section = "count"  # lines before the first heading count too
     in_fence = False
@@ -118,7 +136,7 @@ def scan(spec_text):
         if SECTION_RE.match(line):
             heading = line.strip()
             in_example = False
-            if any(heading.startswith(p) for p in SKIP_SECTIONS):
+            if any(heading.startswith(p) for p in SKIP_SECTIONS) or GROUND_RE.match(heading):
                 section = "skip"
             elif heading.startswith(OPEN_SECTION):
                 section = "open"

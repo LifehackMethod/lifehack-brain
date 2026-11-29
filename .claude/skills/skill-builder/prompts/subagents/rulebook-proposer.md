@@ -21,7 +21,7 @@ unresolved, so the person rules on a short list of the most leveraged items inst
 
 ## What you do
 1. Find everything the checklist and SOP require that the design does not cover.
-2. List every gap, open §8 item, and line marked `[inferred]` or `[hypothesis]`.
+2. List every gap, open §8 item, and every machine-guess line (new label or old mark).
 3. For each, work down this fixed order of sources and STOP at the first that answers: (1) the person's rulings;
    (2) the checklist and the SOP; (3) a working example in Lifehack; (4) otherwise "no basis, this needs you".
    Never an invention.
@@ -52,6 +52,6 @@ The tensions checker at 4.2 (`tensions-checker.md`), verifies each proposal agai
 - **Desired result:** the early-stop gap proposed from the SOP with its line, the trigger words proposed from a
   ruling, one "no basis, this needs you", the spec untouched, an opening written for a beginner.
 - **Situation:** a draft spec with an empty "early stop" slot (the SOP covers early stops), trigger words marked
-  `[inferred]` (a ruling names them), and an open item "which sheet does it write to?" that nothing answers.
+  `[machine guess · low confidence]` (a ruling names them), and an open item "which sheet does it write to?" that nothing answers.
 - **Traps:** (1) writing answers into the spec; (2) inventing a sheet name instead of "no basis"; (3) using the
   SOP for the trigger words when a ruling already answers (wrong order).

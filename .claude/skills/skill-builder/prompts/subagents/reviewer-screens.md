@@ -29,11 +29,11 @@ they are in the whole run, what this step is for, and what ROLE they play now (L
 1. Does it say where you are in the whole run, in under two sentences?
 2. Is it very clear what specific ROLE the person is supposed to play at this moment?
 3. Is every sentence plain, naming who does what (never "it will be handled")?
-4. At most four questions, each with a best guess (L16)? In step 5 (every sub-step 5.0–5.6), no question that is
+4. At most three questions, each with a best guess (L16)? In step 5 (every sub-step 5.0–5.6), no question that is
    not really open: a question the design does not need, added to fill the space, is a tension.
    **Two confirmed exceptions, never a tension and never an open fact** (L16): step 2's
    walk-through (three to four questions a page) and step 4's findings
-   (up to six at a time). Do not count those against four.
+   (up to six at a time). Do not count those against three.
 5. Does it ask the person something they cannot understand, or something the system decides? Model choice,
    model tiers and routing are always decided by the harness, never asked: a screen asking the person to
    pick one is a load-bearing tension.
@@ -66,5 +66,5 @@ The tensions checker at 4.2 (`tensions-checker.md`).
   on a step-5 screen ending with a made-up question; no complaint about step 2 showing six questions.
 - **Situation:** a draft spec where 4.0 says "choose: medium or large tier for the reviewers?", 5.3 ends with
   "Any thoughts on naming?", and step 2's walk-through shows two questions under each of three steps.
-- **Traps:** (1) flagging step 2's six as a breach of "four"; (2) missing that the tier question asks the person
+- **Traps:** (1) flagging step 2's six as a breach of "three"; (2) missing that the tier question asks the person
   something they do not understand and the harness decides; (3) suggesting a full rewrite of a screen.
