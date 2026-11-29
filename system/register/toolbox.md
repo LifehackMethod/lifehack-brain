@@ -52,6 +52,7 @@ Shared layer = everything under `shared/`. Look here before writing a new tool.
 
 - `/shared/tools/calendar_store_sync.py` · mechanical writer for the durable Calendar item store (Phase G-3)
 - `/shared/tools/hitl_note_store.py` · the compounding per-item HITL-note store (Phase D of planning-weekly)
+- `/shared/tools/install_brief_import.py` · the one-time setup that makes the Harness brief load in full at every session start
 - `/shared/tools/item_schema.py` · generalized durable item record contract (Phase G)
 - `/shared/tools/item_store_read.py` · the ONE read adapter for the v2 item store (Tasks + Calendar)
 - `/shared/tools/item_store_window.py` · the TIME-WINDOW sweep reader over the central library (cadence linchpin)

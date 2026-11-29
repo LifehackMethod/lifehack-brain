@@ -1,13 +1,12 @@
 #!/bin/bash
-# Suite for system/hooks/emit_harness_brief.sh — the SessionStart hook that delivers the plugin's
-# own standing brief. EMIT cases come first (hook-sop.md's "ALLOW cases first" rule: the common,
-# correct path is what a reader should see before the refusals).
+# Suite for system/hooks/emit_harness_brief.sh — the SessionStart hook that keeps the Harness brief's
+# import link right and prints ONE line. (It no longer prints the brief: the 10,000-character hook cap
+# turned the 16.7 KB brief into a 2 KB preview. The brief loads through the user's ~/.claude/CLAUDE.md.)
+# ALLOW cases first (hook-sop.md): the ordinary, correct path before the refusals.
 #
-# ⛔ WHY THIS SUITE EXISTS AT ALL: the private predecessor of this hook read a HARDCODED repo path
-# and went silently dark the day that path was deleted — no error, no output, and nobody noticed
-# for hours. Every case below therefore asserts on OUTPUT, never on exit code alone: this hook's
-# exit code is 0 on every path by design, so an exit-code test would pass on a hook that emits
-# nothing. That is exactly the failure being guarded against.
+# ⛔ Every case asserts on OUTPUT or on the FILES, never on exit code alone: this hook exits 0 on every
+# path by design, so an exit-code test would pass on a hook that does nothing (the failure that killed
+# its predecessor). Temp HOME and temp plugin root only — never the real ~/.claude.
 
 set -uo pipefail
 HOOK="$(cd "$(dirname "$0")/.." && pwd)/emit_harness_brief.sh"
@@ -17,50 +16,74 @@ no(){ printf '  FAIL  %s\n' "$1"; printf '        %s\n' "$2"; FAIL=$((FAIL+1)); 
 
 TMP="$(mktemp -d)"; trap 'rm -rf "$TMP"' EXIT
 ROOT="$TMP/plugin"; mkdir -p "$ROOT"
-printf '# The Harness Brief\nline two\n' > "$ROOT/CLAUDE.md"
-WORK="$TMP/work"; mkdir -p "$WORK"
+ROOT="$(cd "$ROOT" && pwd -P)"
+printf '# The Harness Brief\nSECRET-BRIEF-BODY\n' > "$ROOT/CLAUDE.md"
+IMPORT='@~/.claude/lifehack/CLAUDE.md'
 
-run(){ ( cd "$1" && CLAUDE_PLUGIN_ROOT="${2-}" bash "$HOOK" </dev/null 2>/dev/null ); }
+newhome(){ H="$TMP/home.$RANDOM$RANDOM"; mkdir -p "$H/.claude"; echo "$H"; }
+run(){ ( cd "$TMP" && HOME="$1" CLAUDE_PLUGIN_ROOT="${2-}" bash "$HOOK" </dev/null 2>/dev/null ); }
 
-echo "EMIT cases —"
+echo "ONE-LINE cases —"
+H="$(newhome)"; printf '%s\n\n# mine\n' "$IMPORT" > "$H/.claude/CLAUDE.md"
+mkdir -p "$H/.claude/lifehack"; ln -s "$ROOT/CLAUDE.md" "$H/.claude/lifehack/CLAUDE.md"
+out="$(run "$H" "$ROOT")"
+{ [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ] && case "$out" in *"loaded through"*) true;; *) false;; esac; } \
+  && ok "set-up user: exactly one line saying the brief loads through the import" \
+  || no "set-up user: exactly one line" "got: ${out:-<empty>}"
+case "$out" in *SECRET-BRIEF-BODY*|*"The Harness Brief"*) no "never prints the brief itself" "brief text leaked: $out" ;;
+  *) ok "never prints the brief itself" ;; esac
 
-out="$(run "$WORK" "$ROOT")"
-case "$out" in *"The Harness Brief"*) ok "emits the brief in an ordinary folder" ;;
-  *) no "emits the brief in an ordinary folder" "got: ${out:-<empty>}" ;; esac
+echo "RE-LINK cases —"
+H="$(newhome)"; printf '%s\n' "$IMPORT" > "$H/.claude/CLAUDE.md"
+mkdir -p "$H/.claude/lifehack" "$TMP/oldplugin"; printf 'old\n' > "$TMP/oldplugin/CLAUDE.md"
+ln -s "$TMP/oldplugin/CLAUDE.md" "$H/.claude/lifehack/CLAUDE.md"
+run "$H" "$ROOT" >/dev/null
+[ "$(readlink "$H/.claude/lifehack/CLAUDE.md")" = "$ROOT/CLAUDE.md" ] \
+  && ok "a stale link (old plugin folder) is re-pointed at the current plugin" \
+  || no "a stale link is re-pointed" "link -> $(readlink "$H/.claude/lifehack/CLAUDE.md")"
 
-printf '# Some other project entirely\n' > "$WORK/CLAUDE.md"
-out="$(run "$WORK" "$ROOT")"
-case "$out" in *"The Harness Brief"*) ok "still emits when the folder has a DIFFERENT CLAUDE.md" ;;
-  *) no "still emits when the folder has a DIFFERENT CLAUDE.md" "got: ${out:-<empty>}" ;; esac
-rm -f "$WORK/CLAUDE.md"
+rm -rf "$TMP/oldplugin"   # the old install folder is gone: a dangling link
+H="$(newhome)"; printf '%s\n' "$IMPORT" > "$H/.claude/CLAUDE.md"
+mkdir -p "$H/.claude/lifehack"; ln -s "$TMP/oldplugin/CLAUDE.md" "$H/.claude/lifehack/CLAUDE.md"
+run "$H" "$ROOT" >/dev/null
+[ "$(readlink "$H/.claude/lifehack/CLAUDE.md")" = "$ROOT/CLAUDE.md" ] \
+  && ok "a dangling link is re-pointed" || no "a dangling link is re-pointed" "link -> $(readlink "$H/.claude/lifehack/CLAUDE.md")"
 
-echo "SUPPRESS cases —"
+H="$(newhome)"; printf '%s\n' "$IMPORT" > "$H/.claude/CLAUDE.md"
+run "$H" "$ROOT" >/dev/null
+[ "$(readlink "$H/.claude/lifehack/CLAUDE.md" 2>/dev/null)" = "$ROOT/CLAUDE.md" ] \
+  && ok "import present but link missing: the link is created" || no "link created when missing" "no link"
 
-cp "$ROOT/CLAUDE.md" "$WORK/CLAUDE.md"
-out="$(run "$WORK" "$ROOT")"
-[ -z "$out" ] && ok "silent when an IDENTICAL brief is already auto-loaded here" \
-  || no "silent when an IDENTICAL brief is already auto-loaded here" "expected nothing, got: $out"
+H="$(newhome)"; printf '%s\n' "$IMPORT" > "$H/.claude/CLAUDE.md"
+mkdir -p "$H/.claude/lifehack"; printf 'my own file\n' > "$H/.claude/lifehack/CLAUDE.md"
+run "$H" "$ROOT" >/dev/null
+{ [ ! -L "$H/.claude/lifehack/CLAUDE.md" ] && [ "$(cat "$H/.claude/lifehack/CLAUDE.md")" = "my own file" ]; } \
+  && ok "a REAL file at the link path is left alone" || no "a real file is left alone" "was overwritten"
 
-mkdir -p "$WORK/nested/deeper"
-out="$(run "$WORK/nested/deeper" "$ROOT")"
-[ -z "$out" ] && ok "silent when the identical brief sits in an ANCESTOR folder" \
-  || no "silent when the identical brief sits in an ANCESTOR folder" "expected nothing, got: $out"
-rm -rf "$WORK/nested"; rm -f "$WORK/CLAUDE.md"
+echo "MISSING-IMPORT cases —"
+H="$(newhome)"; printf '# my notes only\n' > "$H/.claude/CLAUDE.md"; before="$(cksum < "$H/.claude/CLAUDE.md")"
+out="$(run "$H" "$ROOT")"
+{ case "$out" in *"NOT loaded"*"install_brief_import.py"*) true;; *) false;; esac; [ "$(printf '%s\n' "$out" | wc -l | tr -d ' ')" = 1 ]; } \
+  && ok "never ran setup: one line naming the setup step" || no "hint when import missing" "got: ${out:-<empty>}"
+{ [ ! -e "$H/.claude/lifehack" ] && [ "$(cksum < "$H/.claude/CLAUDE.md")" = "$before" ]; } \
+  && ok "never ran setup: no folder created, the user's CLAUDE.md untouched" || no "nothing written without setup" "changed something"
+
+H="$(newhome)"; rm -rf "$H/.claude"
+out="$(run "$H" "$ROOT")"
+{ case "$out" in *"NOT loaded"*) true;; *) false;; esac; [ ! -e "$H/.claude/CLAUDE.md" ]; } \
+  && ok "no ~/.claude at all: hint printed, hook never creates the user's CLAUDE.md" || no "no personal file" "got: $out"
 
 echo "FAIL-OPEN cases — every one must be silent AND exit 0"
-
-out="$(run "$WORK" "")"; rc=$?
-{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "CLAUDE_PLUGIN_ROOT unset: silent, exit 0" \
-  || no "CLAUDE_PLUGIN_ROOT unset: silent, exit 0" "out='${out}' rc=$rc"
-
-out="$(run "$WORK" "$TMP/does-not-exist")"; rc=$?
-{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "plugin root missing: silent, exit 0" \
-  || no "plugin root missing: silent, exit 0" "out='${out}' rc=$rc"
-
+H="$(newhome)"
+out="$(run "$H" "")"; rc=$?
+{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "CLAUDE_PLUGIN_ROOT unset: silent, exit 0" || no "root unset" "out='$out' rc=$rc"
+out="$(run "$H" "$TMP/does-not-exist")"; rc=$?
+{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "plugin root missing: silent, exit 0" || no "root missing" "out='$out' rc=$rc"
 mkdir -p "$TMP/nobrief"
-out="$(run "$WORK" "$TMP/nobrief")"; rc=$?
-{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "brief file absent: silent, exit 0" \
-  || no "brief file absent: silent, exit 0" "out='${out}' rc=$rc"
+out="$(run "$H" "$TMP/nobrief")"; rc=$?
+{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "brief file absent: silent, exit 0" || no "brief absent" "out='$out' rc=$rc"
+out="$( cd "$TMP" && env -u HOME CLAUDE_PLUGIN_ROOT="$ROOT" bash "$HOOK" </dev/null 2>/dev/null )"; rc=$?
+{ [ -z "$out" ] && [ "$rc" = 0 ]; } && ok "HOME unset: silent, exit 0" || no "HOME unset" "out='$out' rc=$rc"
 
 echo
 echo "$PASS passed, $FAIL failed"

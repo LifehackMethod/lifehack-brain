@@ -4,62 +4,71 @@ _lhb_src="${BASH_SOURCE[0]}"; case "$_lhb_src" in */*) _lhb_dir="${_lhb_src%/*}"
 trap 'lhb_journal_fire "$?" "emit_harness_brief.sh" "SessionStart" "" 2>/dev/null || true' EXIT
 #
 # ── LLM CONTEXT ──────────────────────────────────────────────────────────────
-# WHY: measured on a live plugin install 2026-09-09 — the Harness shipped a ~~213-line~~ (236 lines as of 2026-11-02; was 213 when measured 2026-09-09) standing
-#      brief (CLAUDE.md at this repo's root) that NO SESSION EVER SAW. Claude Code auto-loads
-#      CLAUDE.md from the folder you opened, its ancestors, and ~/.claude/ — a plugin's own
-#      CLAUDE.md is in none of those places, and `.claude-plugin/plugin.json` has no key that
-#      delivers one (it declares `skills` and `agents`, nothing else). So every plugin user was
-#      running the Harness without the document that explains how to run the Harness. A private
-#      predecessor of this hook existed on the maintainer's machine only, pointed at a hardcoded
-#      repo path, and went silently dark the day that path was deleted — which is how the gap was
-#      finally noticed.
-# GUARDS: nothing. This hook BLOCKS no tool call and CANNOT — it is a SessionStart informational
-#      emitter (stdout + exit 0), the SessionStart analogue of an INJECT. Recorded explicitly so
-#      no reader mistakes it for enforcement: if the brief must be ENFORCED, that is a different
-#      hook and a different kind.
-# REDIRECT: n/a — nothing is refused, so there is nowhere to send anyone. If the brief is WRONG,
-#      edit CLAUDE.md at this repo's root; if it fails to appear, check ${CLAUDE_PLUGIN_ROOT} is
-#      set (it is only set for plugin-registered hooks) and that the session was RESTARTED after
-#      the registration landed.
-# SIGNPOST: the brief itself is CLAUDE.md at this repo's root — ⛔ never paste its content here,
-#      one source and never a copy. The rule for hooks is canon/hook-sop.md + the mechanics
-#      in canon/hook-contract.md; to change WHETHER this is delivered, edit the registration in
-#      hooks/hooks.json and get the maintainer's sign-off.
-# FAIL_POSTURE: open, deliberately. Every failure path exits 0 silently — no plugin root, no
-#      brief, unreadable file. This hook informs; a session that cannot be briefed must still run.
-#      ⛔ Do NOT "harden" this to fail closed: a broken brief would then block every session.
-# ⚠ ON §3's ANTI-WALLPAPER RULE (inject text ≤ ~150 tokens): that rule governs UserPromptSubmit
-#      hooks, which fire EVERY TURN and become wallpaper by repetition. This fires ONCE per
-#      session, which is the same budget `session_context_loader.sh` already spends there. The
-#      exemption is stated rather than assumed — ⛔ if this is ever moved to UserPromptSubmit,
-#      the ceiling applies and this file must shrink or move back.
-# UPDATED: 2026-09-09
+# WHY: measured 2026-11-28 — this hook used to print the whole plugin CLAUDE.md (~16.7 KB, the Harness
+#      brief). A SessionStart hook's output is capped at 10,000 characters per hook, and over the cap the
+#      output is REPLACED by a ~2 KB preview with no warning, so every session saw a fragment of the brief
+#      and believed it had all of it. Claude Code does not load a plugin-root CLAUDE.md either. The one
+#      path that loads a long document in full is an @import at the top of the user's OWN
+#      ~/.claude/CLAUDE.md, pointing at ~/.claude/lifehack/CLAUDE.md, a symlink to this plugin's
+#      CLAUDE.md (tested and passed 2026-11-28). The user runs the setup step once
+#      (shared/tools/install_brief_import.py) to get that import line. THIS hook now only (1) keeps the
+#      symlink aimed at the CURRENTLY installed plugin, because an update can move the install folder and
+#      a link to the old folder would silently serve a stale brief or nothing, and (2) prints ONE line.
+# GUARDS: nothing. This BLOCKS no tool call and CANNOT — a SessionStart informational emitter
+#      (stdout + exit 0). Recorded so no reader mistakes it for enforcement.
+#      It NEVER writes ~/.claude/CLAUDE.md (that file is the user's; only the setup step touches it,
+#      and only with consent). Its one write is the symlink ~/.claude/lifehack/CLAUDE.md, and only for a
+#      user who already ran setup (the link exists, or the import line is already in their file).
+# REDIRECT: if the brief does not load in a session: run `python3 "${CLAUDE_PLUGIN_ROOT}/shared/tools/install_brief_import.py"`
+#      then restart Claude. If the line printed here says the import is present but the brief is still
+#      missing, check that ~/.claude/lifehack/CLAUDE.md resolves to ${CLAUDE_PLUGIN_ROOT}/CLAUDE.md.
+# SIGNPOST: the brief itself is CLAUDE.md at this plugin's root — ⛔ never paste its content here,
+#      one source and never a copy; ⛔ never print it from a hook again (the 10,000-character cap).
+#      The size guard is system/hooks/tests/test_brief_size_guard.sh. Rules for hooks: canon/hook-sop.md +
+#      canon/hook-contract.md. To change WHETHER or HOW the brief is delivered, get the maintainer's sign-off.
+# FAIL_POSTURE: open, deliberately. Every failure path exits 0 silently — no plugin root, no HOME, unwritable
+#      link folder. A session that cannot be briefed must still run. ⛔ Do NOT "harden" this to fail closed.
+# UPDATED: 2026-11-28
 # ─────────────────────────────────────────────────────────────────────────────
 
 set +e
 cat >/dev/null 2>&1   # drain stdin per the hook contract
 
-# ${CLAUDE_PLUGIN_ROOT} is set by Claude Code for plugin-registered hooks and always resolves to
-# the CURRENTLY installed version. That is why this hook cannot go stale across plugin updates,
-# and why the brief must be found through it rather than through any written-down path — a
-# written path is exactly what killed the predecessor.
+# ${CLAUDE_PLUGIN_ROOT} always resolves to the CURRENTLY installed version; a written-down path is what
+# killed this hook's predecessor, so nothing is hard-coded and HOME is read, never assumed.
 ROOT="${CLAUDE_PLUGIN_ROOT:-}"
 [ -n "$ROOT" ] || exit 0
-SRC="$ROOT/CLAUDE.md"
-[ -r "$SRC" ] || exit 0
+[ -r "$ROOT/CLAUDE.md" ] || exit 0
+PHYS="$(cd "$ROOT" 2>/dev/null && pwd -P)" || exit 0
+H="${HOME:-}"
+[ -n "$H" ] || exit 0
 
-# Is the same brief ALREADY auto-loaded here? Walk up from the working directory and compare by
-# CONTENT, never by folder name. A project with its own unrelated CLAUDE.md still gets the Harness
-# brief; only a byte-identical copy suppresses it. ⛔ The predecessor guessed by path and was
-# wrong in both directions — it stayed silent in folders it should have spoken in, and had no way
-# to notice its source had vanished.
-d="$(pwd -P 2>/dev/null)" || exit 0
-while [ -n "$d" ] && [ "$d" != "/" ]; do
-  if [ -r "$d/CLAUDE.md" ] && cmp -s "$d/CLAUDE.md" "$SRC"; then exit 0; fi
-  d="$(dirname "$d")"
-done
+IMPORT='@~/.claude/lifehack/CLAUDE.md'
+PERSONAL="$H/.claude/CLAUDE.md"
+LINK="$H/.claude/lifehack/CLAUDE.md"
 
-printf 'plugin root = %s\n' "$(cd "$ROOT" 2>/dev/null && pwd -P || printf '%s' "$ROOT")" 2>/dev/null
-printf '=== Lifehack Harness — standing brief (delivered by the plugin; not auto-loaded here) ===\n\n'
-cat "$SRC"
+# Is the import line the first line of the user's file? (BOM and CRLF tolerated; same test as the setup step.)
+has_import=0
+if [ -r "$PERSONAL" ]; then
+  IFS= read -r first < "$PERSONAL" 2>/dev/null
+  first="${first#$'\xef\xbb\xbf'}"; first="${first%$'\r'}"
+  [ "$first" = "$IMPORT" ] && has_import=1
+fi
+
+# Keep the link right — but only for someone who has done setup, so a user who never ran it gets no
+# stray folder. A REAL file at the link path is the user's own work: leave it alone.
+if [ "$has_import" = 1 ] || [ -L "$LINK" ]; then
+  if [ -L "$LINK" ] || [ ! -e "$LINK" ]; then
+    if [ "$(readlink "$LINK" 2>/dev/null)" != "$PHYS/CLAUDE.md" ] || [ ! -e "$LINK" ]; then
+      mkdir -p "$H/.claude/lifehack" 2>/dev/null && ln -sfn "$PHYS/CLAUDE.md" "$LINK" 2>/dev/null
+    fi
+  fi
+fi
+
+# ONE line, never the brief itself.
+if [ "$has_import" = 1 ]; then
+  printf 'Lifehack Harness brief: loaded through the first line of ~/.claude/CLAUDE.md (%s). If it seems missing, run: python3 "%s/shared/tools/install_brief_import.py"\n' "$IMPORT" "$PHYS"
+else
+  printf 'Lifehack Harness brief is NOT loaded yet. Run this once, then restart Claude: python3 "%s/shared/tools/install_brief_import.py"\n' "$PHYS"
+fi
 exit 0

@@ -80,6 +80,22 @@ claude plugin marketplace add LifehackMethod/lifehack-brain
 claude plugin install lifehack-brain@lifehack-brain
 ```
 
+⭐ **Then run the one-time setup step that loads the Harness brief at every session start.** Claude Code does
+not load a plugin's own `CLAUDE.md`, and a start-up message is cut off at 10,000 characters, so the brief
+reaches your sessions in full only through one line at the top of your own `~/.claude/CLAUDE.md`. The setup
+step adds exactly that line: it links `~/.claude/lifehack/CLAUDE.md` to the installed plugin's brief, then
+either creates your `~/.claude/CLAUDE.md` from a starter (if you have none) or, if you do, shows you the one
+line it will add at the very top, asks your yes, and saves a backup copy first. It changes nothing else in
+your file, and running it again changes nothing.
+
+```bash
+python3 "<the plugin folder>/shared/tools/install_brief_import.py"
+```
+
+(Ask Claude to run it for you and find the plugin folder: `claude plugin list` shows where it landed.) After
+a plugin update the next session start re-points the link by itself and never edits your `CLAUDE.md`; if the
+setup was never run, the start-up line says so and names this command. Restart Claude after the first run.
+
 **What that actually does, plainly:** it fetches this project's skills, agents, tools and docs —
 `/ingest` and everything else this file talks about — into Claude Code's own plugin store, and makes
 them available in every session, in any folder you happen to have open. Taking an update later is
