@@ -6,7 +6,7 @@ status: active
 description: "Use when planning is done and it's time to execute — steps back, builds autonomously, verifies every task before ticking it. Fires on \"build\", \"execute the plan\", \"just do it\"."
 triggers: ["/build", "build", "execute the plan", "just do it", "run the plan"]
 created_at: 2026-06-01
-updated_at: 2026-10-28
+updated_at: 2026-11-29
 ---
 
 # Build
@@ -34,6 +34,20 @@ You are in autonomous build mode. The conversation is over; execute the plan.
   record, never a second source of truth.
 - Arm the status bar by what was handed over: plan only, arm the plan; working from a project, arm the
   project AND its plan; a project with no current plan, the project only.
+
+## Before the first card: read the rulebooks that govern this build
+
+The plugin root is the folder three levels above this skill's base directory.
+
+- One helper (medium tier) chooses which canon rulebooks govern this plan. Its instructions are
+  `<plugin root>/system/parts/reading_list_prompt.md`; the task is the plan's goal, and the menu is what
+  `python3 <plugin root>/system/parts/reading_list_check.py --menu` prints.
+- Check its list with `python3 <plugin root>/system/parts/reading_list_check.py --check <list file>`. A
+  refusal goes back to the chooser once, with the printed reason; a second refusal stops the build and says so.
+- Every file the check prints under READ is read in full, batch by batch as it prints them, with the reading
+  tool (`<plugin root>/shared/tools/read_harness.py --whole`, run by a visible, named helper). Build from
+  what those reads found.
+- At Door 1, show the person the OUT lines with their reasons, so a rulebook wrongly left out can be pulled back in.
 
 ## Job 2: what you build must conform to skills SOP v2
 
