@@ -3,6 +3,7 @@
 # These are older docs, SOPs and archive copies cleaned outside 3b.7 B. A count may only go DOWN; a file
 # not listed may hold none. The names themselves are never written here.
 # 2026-11-16: component-page-template.md holds 1 word only because the required CC BY-SA credit names an arc42 author whose first name collides with a desk-name hash (a false positive, not private material).
+# 2026-11-29: its retired copy in archive/skill-spec-form-v2-retired-2026-11-29/ carries the same credit (the same false positive).
 2	.claude/agents/archivist.md
 1	.claude/skills/planning-weekly/prompts/04-council.md
 1	.claude/skills/planning-weekly/prompts/council/long-lens-ponzi.md
@@ -10,6 +11,7 @@
 4	archive/2026-10-31-skill-system-cleanup/system/tools/skill_command_check.py
 2	archive/2026-10-31-skill-system-cleanup/system/tools/test_transcript_outline.py
 6	archive/2026-10-31-skill-system-cleanup/system/tools/transcript_outline.py
+1	archive/skill-spec-form-v2-retired-2026-11-29/component-page-template-before-2026-11-29.md
 1	canon/cron-jobs-sop.md
 8	canon/skill-building-sop.history.md
 35	canon/skill-building-sop.md
