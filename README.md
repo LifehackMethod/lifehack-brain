@@ -89,6 +89,12 @@ finds the candidates, you confirm, and it remembers the answer permanently.
         ...          ← plus a working set of others — type `/` once set up to see them
       settings.json  ← wires it all up, and its safety hooks, the moment you clone
 
+    output-styles/   ← two optional ways Claude can run a window (plugin install only).
+                       Type /output-style and pick lifehack-brain:coordinator for the window
+                       you talk to, or lifehack-brain:build-window for a window that works one
+                       plan for a coordinator. Offered, never forced: pick another style there
+                       to switch back.
+
     system/          ← ours. the programs that do the sorting.
     shared/          ← ours. the piece that knows where your AI Brain is.
 
