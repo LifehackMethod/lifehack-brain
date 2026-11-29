@@ -27,6 +27,46 @@ Not skill folders, so there is no file to find:
   - **Block C** (optional) goes inside Screen A's content slot, only where a step prompt asks for a walk-through; it
     is shown in pages, with the page bar.
 
+## Names (every screen, every spec, every prompt)
+
+So a person, or an AI that has never seen this conversation, can tell what is meant:
+- **The documents are written with a dash:** component-spec (a whole system), skill-spec (one skill or command),
+  tool-spec (one script, hook, timed job, data store or shared helper; its kind is a line inside it). The dash means
+  the actual document, not the idea.
+- **The builders:** component-builder, skill-builder, tool-builder. A plain name means the builder runs on its own.
+  "skill-builder (in component-builder)" and "tool-builder (in component-builder)" mean the same builder, run by
+  component-builder's helpers for one part of a system; "tool-builder (in skill-builder)" likewise. It is the same
+  skill, not a second one: run as a helper brief it never asks the person, and it returns its open blanks to the loop.
+- **The family of spec templates:** component-spec, skill-spec and tool-spec share one skeleton, with the same
+  headings in the same order: the title and the working section; ▲ 10,000 ft, plain language; ▲ 5,000 ft, how it
+  works; ▲ Ground, the exact technical spec; then the record (what it does today, decisions, open, notes for the
+  planner and the build). Each altitude links down and never repeats: one home per fact. A helper used by one skill
+  alone stays inside that skill's spec; a piece that other things depend on, that holds data, that acts by itself (a
+  timed job, a hook) or that touches the outside world usually earns its own tool-spec. Each template points here for
+  the family, the names and the labels, instead of copying them.
+- **The three altitudes in every spec:** ▲ 10,000 plain language · ▲ 5,000 how it works · ▲ Ground the exact technical
+  spec. They are altitudes of one document; the levels of the documentation pyramid are different documents. A part's
+  **seed** is its ▲ 10,000 section: it stays on the component-spec until the hand-off, then moves word for word into the
+  part's own spec.
+
+## Labels on every line an AI writes into a spec
+
+**KEY: the three labels** (this section is its one home; each spec template points here with one line)
+
+Every line an AI writes into a spec ends with exactly one of three labels. The label says where the line came from and how freely it may be changed, so a reader with no memory of the conversation can trust each line exactly as far as its label says. Fixed template text (pre-filled) carries no label.
+
+- `[machine guess · low confidence]` means an AI drafted this line from the context it had (the conversation, the other specs, the parts of the system it read). Nobody has confirmed it, and it may be wrong. Anyone may change it, and a later AI should improve it as soon as it knows more. A machine guess is never treated as settled.
+- `[from canon · high confidence · <file> "<short quoted phrase>"]` means this line follows an approved rulebook (canon). The label names the rulebook's file and quotes a few of its words, so the source can be found by searching even after the rulebook's line numbers move. Change the line only if the rulebook changes or the rule truly does not fit this case; then say so under Open and send the clash to the canon lane, never fix it quietly here. The full quote, with its file and date, is kept in the design folder's findings file.
+- `[HITL · high confidence · ruling <n>]` means the human in the loop (the person this is designed with) decided this. `<n>` points to the numbered line in this spec's Decisions that records their words (in a skill-spec, `D<n>`). Change it only with that person's word; if something new contradicts it, ask which one stands, never overwrite it.
+
+**Labels and line kinds are different things.** A blank's line kind (`[ask]`, `[builder]`, `[after build]`, at the front of the blank) says who settles it. A label (at the end of a filled line) says where the filled line came from. A filled `[ask]` line usually starts as a machine guess and becomes HITL when the person says yes to it.
+
+**Where a label goes, and where none does.** One label per line, kept whole on that line (a label never wraps across two lines). When a line mixes sources, the weakest label wins (guess < canon < HITL); split the sentence only where splitting reads naturally. A coordinator's decision is a machine call, so it takes the machine-guess label with the decision cited, e.g. `[machine guess · low confidence · coordinator decision 3]`; a later AI changes it only by going through the coordinator's record. These go unlabelled: record lines (DECISIONS, OPEN), which carry their own source format, and YAML frontmatter. In a fenced ladder, each step header gets one label.
+
+**Old marks** (still read in specs written before 2026-11-29; new specs write only the three labels): `[inferred]`, `[hypothesis]`, `[builder's choice]` and `[said …]` mean a machine guess (`[said …]` is the person's own words not yet played back to them, until they say yes); `[ruled]` and `(D<n>)`, or no end mark on a confirmed line, mean HITL, ruling `D<n>`; `[stale]` still means the line is out of date and never counts as done. One carve-out so old figures do not move: in the completion figure the old `[builder's choice]` still counts as done, while a new machine guess never does. An old spec is never converted by a script; the writer gives a line its new label the next time it touches that line.
+
+**At filing** (when the spec is corrected to what was built and made official): every machine guess is confirmed, corrected or removed; canon labels are kept. Whether HITL labels are kept at filing is still open with the person; until they rule, keep them, read as "the person decided this; ask them before changing it".
+
 ## The question block (every question, on every screen, in every skill and command)
 
 ````
@@ -67,7 +107,7 @@ be clear at the very top that we like read this and the questions are at the bot
    *Recommendation:* <what you would do> · *Confidence:* <high | medium | low> · *Load-bearing:* <high | medium | low>
 2. **<next question>**
    *Recommendation:* <…> · *Confidence:* <…> · *Load-bearing:* <…>
-<at most four, most leveraged first; delete unused numbers; no question this turn → delete the whole numbered list>
+<at most three, most leveraged first; delete unused numbers; no question this turn → delete the whole numbered list>
 
 Keep discussing this round, or ready to move on? `/next` · `/back`
 ````
@@ -124,7 +164,8 @@ They inform and never insist; nothing waits on them. They say "move on" to match
 words were "proceed", and the owner may switch both.
 
 **The question rules** (fixed):
-- At most four, most leveraged first. More only where the step prompt names an exception.
+- At most three, most leveraged first. More only where the step prompt names an exception (the walk-through:
+  three to four a page).
 - Every question is in the question block, with its recommendation, confidence and load-bearing.
 - Never ask what could be looked up, or what the person has already said (their first request included). Never ask
   the person to do your thinking, or to choose between things they don't understand.
