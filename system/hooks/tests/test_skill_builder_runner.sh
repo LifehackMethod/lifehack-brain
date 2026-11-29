@@ -138,13 +138,14 @@ find "$CU" -type f | sort | xargs shasum > "$SANDBOX/cu-before.sum"
 CSID="sess-sb-test-0007"
 fire "$HOOK" "/skill-builder catch-up 3 $CU" "$OUTSIDE" "$CSID"
 has "$OUT" "CATCH-UP READY" && ok || bad 11a "catch-up did not report READY: $OUT"
-has "$OUT" "RUN: step 1 of 6" && ok || bad 11b "no RUN line from catch-up: $OUT"
+has "$OUT" "RUN: step 4 of 6 (step-4), folder ($CU)" && ok || bad 11b "no RUN line at step 4 from catch-up: $OUT"
 CRID="$(ls "$CU/runs")"
 [ -f "$CU/runs/$CRID/out/step-1.md" ] && ok || bad 11c "step 1's file was not staged"
 ! grep -q '"event": "person"\|"event": "pass"\|"event": "handover"' "$CU/runs/$CRID/record.jsonl" && ok || bad 11d "catch-up wrote a person/pass/handover line itself"
-for k in 1 2 3; do fire "$HOOK" "/next" "$OUTSIDE" "$CSID"; done
+[ "$(grep -c '"event": "start_at"' "$CU/runs/$CRID/record.jsonl")" = 1 ] && [ "$(grep -c . "$CU/runs/$CRID/record.jsonl")" = 2 ] && ok || bad 11d2 "the catch-up record is not exactly start + one start_at"
+[ -f "$CU/runs/$CRID/out/step-3.md" ] && ok || bad 11c2 "step 3's file was not carried into the run"
 CST=$(python3 "$HOOKS/../parts/stage_runner.py" status --json --workdir "$CU" 2>&1)
-has "$CST" '"stage": "step-4"' && ok || bad 11e "three typed /next did not land in step 4: $CST"
+has "$CST" '"stage": "step-4"' && ok || bad 11e "the catch-up did not land in step 4 at once (no /next): $CST"
 python3 "$HOOKS/../parts/stage_runner.py" verify --workdir "$CU" > "$SANDBOX/verify.out" 2>&1; VRC=$?
 [ "$VRC" = 0 ] && ok || bad 11f "verify did not pass (exit $VRC): $(cat "$SANDBOX/verify.out")"
 find "$CU" -type f -not -path "$CU/runs/*" -not -path "$CU/.claude/*" -not -name '.stage-runner.json' -not -name draft-spec.md | sort | xargs shasum > "$SANDBOX/cu-after.sum"  # 2b-Y: a catch-up now also makes the draft-spec.md shell (the spec writer's file)
@@ -153,6 +154,16 @@ grep -v "/runs/\|/\.claude/\|stage-runner\|draft-spec.md" "$SANDBOX/cu-before.su
 CU2="$SANDBOX/design2"; mkdir -p "$CU2/out"; cp "$CU/out/step-1.md" "$CU2/out/"
 fire "$HOOK" "/skill-builder catch-up 2 $CU2" "$OUTSIDE" "sess-sb-test-0008"
 has "$OUT" "NO RUN:" && [ ! -d "$CU2/runs" ] && ok || bad 12 "a missing step file did not stop the catch-up cleanly: $OUT"
+# item I: opening a design by NAME with finished step files lands at the first unfinished step at once; a failing file is said, not skipped
+BN="$BUILDS/opens-two"; mkdir -p "$BN/out"; cp "$CU/out/step-1.md" "$BN/out/"
+fire "$HOOK" "/skill-builder opens-two" "$OUTSIDE" "sess-sb-test-0014"
+has "$OUT" "RUN: step 2 of 6 (step-2), folder ($BN)" && has "$OUT" "OPENED AT STEP 2" && ok || bad 14a "a named design with only step 1 written did not open at step 2: $OUT"
+BNR="$(ls "$BN/runs")"
+[ "$(grep -c '"event": "start_at"' "$BN/runs/$BNR/record.jsonl")" = 1 ] && ! grep -q '"event": "person"\|"event": "pass"\|"event": "handover"' "$BN/runs/$BNR/record.jsonl" && ok || bad 14b "the named open wrote anything but start + one start_at"
+python3 "$HOOKS/../parts/stage_runner.py" verify --workdir "$BN" > "$SANDBOX/verify2.out" 2>&1 && ok || bad 14c "verify failed after the named open: $(cat "$SANDBOX/verify2.out")"
+BF="$BUILDS/opens-one"; mkdir -p "$BF/out"; printf 'no heading, only a few words\n' > "$BF/out/step-1.md"
+fire "$HOOK" "/skill-builder opens-one" "$OUTSIDE" "sess-sb-test-0015"
+has "$OUT" "RUN: step 1 of 6 (step-1), folder ($BF)" && has "$OUT" "CARRY NOTE" && ! grep -q start_at "$BF/runs/"*/record.jsonl && ok || bad 14d "a failing step-1 file was not said, or a start_at was written: $OUT"
 # a run already active there: refused, nothing changed
 fire "$HOOK" "/skill-builder catch-up 3 $CU" "$OUTSIDE" "$CSID"
 has "$OUT" "NO RUN:" && [ "$(runs_in "$CU")" = 1 ] && ok || bad 13 "catch-up over a live run was not refused: $OUT"

@@ -8,12 +8,12 @@ the model sees the message. If it cannot start, the model is told one line and m
 
 WHAT: detect(prompt) -> (mode, arg): mode is None (not about the skill builder), "other" (observe / note / wrap: owned by
 observe_ups.sh, this code does nothing), "normal" (the interview), or "catchup". begin() starts or resumes the run and
-returns the lines to inject. catchup() starts a fresh run in an existing design folder from the step files already
-written. per_turn() is the one-line run state for every later prompt (plus, from lib/sb_spec.py, the code-made bars and a bar mismatch, and, from lib/sb_waves.py, the short ANSWER CHECK: run ONE writer helper if
+returns the lines to inject; when the design folder already holds finished step files it opens the run at the first unfinished step
+(the runner's `start-at`: the earlier steps are carried in, never passed). catchup() does the same for the step count the person typed. per_turn() is the one-line run state for every later prompt (plus, from lib/sb_spec.py, the code-made bars and a bar mismatch, and, from lib/sb_waves.py, the short ANSWER CHECK: run ONE writer helper if
 his message answered the open questions, none if not; the AI decides).
 begin()/catchup() also create the draft spec shell and flag the session for the spec reporter. handover() is the START-moment wave
 list for a step that has just begun (called by the mover after /next and /back; begin() adds it for a fresh or resumed run).
-after_move() prepares the next catch-up step file. Round 2d: no receipts, no answer-moment list; code hands over the START list and the ANSWER CHECK, the AI runs what applies.
+after_move() is LEGACY (item I): it only serves a catch-up run started before `start-at` existed (one with a catchup/ folder). Round 2d: no receipts, no answer-moment list; code hands over the START list and the ANSWER CHECK, the AI runs what applies.
 Every function returns lines to print; none raises (a failure is a NO RUN line). Nothing here writes a run record,
 a pass, a person line or a handover: only stage_runner.py does that.
 """
@@ -479,6 +479,38 @@ def offer_reply(stage_runner, hooks, cwd, sid, pid, prompt):
         return _fail("the resume answer failed (%s)" % type(e).__name__)
 
 
+def _first_unfinished(hooks, wd, sid, card_path, stages):
+    """(step to open, note): the first step whose out file in the design folder is missing or fails its card checks (the runner's
+    `carry-check`: one implementation). 1 means nothing is carried. A file that is there but fails comes back as a note, never silently.
+    Raises RuntimeError when the runner itself cannot answer."""
+    n, note = 1, ""
+    for k in range(2, len(stages) + 1):
+        if not os.path.isfile(os.path.join(wd, stages[k - 2]["out"])):
+            break
+        p = _run(hooks, ["carry-check", "--card", card_path, "--step", str(k), "--carry-from", wd, "--workdir", wd], sid)
+        if p.returncode == 0:
+            n = k
+            continue
+        if p.returncode == 3:
+            note = " ".join(p.stdout.split())[:300]
+            break
+        first = (p.stdout + p.stderr).strip().splitlines()
+        raise RuntimeError("carry-check exit %s: %s" % (p.returncode, first[0] if first else "no message"))
+    return n, note
+
+
+def _open_at(stage_runner, hooks, wd, sid, pid, card_path, step):
+    """After `start`: log the person's own prompt, then the runner's `start-at` (it re-checks the carried files and refuses, writing
+    nothing, if one fails). -> the finished process. Raises RuntimeError (loud) when it would not."""
+    found = stage_runner.find_run(wd)
+    _log_person(found[1] if os.path.isabs(found[1]) else os.path.join(found[0], found[1]), pid)
+    q = _run(hooks, ["start-at", "--step", str(step), "--choice", "carry-on", "--carry-from", wd, "--workdir", wd], sid)
+    if q.returncode != 0:
+        first = (q.stdout + q.stderr).strip().splitlines()
+        raise RuntimeError("the step runner would not open at step %d (exit %s: %s)" % (step, q.returncode, first[0] if first else "no message"))
+    return q
+
+
 def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
     """The normal job: status first; resume an active run, otherwise start. Returns the lines to inject.
     pick: the design folder of an unfinished run the person said yes to (resume it, never start one). fresh: the person said
@@ -568,6 +600,17 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
         if p.returncode != 0:
             first = (p.stdout + p.stderr).strip().splitlines()
             return _fail("the step runner would not %s (exit %s: %s)" % (verb, p.returncode, first[0] if first else "no message"))
+        if verb == "start":   # item I: the design folder may already hold finished steps; the run opens at the first unfinished one
+            try:
+                at, note = _first_unfinished(hooks, wd, sid, card, json.load(open(card, encoding="utf-8"))["stages"])
+                if note:
+                    notes.append(TAG + " CARRY NOTE: a step file in the design folder does not pass its step's checks, so nothing after it was carried in (" + note + ")")
+                if at >= 2:
+                    p = _open_at(stage_runner, hooks, wd, sid, pid, card, at)
+                    notes.append(TAG + " OPENED AT STEP %d: the design folder already holds steps 1 to %d; they are carried in, checked once, "
+                                 "NOT passed, and no step was moved. Say this to the person in one line." % (at, at - 1))
+            except Exception as e:
+                return _fail("opening the run at its first unfinished step failed (%s: %s)" % (type(e).__name__, str(e)[:160]))
         rc2, st2 = _status(hooks, wd, sid)
         if rc2 != 0 or not st2:
             return _fail("the step runner %s ran but its status could not be read afterwards" % verb)
@@ -581,16 +624,11 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
 
 # ---------------------------------------------------------------- B5: the honest catch-up
 
-def _words(text, drop):
-    body = "\n".join(l for l in text.splitlines() if not re.match(r"^(#+ |Code word:)", l))
-    return len(body.split())
-
-
 def catchup(stage_runner, hooks, sid, pid, arg):
-    """`/skill-builder catch-up <N> <design folder>`: a session already under way, with no run. Starts a FRESH run in the
-    folder; the step files already written there (out/step-1.md .. out/step-N.md) are staged so their checks pass; the
-    person then types /next once per finished step and the runner moves only on those typed turns. Nothing is written
-    that claims a step moved (no person line, pass or handover): verify would flag it, and it would be forged."""
+    """`/skill-builder catch-up <N> <design folder>`: a session already under way, with no run. The typed door for "steps 1 to N are
+    finished": the runner's `carry-check` first (nothing is started if a step file is missing or fails its checks), then a FRESH run,
+    then `start-at N+1` (item I). Steps 1 to N are carried in from <folder>/out/step-k.md, never passed; the run opens at step N+1
+    with no /next. Nothing is written that claims a step moved (no person line, pass or handover): only the runner's start_at."""
     try:
         m = re.match(r"^(\d)\s+(.+)$", arg.strip(), re.S)
         if not m or not 1 <= int(m.group(1)) <= 5:
@@ -603,62 +641,38 @@ def catchup(stage_runner, hooks, sid, pid, arg):
         card_path = _card(hooks)
         if not card_path:
             return _fail("the skill builder's card.json was not found next to the plugin")
-        card = json.load(open(card_path, encoding="utf-8"))
-        stages = card["stages"]
         rc, st = _status(hooks, folder, sid)
         if rc == 0 and st and not st.get("complete") and not st.get("abandoned"):
             return _fail("catch-up: a run is already active in %s; catch-up only starts a fresh run" % folder)
-        bodies = {}
-        for i in range(1, n + 1):
-            src = os.path.join(folder, "out", "step-%d.md" % i)
-            if not os.path.isfile(src) or not os.path.getsize(src):
-                return _fail("catch-up stopped before starting: %s is missing or empty; write step %d's output there first "
-                             "(it is not made up for you)" % (src, i))
-            text = open(src, encoding="utf-8").read()
-            chk = stages[i - 1].get("checks", {})
-            lines = [l.rstrip() for l in text.splitlines()]
-            miss = [h for h in chk.get("headings", []) if h not in lines]
-            if miss:
-                return _fail("catch-up stopped before starting: step %d's file lacks the heading(s) %s" % (i, ", ".join(miss)))
-            if _words(text, None) < chk.get("min_words", 0):
-                return _fail("catch-up stopped before starting: step %d's file has fewer than %d words" % (i, chk["min_words"]))
-            bodies[i] = "\n".join(l for l in text.splitlines() if not l.startswith("Code word:")).rstrip() + "\n"
+        c = _run(hooks, ["carry-check", "--card", card_path, "--step", str(n + 1), "--carry-from", folder], sid)
+        if c.returncode != 0:
+            return _fail("catch-up stopped before starting (nothing is made up for you; write the finished steps' outputs in %s/out first): %s"
+                         % (folder, " ".join((c.stdout + c.stderr).split())))
         p = _run(hooks, ["start", "--card", card_path, "--workdir", folder], sid)
         if p.returncode != 0:
             first = (p.stdout + p.stderr).strip().splitlines()
             return _fail("the step runner would not start (exit %s: %s)" % (p.returncode, first[0] if first else "no message"))
+        q = _open_at(stage_runner, hooks, folder, sid, pid, card_path, n + 1)
         rc2, st2 = _status(hooks, folder, sid)
         if rc2 != 0 or not st2:
             return _fail("the run started but its status could not be read afterwards")
-        found = stage_runner.find_run(folder)
-        run_dir = found[1] if os.path.isabs(found[1]) else os.path.join(found[0], found[1])
-        os.makedirs(os.path.join(run_dir, "catchup"), exist_ok=True)
-        for i, b in bodies.items():
-            with open(os.path.join(run_dir, "catchup", "step-%d.md" % i), "w", encoding="utf-8") as f:
-                f.write(b)
-        code = re.search(r"RUN-[0-9A-Z]{6}", p.stdout)
-        out1 = os.path.join(run_dir, stages[0]["out"])
-        os.makedirs(os.path.dirname(out1), exist_ok=True)
-        with open(out1, "w", encoding="utf-8") as f:
-            f.write(bodies[1] + "\nCode word: %s\n" % (code.group(0) if code else ""))
         _set_pointer(hooks, folder, sid)
         _spec_on(hooks, folder, sid)
-        chk = _run(hooks, ["check", "--workdir", folder], sid)
-        ok = chk.returncode == 0
+        path = os.path.join(folder, "runs", st2.get("run") or "", "stage", "%02d.prompt.md" % int(st2.get("index") or 1))
         return [_run_line(st2, folder),
-                "%s CATCH-UP %s: a fresh run started in %s; step files 1 to %d were staged from the folder's own record "
-                "(step 1's check: %s). Tell the person exactly this and nothing else: type /next %d times, one per finished "
-                "step (the runner moves only on your typed /next; the last one lands you in step %d). Do not write any step "
-                "file, record or code word yourself and do not start step 1 again."
-                % (TAG, "READY" if ok else "STAGED BUT STEP 1 DOES NOT PASS YET", folder, n,
-                   "PASS" if ok else "FAIL: " + " ".join(chk.stdout.split())[:200], n, n + 1)]
+                "%s CATCH-UP READY: a fresh run started in %s and opened at step %d; steps 1 to %d were carried in from the folder's own "
+                "files, checked once, NOT passed (no person, pass or handover line was written). Tell the person exactly this and nothing "
+                "else: you are in step %d now, and no /next is needed to get here. Do not write any record or code word yourself and do "
+                "not start step 1 again." % (TAG, folder, n + 1, n, n + 1)] \
+            + _emit(path, q.stdout + q.stderr) + waves_lines(stage_runner, hooks, folder, st2, sid, pid, "start", visit=True)
     except Exception as e:
         return _fail("catch-up failed (%s: %s)" % (type(e).__name__, str(e)[:120]))
 
 
 def after_move(hooks, wd, run_dir, runner_out, sid):
-    """After a typed /next moved the run: if the new step has a staged catch-up file, write it with the new code word
-    (code only; the person's turn already moved the step). Returns lines to print."""
+    """LEGACY (item I): serves only a catch-up run started before `start-at` existed, one that has a catchup/ folder. After a typed
+    /next moved the run: if the new step has a staged catch-up file, write it with the new code word (code only; the person's turn
+    already moved the step). A run opened with `start-at` has no catchup/ folder, so this returns []. Returns lines to print."""
     try:
         cu = os.path.join(run_dir, "catchup")
         if not os.path.isdir(cu):

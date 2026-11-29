@@ -35,6 +35,12 @@ WHAT IT OWNS
         must be updated to the fresh word before it can pass again.
   6. STATUS LINE -- `statusline` reads Claude Code's status payload, records context fill,
         and prints where the run is.
+  7. START-AT -- `start-at` writes ONE `start_at` line, only as line 2 right after `start`, only
+        on a logged person prompt: "the person opened this design and the runner started it at
+        step N; steps 1 to N-1 are carried in, not passed". Each carried step's out file must
+        exist and pass its card checks once, at write time (the code-word check skipped: none was
+        issued). It is never a pass and writes no person / pass / handover line. A record line of
+        any kind the replay rule does not know is DAMAGED.
 
 ⛔ DECLARED UNCHECKABLE -- the content checks cannot prove the stage's OUTPUT is real work.
       What they prove: the declared headings/words/absences are present as text in the
@@ -48,7 +54,8 @@ WHAT IT OWNS
 USAGE AND EXIT CODES -- the ONE list is system/templates/skill-template/RUNNER.md (commands,
   events, the person-turn rule, the alone/talk difference, exit codes). RUNNER.md and this
   docstring point at each other; change the list THERE. In short: start, status, check,
-  advance, back, person-turn, resume, abandon, snooze, recover, verify, statusline, --selftest;
+  advance, back, person-turn, resume, abandon, snooze, refresh, recover, start-at, carry-check,
+  verify, statusline, --selftest;
   exits 0 OK · 2 usage/bad choice · 3 check failed / no person turn / taken over ·
   4 nothing to do / repeat turn · 5 no run · 6 damaged · 7 dangling · 8 card updated mid-run (`refresh`).
 
@@ -78,6 +85,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -196,12 +204,13 @@ def derive(lines):
     """Run state FROM the record, never from a stored copy. Also the REPLAY RULE: a forward
     handover (`intent`) needs a `pass` of the step it leaves since that step opened; a `back`
     handover needs its `back` line; `done` needs its `intent`; `complete` needs the run to be at
-    COMPLETE. Anything else raises Damaged (a rebuilt chain without passes is not a real run)."""
+    COMPLETE. A `start_at` is valid only as line 2, directly after `start` (once). Anything else raises
+    Damaged (a rebuilt chain without passes is not a real run), and so does a line of an unknown kind."""
     s = {"cur": None, "code": None, "complete": False, "pending": None,
          "run": None, "card": None, "skill": None, "fails": 0, "card_sha": None,
          "persons": {}, "superseded": {}, "snoozed": False, "abandoned": False,
-         "passed": False, "backed": None, "skipped": []}
-    for l in lines:
+         "passed": False, "backed": None, "skipped": [], "start_at": None}
+    for idx, l in enumerate(lines):
         e, d = l["event"], l["data"]
         if s["abandoned"]:
             raise Damaged("a record line after abandoned (a run set aside cannot move)")
@@ -209,6 +218,13 @@ def derive(lines):
             s.update(run=l["run"], card=d["card"], skill=d.get("skill"),
                      cur=d["first"], code=d.get("code_hash"), card_sha=d.get("card_sha"),
                      passed=False, backed=None)
+        elif e == "start_at":   # the run opens at step `to`; the earlier steps are carried in, never passed
+            if idx != 1 or lines[0]["event"] != "start":
+                raise Damaged("a start_at line that is not directly after start (it is only valid as line 2)")
+            if not isinstance(d.get("to"), str) or not isinstance(d.get("carried"), list) or not d.get("code_hash"):
+                raise Damaged("a start_at line with the wrong shape")
+            s.update(cur=d["to"], code=d["code_hash"], passed=False, backed=None,
+                     start_at={"to": d["to"], "carried": d["carried"]})
         elif e == "person":
             s["persons"][d["turn"]] = {"cmd": d["cmd"], "consumed": False}
             s["snoozed"] = False
@@ -259,6 +275,10 @@ def derive(lines):
             s["abandoned"] = True
         elif e == "snoozed":
             s["snoozed"] = True
+        elif e == "recover":   # written when a half-done handover to a step the card no longer has is rolled back: changes no state
+            pass
+        else:
+            raise Damaged("a record line of an unknown kind (%r)" % (e,))
     return s
 
 
@@ -279,6 +299,13 @@ def check_order(lines, card):
     persons = {}
     for l in lines:
         e, d = l["event"], l["data"]
+        if e == "start_at":   # the open step is step 2 or later, and the carried list is exactly the card's earlier step ids
+            i = stage_index(card, d.get("to"))
+            carried = [c.get("id") if isinstance(c, dict) else None for c in d.get("carried", [])]
+            if i < 1 or carried != [s_["id"] for s_ in card["stages"][:i]]:
+                raise Damaged("a start_at line that does not fit the card (the carried steps are not exactly the steps before step %d)"
+                              % (i + 1))
+            continue
         if e == "person":
             persons[d["turn"]] = {"cmd": d.get("cmd"), "used": False}
             continue
@@ -1063,7 +1090,7 @@ def cmd_back(a):
     return rc
 
 
-MENU = {"resume": "continue", "abandon": "start-over", "snooze": "leave-it", "refresh": "continue"}
+MENU = {"resume": "continue", "abandon": "start-over", "snooze": "leave-it", "refresh": "continue", "start-at": "carry-on"}
 
 
 def _bad_choice(cmd, choice):
@@ -1183,6 +1210,123 @@ def cmd_refresh(a):
               "to the new word. The step and its checks come from the updated card.\n\n%s"
               % (st["cur"], i + 1, len(card["stages"]), code, out, prompt))
         return OK
+
+
+def carry_problems(card, step_n, root):
+    """The carried-in check, read-only: each of steps 1..step_n-1 needs its out file (and extra files) under `root` and must pass
+    that step's card checks with the code-word check skipped (no code word was ever issued for a step this run never opened).
+    -> (step id, problems) of the FIRST step that fails, or None. One implementation: start-at, carry-check and the starter use it."""
+    for k in range(step_n - 1):
+        stage = card["stages"][k]
+        ck = {key: v for key, v in stage.get("checks", {}).items() if key != "code_word"}
+        problems = run_checks(card, dict(stage, checks=ck), root, None)
+        if problems:
+            return stage["id"], problems
+    return None
+
+
+def _not_carried(card, found):
+    sid, problems = found
+    return ("stage_runner: step %s cannot be carried in (its out file must exist and pass the step's checks; the code word is not "
+            "checked). Missing:\n%s" % (sid, "\n".join("- " + p["detail"] for p in problems)))
+
+
+def _step_range_error(card, step):
+    n = len(card["stages"])
+    if step is None or not 2 <= step <= n:
+        return ("stage_runner: --step must be %d to %d (the step to open; the steps before it are carried in, so step 1 needs no "
+                "start-at). Nothing was written." % (2, n))
+    return None
+
+
+def do_start_at(run_dir, card, step, carry_from, via):
+    """Write the ONE `start_at` line: the person opened this design and the run starts at `step`; the earlier steps are carried in
+    (their out files checked once, now), never passed. Needs a logged person prompt newer than start and unused by another menu
+    command (_menu_gate), and the record must be exactly the `start` line. Under lock; refuses before writing anything."""
+    with locked(run_dir):
+        lines = load_record(run_dir)
+        refused = _menu_gate(run_dir, lines)
+        if refused:
+            return refused
+        if len(lines) != 1:
+            return NOTHING, ("stage_runner: start-at works only directly after start, once; this run has already moved. "
+                             "Nothing was written.")
+        root = carry_from or run_dir
+        found = carry_problems(card, step, root)
+        if found:
+            return CHECKFAIL, _not_carried(card, found) + "\nNothing was written."
+        carried = []
+        try:
+            for k in range(step - 1):
+                stage = card["stages"][k]
+                for rel in [stage["out"]] + list(stage.get("extra", [])):
+                    dst = os.path.join(run_dir, rel)
+                    if carry_from and os.path.realpath(os.path.join(root, rel)) != os.path.realpath(dst):
+                        os.makedirs(os.path.dirname(dst), exist_ok=True)
+                        shutil.copyfile(os.path.join(root, rel), dst)
+                with open(os.path.join(run_dir, stage["out"]), "rb") as f:
+                    carried.append({"id": stage["id"], "sha256": hashlib.sha256(f.read()).hexdigest()})
+        except OSError as e:
+            return CHECKFAIL, "stage_runner: could not copy a carried file (%s). No record line was written." % e
+        i = step - 1
+        to = card["stages"][i]["id"]
+        code = new_code()
+        append(run_dir, "start_at", to, {"to": to, "carried": carried, "code_hash": chash(code), "choice": "carry-on",
+                                         "via": via, "person": _newest_person(run_dir)})
+        ilines, bad = inputs_report(card, run_dir, i)
+        prompt = render_prompt(card, run_dir, i, code)
+        out = os.path.join(run_dir, card["stages"][i]["out"])
+        return OK, ("stage_runner: the run is open at step %s (%d of %d). Steps 1 to %d were carried in from the design folder: "
+                    "checked once, never passed, and no step was moved by anyone. Code word for this step (print once, never "
+                    "store): %s\nWrite %s; the step's checks are unchanged.\n%s\n\n%s"
+                    % (to, step, len(card["stages"]), step - 1, code, out, "\n".join(ilines), prompt))
+
+
+def cmd_start_at(a):
+    bad = _bad_choice("start-at", a.choice)
+    if bad:
+        return bad
+    c, rc = get_ctx(a)
+    if not c:
+        return rc
+    wd, run_dir, lines, st, card = c
+    err = _step_range_error(card, a.step)
+    if err:
+        print(err)
+        return USAGE
+    cf = None
+    if a.carry_from:
+        cf = os.path.abspath(a.carry_from)
+        if not os.path.isdir(cf):
+            print("stage_runner: --carry-from %s is not a folder. Nothing was written." % cf)
+            return USAGE
+    rc, txt = do_start_at(run_dir, card, a.step, cf, a.via)
+    print(txt)
+    return rc
+
+
+def cmd_carry_check(a):
+    """Read-only: would start-at accept `--step N` over the files in --carry-from? Needs no run, so a starter can ask BEFORE it
+    starts one (no run is left behind by a refusal). Exit 0 yes, 3 no (names the first step that fails), 2 usage."""
+    try:
+        card = load_card(a.card)
+    except ValueError as e:
+        print("stage_runner: %s" % e)
+        return USAGE
+    err = _step_range_error(card, a.step)
+    if err:
+        print(err)
+        return USAGE
+    cf = os.path.abspath(a.carry_from)
+    if not os.path.isdir(cf):
+        print("stage_runner: --carry-from %s is not a folder." % cf)
+        return USAGE
+    found = carry_problems(card, a.step, cf)
+    if found:
+        print(_not_carried(card, found))
+        return CHECKFAIL
+    print("OK: steps 1 to %d can be carried in; step %s would open." % (a.step - 1, card["stages"][a.step - 1]["id"]))
+    return OK
 
 
 def cmd_snooze(a):
@@ -1329,7 +1473,7 @@ def cmd_verify(a):
     prev_t = None
     for l in lines:
         e = l["event"]
-        if e in ("reissue", "abandoned", "snoozed", "refresh"):
+        if e in ("reissue", "abandoned", "snoozed", "refresh", "start_at"):
             rec = l["data"].get("person")
             where = "line %d" % (l["seq"] + 1)
             pid_ = rec.get("id") if isinstance(rec, dict) else None
@@ -1718,6 +1862,10 @@ def main():
     add("abandon", cmd_abandon, ("--choice", dict(default=None)))
     add("snooze", cmd_snooze, ("--choice", dict(default=None)))
     add("refresh", cmd_refresh, ("--choice", dict(default=None)))
+    add("start-at", cmd_start_at, ("--step", dict(type=int, default=None)), ("--choice", dict(default=None)),
+        ("--carry-from", dict(default=None)), ("--via", dict(default="cli")))
+    add("carry-check", cmd_carry_check, ("--card", dict(required=True)), ("--step", dict(type=int, required=True)),
+        ("--carry-from", dict(required=True)))
     add("recover", cmd_recover)
     add("verify", cmd_verify, ("--run", dict(default=None, metavar="RUN_FOLDER",
         help="verify this run folder directly (also a set-aside/abandoned run)")))
