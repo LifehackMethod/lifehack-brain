@@ -60,8 +60,7 @@ def broken_hooks(td, which):
         anchor = 'if not_the_person(prompt if isinstance(prompt, str) else ""):'
         assert anchor in src, "mover person-gate anchor moved"
         src = src.replace(anchor, "if False:  # BROKEN COPY: not_the_person ignored")
-        anchor2 = ('if not isinstance(prompt, str) or prompt.strip() not in ("/next", '
-                   '"/back"):')
+        anchor2 = "if not isinstance(prompt, str) or prompt.strip() not in STEP_CMDS:"
         assert anchor2 in src, "mover exactness anchor moved"
         open(p, "w", encoding="utf-8").write(src.replace(
             anchor2, "if not isinstance(prompt, str):  # BROKEN COPY: exactness ignored"))
