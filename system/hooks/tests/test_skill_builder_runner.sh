@@ -164,6 +164,27 @@ python3 "$HOOKS/../parts/stage_runner.py" verify --workdir "$BN" > "$SANDBOX/ver
 BF="$BUILDS/opens-one"; mkdir -p "$BF/out"; printf 'no heading, only a few words\n' > "$BF/out/step-1.md"
 fire "$HOOK" "/skill-builder opens-one" "$OUTSIDE" "sess-sb-test-0015"
 has "$OUT" "RUN: step 1 of 6 (step-1), folder ($BF)" && has "$OUT" "CARRY NOTE" && ! grep -q start_at "$BF/runs/"*/record.jsonl && ok || bad 14d "a failing step-1 file was not said, or a start_at was written: $OUT"
+# review fixes (2026-11-29): the start line records the opening prompt; a failed carry-check leaves NO run; all-six-present says why
+[ "$(grep -c '"opening"' "$BN/runs/$BNR/record.jsonl")" = 1 ] && ok || bad 14e "the start line did not record the opening prompt"
+BA="$BUILDS/opens-all"; mkdir -p "$BA/out"
+for k in 1 2 3 4 5 6; do cp "$CU/out/step-1.md" "$BA/out/step-$k.md"; done
+python3 - "$BA" <<'PY'
+import os, sys
+w = " ".join(["word"] * 90)
+heads = ["## Outcome\n%s\n\n## Harness check\nok\n\n## Size sense\nsmall\n", "## Steps draft\n%s\n\n## Step count\n6, a skill.\n",
+         "## Walked steps\n%s\n\n## Step count\n6, a skill.\n"]
+for k in range(3):
+    open(os.path.join(sys.argv[1], "out/step-%d.md" % (k + 1)), "w").write(heads[k] % w)
+PY
+for k in 4 5 6; do rm -f "$BA/out/step-$k.md"; done
+fire "$HOOK" "/skill-builder opens-all" "$OUTSIDE" "sess-sb-test-0016"
+has "$OUT" "OPENED AT STEP 4: the design folder holds steps 1 to 3, and step 4 has no finished file yet" && ok || bad 14f "the opening line does not say why it opened at step 4: $OUT"
+# a carry-check that cannot answer (a copy of the plugin whose runner exits 2 on carry-check): no run may exist afterwards
+FK="$SANDBOX/fk"; mkdir -p "$FK/.claude/skills"; cp -R "$HOOKS/.." "$FK/system"; cp -R "$HOOKS/../../.claude/skills/skill-builder" "$FK/.claude/skills/skill-builder"; cp -R "$HOOKS/../../shared" "$FK/shared"
+sed -i.bak 's/^def cmd_carry_check(a):/def cmd_carry_check(a):\n    return 2/' "$FK/system/parts/stage_runner.py"
+BK="$BUILDS/carry-broken"; mkdir -p "$BK/out"; cp "$CU/out/step-1.md" "$BK/out/"
+fire "$FK/system/hooks/run_step_hook.sh" "/skill-builder carry-broken" "$OUTSIDE" "sess-sb-test-0017"
+has "$OUT" "NO RUN:" && has "$OUT" "no run was started" && [ ! -d "$BK/runs" ] && ok || bad 14g "a failing carry-check left a run (or did not say so): $OUT; runs=$(ls "$BK/runs" 2>&1)"
 # a run already active there: refused, nothing changed
 fire "$HOOK" "/skill-builder catch-up 3 $CU" "$OUTSIDE" "$CSID"
 has "$OUT" "NO RUN:" && [ "$(runs_in "$CU")" = 1 ] && ok || bad 13 "catch-up over a live run was not refused: $OUT"

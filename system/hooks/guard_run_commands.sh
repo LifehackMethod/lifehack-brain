@@ -14,15 +14,18 @@
 #      call in the command is checked (status && advance), global options are skipped before the
 #      subcommand, and a name built from fragments or a glob counts as the runner. Also refused:
 #      the runner wrapped in bash -c / sh -c / eval / xargs, imported in python -c, or held in a
-#      variable. Allowed: advance on an alone step, resume, abandon, snooze, recover, check, start,
-#      status, verify, statusline — and any command that merely MENTIONS the file (grep, cat,
+#      variable. Also refused (item I, 2026-11-29): the `start-at` subcommand, which opens a run past
+#      steps nobody passed; only the skill builder's starter calls it, as a subprocess this guard never
+#      sees, so a deny costs the real path nothing. Allowed: advance on an alone step, resume, abandon,
+#      snooze, recover, check, carry-check (read-only), start, status, verify, statusline — and any command that merely MENTIONS the file (grep, cat,
 #      git commit -m, echo): a preceding read-ish command, or a quoted message that only names the
 #      file, is a mention, not a run.
 # REDIRECT: "BLOCKED: only the person moves a talk step. WHY: the step order is the person's.
 #      REDIRECT: ask them to type /next or /back. RULE: system/parts/stage_runner.py header + this spec."
 # SIGNPOST: the mover is system/hooks/run_step_hook.sh (UserPromptSubmit); the runner contract is
 #      system/parts/stage_runner.py header + RUNNER.md; the spec is the run-pickup spec (G3).
-# UPDATED: 2026-11-23 (Phase 4c fix pass: every runner call checked, options
+# UPDATED: 2026-11-29 (item I review: start-at denied to the AI).
+#          2026-11-23 (Phase 4c fix pass: every runner call checked, options
 #      skipped before the subcommand, built/globbed names counted as the runner,
 #      bash -c / sh -c / eval / xargs / python -c and variable-held paths refused, and a
 #      `python3 -m stage_runner` module run counted as the runner (phase 4e),
@@ -71,6 +74,7 @@ except ValueError as e:
     sys.stderr.write("guard_run_commands: command does not tokenize (%r); allowing\n" % e)
     sys.exit(0)
 PT = "person-" + "turn"   # assembled, so this file never quotes its own trigger
+SA = "start" + "-at"
 READISH = {"grep", "cat", "git", "echo", "ls", "head", "tail", "less", "sed", "awk", "rg", "man",
            "find", "wc", "diff", "file", "stat", "tee", "sort", "uniq", "chmod", "touch", "nano",
            "vim", "code", "open", "realpath", "basename", "dirname", "readlink", "md5", "shasum"}
@@ -125,8 +129,11 @@ for i in runners:
             continue
         sub = t
         break
+    if sub == SA:
+        deny("start-at opens a run past steps nobody passed, and only the skill builder's own starter "
+             "(run by the person's /skill-builder prompt, never from a Bash call) may.")
     if sub not in ("advance", "back"):
-        continue  # status, check, resume, abandon, snooze, recover, verify, start, statusline
+        continue  # status, check, carry-check, resume, abandon, snooze, recover, verify, start, statusline
     wd = None
     for kk, t2 in enumerate(rest):
         if t2 == "--workdir" and kk + 1 < len(rest):

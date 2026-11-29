@@ -36,7 +36,8 @@ WHAT IT OWNS
   6. STATUS LINE -- `statusline` reads Claude Code's status payload, records context fill,
         and prints where the run is.
   7. START-AT -- `start-at` writes ONE `start_at` line, only as line 2 right after `start`, only
-        on a logged person prompt: "the person opened this design and the runner started it at
+        on the logged person prompt the `start` line recorded as its opening prompt (`start
+        --opening-prompt ID`; a later prompt cannot be used, and the AI itself may not call it): "the person opened this design and the runner started it at
         step N; steps 1 to N-1 are carried in, not passed". Each carried step's out file must
         exist and pass its card checks once, at write time (the code-word check skipped: none was
         issued). It is never a pass and writes no person / pass / handover line. A record line of
@@ -204,7 +205,8 @@ def derive(lines):
     """Run state FROM the record, never from a stored copy. Also the REPLAY RULE: a forward
     handover (`intent`) needs a `pass` of the step it leaves since that step opened; a `back`
     handover needs its `back` line; `done` needs its `intent`; `complete` needs the run to be at
-    COMPLETE. A `start_at` is valid only as line 2, directly after `start` (once). Anything else raises
+    COMPLETE. A `start_at` is valid only as line 2, directly after `start` (once), and only on the person prompt the `start` line
+    recorded as its opening prompt. Anything else raises
     Damaged (a rebuilt chain without passes is not a real run), and so does a line of an unknown kind."""
     s = {"cur": None, "code": None, "complete": False, "pending": None,
          "run": None, "card": None, "skill": None, "fails": 0, "card_sha": None,
@@ -223,6 +225,10 @@ def derive(lines):
                 raise Damaged("a start_at line that is not directly after start (it is only valid as line 2)")
             if not isinstance(d.get("to"), str) or not isinstance(d.get("carried"), list) or not d.get("code_hash"):
                 raise Damaged("a start_at line with the wrong shape")
+            op = lines[0]["data"].get("opening")
+            pr = d.get("person")
+            if not op or not isinstance(pr, dict) or pr.get("id") != op:
+                raise Damaged("a start_at line whose person prompt is not the opening prompt the start line recorded")
             s.update(cur=d["to"], code=d["code_hash"], passed=False, backed=None,
                      start_at={"to": d["to"], "carried": d["carried"]})
         elif e == "person":
@@ -1008,7 +1014,8 @@ def cmd_start(a):
     code = new_code()
     append(run_dir, "start", None, {"card": os.path.abspath(a.card), "skill": card.get("skill", ""),
                                     "first": first, "code_hash": chash(code),
-                                    "card_sha": card_sha(a.card, card)}, run=rid)
+                                    "card_sha": card_sha(a.card, card),
+                                    **({"opening": a.opening_prompt} if a.opening_prompt else {})}, run=rid)
     json.dump({"run_dir": run_dir, "run_id": rid, "card": os.path.abspath(a.card)},
               open(os.path.join(wd, MARKER), "w", encoding="utf-8"))
     ensure_commands(wd)
@@ -1248,6 +1255,11 @@ def do_start_at(run_dir, card, step, carry_from, via):
         refused = _menu_gate(run_dir, lines)
         if refused:
             return refused
+        newest = _newest_person(run_dir)
+        opening = lines[0]["data"].get("opening")
+        if not opening or not newest or newest["id"] != opening:
+            return CHECKFAIL, ("stage_runner: start-at is tied to the opening prompt, the person's message the run was started on; "
+                               "this run has none, or the person has spoken since. Nothing was written (exit 3).")
         if len(lines) != 1:
             return NOTHING, ("stage_runner: start-at works only directly after start, once; this run has already moved. "
                              "Nothing was written.")
@@ -1851,7 +1863,8 @@ def main():
             s.add_argument(ar, **kw)
         s.set_defaults(fn=fn)
 
-    add("start", cmd_start, ("--card", dict(required=True)), ("--run-id", dict(default=None)))
+    add("start", cmd_start, ("--card", dict(required=True)), ("--run-id", dict(default=None)),
+        ("--opening-prompt", dict(default=None)))
     add("status", cmd_status, ("--json", dict(action="store_true")))
     add("check", cmd_check)
     add("advance", cmd_advance, ("--via", dict(default="cli")), ("--turn", dict(default=None)))

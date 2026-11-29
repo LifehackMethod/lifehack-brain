@@ -276,13 +276,14 @@ def card3(td, modes=("talk", "talk", "alone"), extra_inputs=None):
 class R(object):
     """One temp run, driven through the real CLI."""
 
-    def __init__(self, tmp_path, modes=("talk", "talk", "alone"), extra_inputs=None, start=True):
+    def __init__(self, tmp_path, modes=("talk", "talk", "alone"), extra_inputs=None, start=True, opening=None):
         self.td = str(tmp_path)
         self.card = card3(self.td, modes, extra_inputs)
         self.wd = os.path.join(self.td, "wd")
         os.makedirs(self.wd)
         self.rid = None
         self.code = None
+        self.opening = opening
         if start:
             self.start()
 
@@ -290,7 +291,7 @@ class R(object):
         return run(list(args) + ["--workdir", self.wd])
 
     def start(self):
-        p = run(["start", "--card", self.card, "--workdir", self.wd])
+        p = run(["start", "--card", self.card, "--workdir", self.wd] + (["--opening-prompt", self.opening] if self.opening else []))
         assert p.returncode == OK, p.stdout + p.stderr
         self.code = re.search(r"\((?:print once, never store)\): (RUN-[0-9A-Z]{6})", p.stdout).group(1)
         self.rid = json.load(open(os.path.join(self.wd, ".stage-runner.json"), encoding="utf-8"))["run_id"]
@@ -1650,7 +1651,7 @@ def _hand_line(r, event, stage, data):
 
 
 def test_start_at_happy_path_opens_at_the_step_and_is_never_a_pass(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 1)
     r.answer("p1")
     p = _start_at(r, 2, d)
@@ -1675,7 +1676,7 @@ def test_start_at_happy_path_opens_at_the_step_and_is_never_a_pass(tmp_path):
 
 
 def test_start_at_without_carry_from_uses_the_files_already_in_the_run(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     r.write(0, body="## Gather\n\nThe words written for this step are here in full and complete.\n")
     r.answer("p1")
     assert _start_at(r, 2).returncode == OK
@@ -1683,7 +1684,7 @@ def test_start_at_without_carry_from_uses_the_files_already_in_the_run(tmp_path)
 
 
 def test_start_at_needs_a_logged_person_prompt_newer_than_start(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 1)
     p = _start_at(r, 2, d)
     assert p.returncode == CHECKFAIL and "no person prompt" in text(p), text(p)
@@ -1697,7 +1698,7 @@ def test_start_at_needs_a_logged_person_prompt_newer_than_start(tmp_path):
 
 
 def test_start_at_refuses_a_prompt_another_menu_command_already_used(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 1)
     r.answer("p1")
     assert r.cmd("resume", "--choice", "continue").returncode == OK      # p1 is used by `resume`
@@ -1708,7 +1709,7 @@ def test_start_at_refuses_a_prompt_another_menu_command_already_used(tmp_path):
 
 
 def test_start_at_refuses_a_carried_file_that_fails_its_card_checks(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     r.answer("p1")
     for bad in ("## Gather\n\nshort\n", "no heading here but there are plenty of words to pass the word count\n"):
         d = _design(r, 1, bad=(0, bad))
@@ -1722,7 +1723,7 @@ def test_start_at_refuses_a_carried_file_that_fails_its_card_checks(tmp_path):
 
 
 def test_start_at_skips_the_code_word_check_for_carried_steps(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 1)                                           # no `Code word:` line in it, on purpose
     assert "Code word" not in open(os.path.join(d, "out", "01-gather.md"), encoding="utf-8").read()
     r.answer("p1")
@@ -1730,19 +1731,18 @@ def test_start_at_skips_the_code_word_check_for_carried_steps(tmp_path):
 
 
 def test_start_at_twice_or_after_a_move_is_refused(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 2)
     r.answer("p1")
     assert _start_at(r, 2, d).returncode == OK
-    r.answer("p2")
     n = len(r.lines())
-    p = _start_at(r, 3, d)                                      # twice
-    assert p.returncode == NOTHING and "directly after start" in text(p), text(p)
+    p = _start_at(r, 3, d)                                      # twice (the opening prompt is already used)
+    assert p.returncode == CHECKFAIL and "already used" in text(p), text(p)
     assert len(r.lines()) == n
-    r2 = R(os.path.join(str(tmp_path), "two"))                  # after a move
+    r2 = R(os.path.join(str(tmp_path), "two"), opening="p1")                  # after a move
     r2.write(0)
     assert r2.move("t1").returncode == OK
-    r2.answer("q1")
+    r2.answer("p1")                                             # the opening prompt, logged again after the move
     d2 = _design(r2, 1)
     n2 = len(r2.lines())
     p = _start_at(r2, 2, d2)
@@ -1751,7 +1751,7 @@ def test_start_at_twice_or_after_a_move_is_refused(tmp_path):
 
 
 def test_start_at_bad_step_or_menu_word_is_a_usage_error(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 2)
     r.answer("p1")
     p = _start_at(r, 1, d)                                      # step 1 needs no start_at
@@ -1764,7 +1764,7 @@ def test_start_at_bad_step_or_menu_word_is_a_usage_error(tmp_path):
 
 
 def test_back_after_start_at_goes_to_the_step_before_and_verify_holds(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 2)
     r.answer("p1")
     assert _start_at(r, 3, d).returncode == OK
@@ -1778,7 +1778,7 @@ def test_back_after_start_at_goes_to_the_step_before_and_verify_holds(tmp_path):
 
 
 def test_a_card_change_to_the_carried_ids_is_refused_on_refresh(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 1)
     r.answer("p1")
     assert _start_at(r, 2, d).returncode == OK
@@ -1794,7 +1794,7 @@ def test_a_card_change_to_the_carried_ids_is_refused_on_refresh(tmp_path):
 
 
 def test_a_misplaced_start_at_is_damaged(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     r.write(0)
     assert r.move("t1").returncode == OK                        # a real move first: line 2 is taken
     _hand_line(r, "start_at", "shape", {"to": "shape", "carried": [{"id": "gather", "sha256": "0" * 64}], "code_hash": "x",
@@ -1808,7 +1808,7 @@ def test_a_hand_made_start_at_that_does_not_fit_the_card_is_damaged(tmp_path):
     for k, data in enumerate(({"to": "gather", "carried": []},                                  # opens at step 1
                               {"to": "finish", "carried": [{"id": "gather", "sha256": "0" * 64}]},   # skips step 2's id
                               {"to": "shape", "carried": []})):
-        r = R(os.path.join(str(tmp_path), "k%d" % k))
+        r = R(os.path.join(str(tmp_path), "k%d" % k), opening="p")
         _hand_line(r, "start_at", data["to"], dict(data, code_hash="x", choice="carry-on", via="cli", person={"id": "p", "t": time.time()}))
         assert r.cmd("status").returncode == DAMAGED, (k, text(r.cmd("status")))
         assert r.cmd("verify").returncode == DAMAGED, k
@@ -1816,7 +1816,7 @@ def test_a_hand_made_start_at_that_does_not_fit_the_card_is_damaged(tmp_path):
 
 def test_a_well_formed_hand_made_start_at_is_caught_by_the_person_log(tmp_path):
     """Friction, not enforcement: a start_at in perfect shape still needs its person prompt in person.log (verify, exit 3)."""
-    r = R(tmp_path)
+    r = R(tmp_path, opening="ghost")
     _hand_line(r, "start_at", "shape", {"to": "shape", "carried": [{"id": "gather", "sha256": "0" * 64}], "code_hash": "x",
                                     "choice": "carry-on", "via": "cli", "person": {"id": "ghost", "t": time.time()}})
     v = r.cmd("verify")
@@ -1825,11 +1825,11 @@ def test_a_well_formed_hand_made_start_at_is_caught_by_the_person_log(tmp_path):
     _hand_line(r2, "start_at", "shape", {"to": "shape", "carried": [{"id": "gather", "sha256": "0" * 64}], "code_hash": "x",
                                      "choice": "carry-on", "via": "cli"})
     v = r2.cmd("verify")
-    assert v.returncode == CHECKFAIL and "no person prompt recorded" in text(v), text(v)
+    assert v.returncode == DAMAGED and "opening" in text(v), text(v)     # no person prompt at all: damaged, not merely unlogged
 
 
 def test_verify_flags_a_start_at_whose_person_prompt_was_used_twice(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 1)
     r.answer("p1")
     assert _start_at(r, 2, d).returncode == OK
@@ -1839,7 +1839,7 @@ def test_verify_flags_a_start_at_whose_person_prompt_was_used_twice(tmp_path):
 
 
 def test_an_unknown_record_kind_is_damaged(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     _hand_line(r, "bogus_kind", None, {})
     p = r.cmd("status")
     assert p.returncode == DAMAGED and "unknown kind" in text(p), text(p)
@@ -1849,20 +1849,28 @@ def test_an_unknown_record_kind_is_damaged(tmp_path):
 
 
 def test_a_real_recover_line_still_replays(tmp_path):
-    """`recover` is written (do_recover rolls back an unknown target) but derive had no branch for it: it must stay a no-op, or every
-    rolled-back recovery would read as damage."""
+    """`recover` is written by the runner's own `do_recover` (it rolls back a handover whose target step the card no longer has);
+    derive had no branch for it: it must stay a known kind, or every rolled-back recovery would read as damage. The line is
+    produced by do_recover over a real dangling handover (pass + intent), not written by hand."""
+    sys.path.insert(0, os.path.dirname(RUNNER))
+    import stage_runner as sr
     r = R(tmp_path)
     r.write(0)
-    assert r.move("t1").returncode == OK
-    _hand_line(r, "recover", None, {"action": "rolled-back", "to": "nowhere"})
-    _mover_log(r, "t1")
-    assert r.cmd("status").returncode == OK, text(r.cmd("status"))
+    assert r.person("t1", "next").returncode == OK
+    _hand_line(r, "pass", "gather", {"turn": "t1", "via": "cli", "problems": []})
+    _hand_line(r, "intent", "gather", {"to": "shape"})          # a handover that died before `done`
+    card = sr.load_card(r.card)
+    card["stages"] = [s_ for s_ in card["stages"] if s_["id"] != "shape"]   # the card no longer has the target step
+    rc, txt = sr.do_recover(r.run_dir, card)
+    assert rc == OK and "rolled back" in txt, (rc, txt)
+    assert r.events()[-1] == "recover", r.events()
+    sr.derive(sr.load_record(r.run_dir))                        # replays: no Damaged
     v = r.cmd("verify")
-    assert v.returncode == OK, text(v)
+    assert v.returncode != DAMAGED, text(v)
 
 
 def test_carry_check_is_read_only_and_names_the_failing_step(tmp_path):
-    r = R(tmp_path)
+    r = R(tmp_path, opening="p1")
     d = _design(r, 2, bad=(1, "## Shape\n\nshort\n"))
     n = len(r.lines())
     p = r.cmd("carry-check", "--card", r.card, "--step", "2", "--carry-from", d)
@@ -1870,3 +1878,36 @@ def test_carry_check_is_read_only_and_names_the_failing_step(tmp_path):
     p = r.cmd("carry-check", "--card", r.card, "--step", "3", "--carry-from", d)
     assert p.returncode == CHECKFAIL and "shape" in text(p), text(p)
     assert len(r.lines()) == n and not os.path.exists(os.path.join(r.run_dir, "out", "01-gather.md"))
+
+
+# ---- item I review fixes (2026-11-29): start_at is tied to the OPENING prompt, the one the `start` line was written for
+def test_a_later_person_prompt_cannot_start_at(tmp_path):
+    """The reviewer's reproduction: a plain run (started with no opening prompt), the person types something later, the AI calls
+    start-at. It must be refused, nothing written or copied."""
+    r = R(tmp_path)
+    d = _design(r, 1)
+    r.answer("later")
+    p = _start_at(r, 2, d)
+    assert p.returncode == CHECKFAIL and "opening" in text(p), text(p)
+    assert r.events() == ["start"] and not os.path.exists(os.path.join(r.run_dir, "out", "01-gather.md"))
+
+
+def test_start_at_refuses_a_prompt_that_is_not_the_opening_one(tmp_path):
+    r = R(tmp_path, opening="p1")
+    d = _design(r, 1)
+    r.answer("p1")
+    r.answer("p2")                                              # the person spoke again: p2 is newest, p1 opened the design
+    p = _start_at(r, 2, d)
+    assert p.returncode == CHECKFAIL and "opening" in text(p), text(p)
+    assert r.events() == ["start"]
+
+
+def test_a_hand_made_start_at_with_another_prompt_is_damaged(tmp_path):
+    """The line's person prompt must be the very one the start line recorded; any other (or a start with none) is DAMAGED."""
+    shape = {"to": "shape", "carried": [{"id": "gather", "sha256": "0" * 64}], "code_hash": "x", "choice": "carry-on", "via": "cli"}
+    for k, (opening, pid) in enumerate((("p1", "p2"), (None, "p1"))):
+        r = R(os.path.join(str(tmp_path), "k%d" % k), opening=opening)
+        _hand_line(r, "start_at", "shape", dict(shape, person={"id": pid, "t": time.time()}))
+        assert r.cmd("status").returncode == DAMAGED, (k, text(r.cmd("status")))
+        v = r.cmd("verify")
+        assert v.returncode == DAMAGED and "opening" in text(v), (k, text(v))

@@ -16,7 +16,7 @@ bad() { fail=$((fail+1)); echo "  FAIL [$1]: $2"; }
 
 # fragments: the guarded subcommand names never appear whole in this file
 PT1='person-'; PT2='turn'
-ADV='ad''vance'; BCK='ba''ck'
+ADV='ad''vance'; BCK='ba''ck'; SA='start''-at'
 
 setup_card() {
   python3 - "$1" <<'PY'
@@ -111,6 +111,7 @@ allow "status" "python3 $RUNNER status --workdir $WD" "$WD"
 allow "verify" "python3 $RUNNER verify --workdir $WD" "$WD"
 allow "statusline" "python3 $RUNNER statusline --workdir $WD" "$WD"
 allow "recover" "python3 $RUNNER recover --workdir $WD" "$WD"
+allow "carry-check (read-only, needs no run)" "python3 $RUNNER carry-check --card $card --step 2 --carry-from $WD" "$WD"
 
 echo "the state-changing menu commands pass on a throwaway run"
 WD2="$SANDBOX/wd2"; mkdir -p "$WD2"
@@ -137,6 +138,16 @@ deny "-m stage_runner module person-turn" "python3 -m stage_runner $PT1$PT2 --tu
 deny "-m stage_runner module $ADV on a talk step" "python3 -m stage_runner $ADV --turn t7 --workdir $WD4C" "$WD4C"
 allow "-m stage_runner module status" "python3 -m stage_runner status --workdir $WD4C" "$WD4C"
 allow "status with the workdir option first" "python3 $RUNNER --workdir $WD status" "$WD"
+
+# item I review fix (2026-11-29): the start-at command moves a run past steps nobody passed, so only the starter hook (a subprocess,
+# which this PreToolUse guard never sees) may run it; the AI's own Bash call is refused, whatever the run's state
+echo "item I: start-at is the starter's, never the AI's"
+deny "$SA from Bash" "python3 $RUNNER $SA --step 2 --choice carry-on --workdir $WD4C" "$WD4C"
+deny "$SA after a global option" "python3 $RUNNER --workdir $WD4C $SA --step 6 --choice carry-on" "$SANDBOX"
+deny "$SA with a carry-from folder" "python3 $RUNNER $SA --step 3 --choice carry-on --carry-from $WD --workdir $WD4C" "$WD4C"
+deny "status && $SA" "python3 $RUNNER status --workdir $WD4C && python3 $RUNNER $SA --step 2 --choice carry-on --workdir $WD4C" "$WD4C"
+deny "-m stage_runner module $SA" "python3 -m stage_runner $SA --step 2 --choice carry-on --workdir $WD4C" "$WD4C"
+allow "resume still passes next to it" "python3 $RUNNER resume --choice continue --workdir $WD4C" "$WD4C"
 
 # phase 4e A4: a global --workdir before the subcommand is honoured (regression: the
 # argparse SUPPRESS change must not loosen the guard)

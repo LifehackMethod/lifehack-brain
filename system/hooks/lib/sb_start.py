@@ -567,6 +567,7 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
                 os.makedirs(wd, exist_ok=True)
             except OSError as e:
                 return _fail("could not create the design folder %s (%s)" % (wd, e))
+        at, note, every = 1, "", False
         rc, st = _status(hooks, wd, sid)
         if rc == 0 and st and st.get("skill") == SKILL and not st.get("complete") and not st.get("abandoned"):
             try:
@@ -589,7 +590,15 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
             p = _run(hooks, ["refresh", "--choice", "continue", "--workdir", wd], sid)
             verb = "refresh"
         elif rc == 5 or (rc == 0 and st and (st.get("complete") or st.get("abandoned"))):
-            p = _run(hooks, ["start", "--card", card, "--workdir", wd], sid)
+            # item I: ask the runner (read-only `carry-check`) where the design folder's finished steps end BEFORE any run exists, so a
+            # failed answer leaves NO run behind (a stray step-1 run would take a `reissue` and could never be opened at N afterwards)
+            try:
+                stages = json.load(open(card, encoding="utf-8"))["stages"]
+                at, note = _first_unfinished(hooks, wd, sid, card, stages)
+                every = all(os.path.isfile(os.path.join(wd, s_["out"])) for s_ in stages)
+            except Exception as e:
+                return _fail("checking the design folder's finished steps failed (%s: %s), so no run was started" % (type(e).__name__, str(e)[:160]))
+            p = _run(hooks, ["start", "--card", card, "--workdir", wd] + (["--opening-prompt", pid] if pid else []), sid)
             verb = "start"
         elif rc == stage_runner.CARDCHANGED:
             return _fail("the skill was updated since the run in %s started, so it was not touched; the person must say yes to "
@@ -602,15 +611,16 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
             return _fail("the step runner would not %s (exit %s: %s)" % (verb, p.returncode, first[0] if first else "no message"))
         if verb == "start":   # item I: the design folder may already hold finished steps; the run opens at the first unfinished one
             try:
-                at, note = _first_unfinished(hooks, wd, sid, card, json.load(open(card, encoding="utf-8"))["stages"])
                 if note:
                     notes.append(TAG + " CARRY NOTE: a step file in the design folder does not pass its step's checks, so nothing after it was carried in (" + note + ")")
                 if at >= 2:
                     p = _open_at(stage_runner, hooks, wd, sid, pid, card, at)
-                    notes.append(TAG + " OPENED AT STEP %d: the design folder already holds steps 1 to %d; they are carried in, checked once, "
-                                 "NOT passed, and no step was moved. Say this to the person in one line." % (at, at - 1))
+                    why = ("every step file already exists, so it opened at the last step; it still needs the person's /next" if every
+                           else "the design folder holds steps 1 to %d, and step %d has no finished file yet (an optional step with no file counts as not done; the person skips it with /next)" % (at - 1, at))
+                    notes.append(TAG + " OPENED AT STEP %d: %s. Steps 1 to %d are carried in, checked once, NOT passed, and no step was moved. "
+                                 "Say this to the person in one plain line." % (at, why, at - 1))
             except Exception as e:
-                return _fail("opening the run at its first unfinished step failed (%s: %s)" % (type(e).__name__, str(e)[:160]))
+                return _fail("opening the run at its first unfinished step failed (%s: %s); a run WAS started at step 1 in %s, so tell the person, and offer start new" % (type(e).__name__, str(e)[:160], wd))
         rc2, st2 = _status(hooks, wd, sid)
         if rc2 != 0 or not st2:
             return _fail("the step runner %s ran but its status could not be read afterwards" % verb)
@@ -648,7 +658,7 @@ def catchup(stage_runner, hooks, sid, pid, arg):
         if c.returncode != 0:
             return _fail("catch-up stopped before starting (nothing is made up for you; write the finished steps' outputs in %s/out first): %s"
                          % (folder, " ".join((c.stdout + c.stderr).split())))
-        p = _run(hooks, ["start", "--card", card_path, "--workdir", folder], sid)
+        p = _run(hooks, ["start", "--card", card_path, "--workdir", folder] + (["--opening-prompt", pid] if pid else []), sid)
         if p.returncode != 0:
             first = (p.stdout + p.stderr).strip().splitlines()
             return _fail("the step runner would not start (exit %s: %s)" % (p.returncode, first[0] if first else "no message"))
