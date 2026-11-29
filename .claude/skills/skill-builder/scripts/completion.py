@@ -69,10 +69,6 @@ def refuse(why, what_to_do, rule):
     print("RULE: %s" % rule)
 
 
-def receipt(verdict, reason, untested):
-    print("RECEIPT completion.py %s %s | untested: %s" % (verdict, reason, untested))
-
-
 CODE_SPAN_RE = re.compile(r"`[^`\n]*`")
 
 
@@ -198,14 +194,12 @@ def main(argv):
         refuse("timeout must be a positive number of seconds",
                "pass --timeout <seconds> greater than 0",
                "every script wraps its work in a hard time limit and exits 2 when it fires")
-        receipt("COULD-NOT-CHECK", "bad --timeout %r" % args.timeout, "the spec was not counted")
         return 2
 
     def _on_timeout(signum, frame):
         refuse("the run exceeded its %d s time limit" % args.timeout,
                "retry once; if it still hangs, report the hang to the step's owner",
                "every script fails loudly on a timeout and exits 2, never 0")
-        receipt("COULD-NOT-CHECK", "timed out after %ds" % args.timeout, "the spec was not counted")
         sys.exit(2)
 
     signal.signal(signal.SIGALRM, _on_timeout)
@@ -215,7 +209,6 @@ def main(argv):
             refuse("no spec file at %r" % args.spec,
                    "pass --spec with the draft spec's real path (the packet's draft-spec section names it)",
                    "a completion figure is computed from the form's own text; no file, no figure")
-            receipt("COULD-NOT-CHECK", "spec file missing", "the spec was not counted")
             return 2
         try:
             with open(args.spec, "r", encoding="utf-8") as f:
@@ -224,7 +217,6 @@ def main(argv):
             refuse("the spec file could not be read: %s" % e,
                    "check the path and its permissions, then retry",
                    "a figure computed from a file that cannot be read is a guess, not a figure")
-            receipt("COULD-NOT-CHECK", "spec unreadable", "the spec was not counted")
             return 2
 
         if args.counts:
@@ -237,8 +229,6 @@ def main(argv):
         figure = int(round(100.0 * done / total))
         bar, phrase = bar_and_phrase(figure)
         print("%s %d%% · *%s*" % (bar, figure, phrase))
-        receipt("PASS", "%d of %d slots filled and confirmed" % (done, total),
-                "the D-number citations' authenticity (that each cited D-line exists) is 5.2's check, not this one")
         return 0
     finally:
         signal.alarm(0)

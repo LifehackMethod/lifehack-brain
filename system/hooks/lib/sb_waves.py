@@ -186,6 +186,10 @@ def resolve(text, ctx, table, job):
             return f[-1][1] if f else "(none yet)"
         if k == "sec" and a:
             p, mt = section(ctx["wd"], a)
+            if mt is None and a == "steps-draft":   # on a resume the section can be gone while step 3's output holds the agreed steps
+                agreed = os.path.join(ctx["wd"], "out", "step-3.md")
+                if os.path.isfile(agreed) and _read(agreed).strip():
+                    return agreed
             return p if mt is not None else "(not written yet)"
         if k == "outcome":   # the outcome section the AI wrote; failing that, the draft spec's own first sections
             p, mt = section(ctx["wd"], "outcome")

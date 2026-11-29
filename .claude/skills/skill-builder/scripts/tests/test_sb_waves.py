@@ -152,14 +152,44 @@ class StartListTest(Base):
         self.assertNotIn("• harness-search", out)   # the first Lifehack check is at step 2's start, so it never runs twice
         self.assertIn("• skill-reader", out)
 
-    def test_step_5_is_a_long_list_and_names_the_findings_file_once_it_exists(self):
+    def test_step_5_start_is_the_checker_and_the_prep_work_only_the_reviewers_wait_for_the_prep_answer(self):
+        # the prompt shows the prep report first; the reviewers start after the person picks decide-now / let-reviewers-guess
         out = "\n".join(self.start(5))
-        self.assertIn("press Esc", out)
+        starts = [ids(j) for w in self.table["steps"]["5"]["start"] for j in w["jobs"]]
+        self.assertEqual(starts, ["next-check", "harness-search", "research-mark", "step-drafter"])
+        waiting = [ids(j) for a in self.table["steps"]["5"]["ask"] for j in a["jobs"]]
+        self.assertEqual(waiting, ["reviewer-screens", "reviewer-logic", "reviewer-saving", "reviewer-order",
+                                   "research-pass", "proposer", "tensions-check"])
+        self.assertIn("answers the prep report", self.table["steps"]["5"]["ask"][0]["when"])
+        self.assertIn("once per visit", self.table["steps"]["5"]["ask"][0]["when"])
+        head, _, avail = out.partition("AVAILABLE THIS STEP")
+        self.assertNotIn("• reviewer-screens", head)      # not run at the start turn ...
+        self.assertIn("• reviewer-screens", avail)        # ... offered for after the prep answer
+        self.assertIn("• tensions-check", avail)
+
+    def test_step_5_names_the_findings_file_once_it_exists(self):
+        out = "\n".join(self.start(5))
         self.assertNotIn("FINDINGS FILE", out)
         d = self.wv.turn_dir(self.run, "p1")
         with open(os.path.join(d, "tensions-checked.md"), "w", encoding="utf-8") as f:
             f.write("finding 1\n")
         self.assertIn("FINDINGS FILE", "\n".join(self.start(5, pid="p2", visit=False)))
+
+    def test_the_drafter_falls_back_to_the_agreed_steps_when_the_steps_draft_is_empty(self):
+        # on a resume the scratchpad section can be missing while out/step-3.md holds the approved steps
+        ctx = self.wv.make_ctx(REPO, HOOKS, self.wd, self.run, SID, "p1", self.table, "3")
+        job = self.wv._entry(self.table, "step-drafter")
+        self.assertIn("steps-draft = (not written yet)", self.wv.brief_text(job, ctx, self.table))
+        os.makedirs(os.path.join(self.wd, "out"))
+        step3 = os.path.join(self.wd, "out", "step-3.md")
+        with open(step3, "w", encoding="utf-8") as f:
+            f.write("## Walked steps\n1. one\n")
+        self.assertIn('steps-draft = "%s"' % step3, self.wv.brief_text(job, ctx, self.table))
+        os.makedirs(os.path.join(self.wd, "scratchpad"))
+        sec = os.path.join(self.wd, "scratchpad", "steps-draft.md")
+        with open(sec, "w", encoding="utf-8") as f:
+            f.write("step 1: one\n")
+        self.assertIn('steps-draft = "%s"' % sec, self.wv.brief_text(job, ctx, self.table))   # the section wins when it is there
 
     def test_a_resume_lists_only_what_is_undone_and_logs_no_visit(self):
         self.start(3, "p1")

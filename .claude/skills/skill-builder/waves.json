@@ -232,42 +232,23 @@
       "research-mark",
       "step-drafter"
      ]
-    },
-    {
-     "label": "the first three reviewers (blind, together)",
-     "jobs": [
-      "reviewer-screens",
-      "reviewer-logic",
-      "reviewer-saving"
-     ]
-    },
-    {
-     "label": "the order reviewer",
-     "jobs": [
-      "reviewer-order"
-     ]
-    },
-    {
-     "label": "the research pass",
-     "jobs": [
-      "research-pass"
-     ]
-    },
-    {
-     "label": "the rulebook proposer, always last",
-     "jobs": [
-      "proposer"
-     ]
-    },
-    {
-     "label": "merge and order the findings",
-     "jobs": [
-      "tensions-check"
-     ]
     }
    ],
    "findings": "tensions-check",
-   "ask": []
+   "ask": [
+    {
+     "when": "after the person answers the prep report (decide-now or let-reviewers-guess) and after the writer has saved any decide-now answers; run once per visit. Run these in order, the next only when the one before has finished: first the three reviewers (reviewer-screens, reviewer-logic, reviewer-saving) together and blind; then the order reviewer (reviewer-order); then the research pass (research-pass); then the rulebook proposer (proposer), always last; then merge and order the findings (tensions-check)",
+     "jobs": [
+      "reviewer-screens",
+      "reviewer-logic",
+      "reviewer-saving",
+      "reviewer-order",
+      "research-pass",
+      "proposer",
+      "tensions-check"
+     ]
+    }
+   ]
   },
   "6": {
    "start": [

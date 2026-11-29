@@ -175,14 +175,40 @@ class OneUnfinished(Base):
         self.assertEqual(self.runs(wd), before)        # the unfinished run was not touched
         self.assertEqual(len(self.runs(self.holdings()[0])), 1)
 
-    def test_another_answer_drops_the_offer_and_starts_nothing(self):
+    def test_a_reply_that_starts_with_yes_counts_as_yes(self):
+        for i, word in enumerate(("yes where we left off please", "Yes, pick it up", "yes pick up please")):
+            wd = self.design("d-start-yes-%d" % i)
+            self.bare(sid="sy%d" % i)
+            out = "\n".join(self.reply(word, sid="sy%d" % i) or [])
+            self.assertIn("RUN: step 1 of", out, word)
+            shutil.rmtree(wd)
+
+    def test_a_start_new_reply_with_extra_words_is_not_yes(self):
         wd = self.design("component-builder")
         self.bare()
-        self.assertIsNone(self.reply("what does that mean?"))
-        self.assertEqual(self.holdings(), [])
-        self.assertIsNone(self.reply("yes"))            # the offer is gone: a later yes is just a word
+        out = "\n".join(self.reply("yes but actually start new") or [])
+        self.assertNotIn("RUN: step 1 of", out)   # not a plain yes: it must never resume the old run by mistake
         self.assertEqual(self.pointer(), "")
+
+    def test_a_reply_that_matches_nothing_shows_the_offer_again_once(self):
+        wd = self.design("component-builder")
+        self.bare()
+        again = "\n".join(self.reply("what does that mean?") or [])
+        self.assertIn("RESUME OFFER", again)             # shown again, not silently dropped
+        self.assertIn("Start new, or pick up one you left?", again)
+        self.assertEqual(self.holdings(), [])
+        self.assertEqual(self.pointer(), "")
+        out = "\n".join(self.reply("yes") or [])         # the bare yes after it still has an offer to answer
+        self.assertIn("RUN: step 1 of", out)
         self.assertEqual(len(self.runs(wd)), 1)
+
+    def test_a_second_reply_that_matches_nothing_drops_the_offer(self):
+        self.design("component-builder")
+        self.bare()
+        self.assertIsNotNone(self.reply("what does that mean?"))
+        self.assertIsNone(self.reply("and what about this?"))   # shown once already: now it goes on as an ordinary prompt
+        self.assertIsNone(self.reply("yes"))
+        self.assertEqual(self.pointer(), "")
 
     def test_no_offer_means_the_prompt_goes_on(self):
         self.assertIsNone(self.reply("yes"))
@@ -347,6 +373,14 @@ class Round2dMenu(Base):
         out = "\n".join(self.named("monthly-budget"))
         self.assertNotIn("RESUME OFFER", out)
         self.assertIn("folder (%s)" % wd, out)
+
+    def test_a_name_finds_the_packet_folder_that_holds_it(self):
+        # /skill-builder demo-builder must go straight to the run in packet-demo-builder, not offer to resume
+        wd = self.start_run(os.path.join(self.brain, "state", "projects", "build-x", "packet-demo-builder"))
+        out = "\n".join(self.named("demo-builder"))
+        self.assertNotIn("RESUME OFFER", out)
+        self.assertIn("folder (%s)" % wd, out)
+        self.assertEqual(self.holdings(), [])
 
     def test_a_named_skill_with_no_run_starts_a_new_one_in_its_own_folder(self):
         self.design("other-skill")

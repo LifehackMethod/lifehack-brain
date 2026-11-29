@@ -62,7 +62,7 @@ class CompletionGood(unittest.TestCase):
             rc, out, _ = run_script(SCRIPT, "--spec", spec)
             self.assertEqual(rc, 0)
             self.assertEqual(out.splitlines()[0], EXPECTED_LINE)
-            self.assertIn("RECEIPT completion.py PASS", out)
+            self.assertNotIn("RECEIPT", out)   # receipts retired in round 2d
 
     def test_high_figure_gets_probandly_okay_phrase(self):
         text = "\n".join("- line %d (D%d)" % (i, i) for i in range(1, 10)) + \
@@ -172,7 +172,7 @@ class CompletionCouldNotCheck(unittest.TestCase):
         rc, out, _ = run_script(SCRIPT, "--spec", "/nonexistent/no-spec.md")
         self.assertEqual(rc, 2)
         self.assertIn("REFUSED:", out)
-        self.assertIn("RECEIPT completion.py COULD-NOT-CHECK", out)
+        self.assertNotIn("RECEIPT", out)   # the REFUSED line is the verdict
 
     def test_bad_args(self):
         rc, _, _ = run_script(SCRIPT)

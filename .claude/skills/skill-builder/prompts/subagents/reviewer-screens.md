@@ -32,7 +32,7 @@ they are in the whole run, what this step is for, and what ROLE they play now (L
 4. At most four questions, each with a best guess (L16)? In step 5 (every sub-step 5.0–5.6), no question that is
    not really open: a question the design does not need, added to fill the space, is a tension.
    **Two confirmed exceptions, never a tension and never an open fact** (L16): step 2's
-   walk-through (two or three questions under each walked step, so up to six on one screen) and step 4's findings
+   walk-through (three to four questions a page) and step 4's findings
    (up to six at a time). Do not count those against four.
 5. Does it ask the person something they cannot understand, or something the system decides? Model choice,
    model tiers and routing are always decided by the harness, never asked: a screen asking the person to

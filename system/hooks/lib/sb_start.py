@@ -270,7 +270,7 @@ def per_turn(stage_runner, hooks, cwd, sid, pid="", prompt="", tp=""):
 # The state of a run lives in its design folder, not in the session id. A bare /skill-builder with no run found by cwd or by the
 # session pointer looks for UNFINISHED runs in the design folders and ASKS (one line); nothing moves until the person answers.
 # The offer is written to ~/.claude/run/resume-offer/offer-<sid>.json and is good for exactly the NEXT person prompt: a reply that
-# is exactly yes / pick up / start new (or a number when several are listed) acts on it; any other prompt drops it.
+# starts with yes / pick up, or is start new (or a number when several are listed), acts on it; one other prompt shows the offer again once, a second drops it.
 
 OFFER_TTL = 24 * 3600
 YES_WORDS = ("yes", "y", "pick up", "pick it up", "yes pick up", "yes please")
@@ -307,11 +307,11 @@ def drop_offer(sid):
         pass
 
 
-def _save_offer(sid, runs):
+def _save_offer(sid, runs, again=False):
     os.makedirs(_offer_dir(), exist_ok=True)
     tmp = _offer_path(sid) + ".tmp"
     with open(tmp, "w", encoding="utf-8") as f:
-        json.dump({"t": time.time(), "runs": runs}, f)
+        json.dump({"t": time.time(), "runs": runs, "again": again}, f)
     os.replace(tmp, _offer_path(sid))
 
 
@@ -421,10 +421,15 @@ def _norm_reply(prompt):
     return t.rstrip(".!")
 
 
+def _starts_with_yes(t):
+    """A reply that STARTS with yes (or pick up / pick it up) is a yes: "yes where we left off please". Never when it also says new."""
+    return bool(re.match(r"(?:yes|pick it up|pick up)(?![a-z0-9])", t)) and not re.search(r"\bnew\b", t)
+
+
 def offer_reply(stage_runner, hooks, cwd, sid, pid, prompt):
     """The person's next prompt after a resume offer. None: no offer was waiting (the caller carries on as usual). A list of
     lines (maybe empty): the offer was handled and the caller must print them and stop. One offer answers one prompt: it is
-    consumed whatever the person typed; only an exact yes / pick up / start new (or a listed number) acts on it."""
+    consumed by the reply; only a reply that starts with yes / pick up, start new (or a listed number) acts on it, and a first reply that is none of those puts the offer back once."""
     try:
         taken = _taken_path(sid, pid)
         if pid and os.path.exists(taken):
@@ -448,7 +453,7 @@ def offer_reply(stage_runner, hooks, cwd, sid, pid, prompt):
         pick = None
         if t in NEW_WORDS:
             return begin(stage_runner, hooks, cwd, sid, pid, "", fresh=True)
-        if t in YES_WORDS:
+        if t in YES_WORDS or _starts_with_yes(t):
             if len(runs) == 1:
                 pick = runs[0]
             else:
@@ -460,7 +465,11 @@ def offer_reply(stage_runner, hooks, cwd, sid, pid, prompt):
             if m and 1 <= int(m.group(1)) <= len(runs):
                 pick = runs[int(m.group(1)) - 1]
         if pick is None:
-            return None   # not an answer: the offer is gone, the prompt goes on as an ordinary one
+            if offer.get("again"):
+                return None   # shown once already: the offer is gone, the prompt goes on as an ordinary one
+            _save_offer(sid, runs, again=True)   # not an answer: say the offer once more (the next yes still has something to answer)
+            return [l.replace("so no new run was started. Show the person",
+                              "so no new run was started. First answer the person's message if it was a question, then show the person") for l in _offer_lines(runs)]
         if pick.get("damaged"):
             _save_offer(sid, runs)
             return [TAG + " RESUME OFFER: that run cannot be picked up: %s. Tell the person this in one line and offer "
