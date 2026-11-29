@@ -27,8 +27,8 @@ import sb_start  # noqa: E402
 import stage_runner  # noqa: E402
 
 TITLE = "## Working section: drafting only (delete this whole section when the spec is finished and made official)"
-TEMPLATES = ("system/templates/skill-spec-form/skill-spec-form-v2.md", "system/templates/component-page-template.md",
-             "system/templates/producer-spec-template.md")
+TEMPLATES = ("system/templates/skill-spec-form/skill-spec.md", "system/templates/component-page-template.md",
+             "system/templates/tool-spec.md", "system/templates/producer-spec-template.md")
 
 
 def read(*parts):
