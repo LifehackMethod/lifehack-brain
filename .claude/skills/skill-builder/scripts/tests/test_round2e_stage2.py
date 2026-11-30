@@ -135,5 +135,18 @@ class ItemC(Base):
         self.assertIn("grep -F", t)
 
 
+class ItemE(unittest.TestCase):
+    def test_step_4_labels_every_reply_with_one_of_two_labels_and_never_mixes_them(self):
+        s = " ".join(step(4).split())
+        self.assertIn("ROLE-PLAY", s)
+        self.assertIn("QUESTIONS ABOUT THE DESIGN", s)
+        t = low(s)
+        for w in ("one label", "no spec questions", "next reply"):
+            self.assertIn(w, t)
+
+    def test_the_old_acted_screen_header_that_mixed_the_two_is_gone(self):
+        self.assertNotIn("The skill, acted out (not a question to you)", step(4))
+
+
 if __name__ == "__main__":
     unittest.main()

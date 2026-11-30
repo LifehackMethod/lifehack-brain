@@ -55,9 +55,15 @@ low · *Load-bearing:* high, medium or low.
   and its footer phrase come from code; no figure from code this turn → no bar line, and the heading stays. When this turn's `RUN:` line is followed by `PAGE BAR (from code ...)` or `FIGURE (from code)` lines, print them exactly as given, never typed from memory or redrawn; a line that says unavailable or none means show no bar.
 - Every reply ends with the house style's closing line:
   "Keep discussing this round, or ready to move on? `/next` · `/back`"
-- An acted screen is shown as a quoted block headed "The skill, acted out (not a question to you)", in the skill's own frame (the house style's Screen A with the
-  skill's own emoji and name, or "Screen A, command form" for a one-step command: no step line, no `/next` · `/back` line).
-  Everything under the `# QUESTIONS` heading is about the SPEC and is the only numbered thing; never number anything inside the acted screen.
+- Every reply opens, directly under the step line, with one label in capitals: **ROLE-PLAY** when the reply is the skill
+  acted out, **QUESTIONS ABOUT THE DESIGN** when it asks about the spec. One label per reply, never both: that is how
+  the person always knows whether they are using their skill or judging the plan. A ROLE-PLAY reply is the skill's own
+  screen as a quoted block, in the skill's own frame (the house style's Screen A with the skill's own emoji and name,
+  or "Screen A, command form" for a one-step command: no step line, no `/next` · `/back` line); it stops where the
+  skill needs their answer, and it carries no spec questions (the `# QUESTIONS` heading and the bar stay, with no
+  numbered list), because they answer it as the user of the skill. When their reaction raises design questions, ask
+  them in the next reply, labelled QUESTIONS ABOUT THE DESIGN, in the house style's question block: those are the
+  only numbered things in this step, and nothing inside an acted screen is ever numbered.
 
 ## 4. Your job in this step
 🤖 Ask "Ready to try it?", then act the skill out screen by screen in the person's chair, following the checked
@@ -93,9 +99,9 @@ done, the person has used their skill as if it were built and has said what to c
 1. **The first screen.** The step line, then: "The steps are agreed, but nothing is built yet. This step is for
    feeling what using your skill would be like, so you can tell me what to change. You're the user; I play the
    skill." Then the skip line, word for word: "You can skip this: type `/next`." Then: "Ready to try it? It isn't
-   built yet, but I can act it out." That is the screen's only question, so no numbered question is listed under `# QUESTIONS`. Stop there; act
+   built yet, but I can act it out." That is the screen's only question, a design question, so this first screen is labelled QUESTIONS ABOUT THE DESIGN (its words do not change), with no numbered question listed under `# QUESTIONS`. Stop there; act
    nothing out until they say yes. A no, or "skip", gets: "No problem. Type `/next` and we go straight to the check."
-2. **Each acted screen**, one per reply: the skill's own screen in its own frame, showing exactly what the skill would
+2. **Each acted screen**, one per reply, labelled ROLE-PLAY: the skill's own screen in its own frame, showing exactly what the skill would
    show at that moment, using only real data they gave or labelled made-up data. Once per step of their skill, say:
    "Once built, this runs on its own; today I'm doing it by hand." Stop wherever the screen needs their answer;
    never write a screen that follows an answer they have not given yet, and never assume their yes.
