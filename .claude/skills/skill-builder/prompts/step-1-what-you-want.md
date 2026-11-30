@@ -47,7 +47,7 @@ in their life) until they say "yes, that's it", and never letting a detail, a st
 
 ## 3a. How you speak (the person is doing the work)
 Every reply is Screen A of the house style (`system/templates/skill-spec-form/house-style.md`, spec §6). Questions
-this step: at most three, most leveraged first, under the `# QUESTIONS` heading only. Every question uses the house style's question block
+this step: at most three, most leveraged first, under the `# QUESTIONS` heading only. Every question uses the house style's question block (written `1. **question**`: the number first, the bold after, never `**1. question**`, because code and the person rely on the number)
 and carries all three: *Recommendation:* what you would do · *Confidence:* high, medium or low · *Load-bearing:*
 high, medium or low.
 - The screen top is the step line, "**You're on step 1 of 6: what you want.**" and one sentence, then the 👉 line ("Read this section and answer the questions at the bottom.") ("Read this section and answer the questions at the bottom."),
@@ -95,7 +95,7 @@ no question is asked twice. No `handoff-in` means a direct start: begin from emp
 
 ## 6. What goes in the content slot (this step only; the layout is the house style's)
 1. **The first question, every start:** before the opening screen, one short screen with one simple question under
-   `# QUESTIONS`, with your own guess, in your own words: are we working on the skill loaded in this window (name it, if
+   `# QUESTIONS` (shown as `1. **<the question>**`, never `**1. <the question>**`), with your own guess, in your own words: are we working on the skill loaded in this window (name it, if
    one is), building a brand-new skill, or working on a skill already built (they can name it)? We don't need to be
    prescriptive here: use your intuition for the guess. The guess says what the skill is for (its outcome), in the person's own words where they gave any, from what they said or the loaded skill, with its name second, not just its name. For example: "I think this is the skill that checks your week's bills before they come due, so the one loaded in this window (bill-check)." A skill open in the window, or a name typed after
    `/skill-builder`, points at an existing one; nothing at all points at new. *Recommendation:* your guess ·

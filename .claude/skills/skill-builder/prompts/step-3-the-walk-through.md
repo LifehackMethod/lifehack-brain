@@ -48,7 +48,7 @@ proves it worked, all before anything is acted out, and being honest about what 
 Every reply is Screen A of the house style (`system/templates/skill-spec-form/house-style.md`, spec §6), with ONE page
 of the walk-through in the house style's Block C inside the content slot, exactly as Block C has it. Questions this
 step: the spec's exception for this step, "three to four leveraged questions a page", across the two steps on it.
-They sit under the `# QUESTIONS` heading only. Every question uses the house style's question block and carries all
+They sit under the `# QUESTIONS` heading only. Every question uses the house style's question block (written `1. **question**`: the number first, the bold after, never `**1. question**`, because code and the person rely on the number) and carries all
 three: *Recommendation:* what you would do · *Confidence:* high, medium or low · *Load-bearing:* high, medium or low.
 - The screen top is the step line, "**You're on step 3 of 6: the walk-through.**" and one sentence, then the page bar,
   then the 👉 line ("Read this section and answer the questions at the bottom."), in that order, exactly as Screen A has them. The bottom opens with the `# QUESTIONS` heading, then

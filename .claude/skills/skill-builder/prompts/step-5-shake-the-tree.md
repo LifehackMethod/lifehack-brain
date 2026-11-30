@@ -51,7 +51,7 @@ first, each with your suggestion, and never filling a blank yourself: the person
 Every reply is Screen A of the house style (`system/templates/skill-spec-form/house-style.md`, spec §6). Questions
 this step: the spec's exception for this step, "up to six findings at a time"; the same limit holds for the prep
 report's open items and the validation's missing parts. They sit under `# QUESTIONS` only, never repeated above it. Every
-question uses the house style's question block and carries all three: *Recommendation:* what you would do ·
+question uses the house style's question block (written `1. **question**`: the number first, the bold after, never `**1. question**`, because code and the person rely on the number) and carries all three: *Recommendation:* what you would do ·
 *Confidence:* high, medium or low · *Load-bearing:* high, medium or low.
 - The screen top is the step line, "**You're on step 5 of 6: shake the tree.**" and one sentence, then (on a findings
   page) the page bar, then the 👉 line ("Read this section and answer the questions at the bottom."), exactly as Screen A has them. The bottom opens with the `# QUESTIONS` heading,
@@ -123,8 +123,8 @@ are filled and which are still open.
 3. **While the reviewers work:** say plainly what is running ("Five reviewers are reading your design now.").
 4. **The findings pages** (one page per reply, with the page bar at the top). In the content slot: "The check ran. The five readers found <raw count> things; after
    merging duplicates there are <N>. Here are the first <up to six>, most important first, with my suggestion for
-   each." The findings are the questions under `# QUESTIONS`, each in the question block: "**<short name> · Needs you**" or
-   "**<short name> · Optional**", one or two conversational lines on what the problem is and why it matters, then the
+   each." The findings are the questions under `# QUESTIONS`, each in the question block: "`1. **<short name> · Needs you**` or
+   `2. **<short name> · Optional**`, one or two conversational lines on what the problem is and why it matters, then the
    *Recommendation:* (the fix), *Confidence:* and *Load-bearing:*. "Needs you" means their answer changes the design;
    "Optional" means a fix exists and the design works either way. Nothing is applied without their yes. Then the next
    page (their "next page", or after they rule), until all are shown or they move on. After they rule on a page, the writer saves those rulings (the ANSWER CHECK); then show the next page. Nothing found: "The five readers found nothing that changes the work. I
