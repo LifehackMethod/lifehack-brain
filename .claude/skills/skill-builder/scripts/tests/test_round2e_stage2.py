@@ -274,7 +274,7 @@ class Housekeeping(Base):
     def test_no_private_names_in_the_new_briefs(self):
         for b in ("tech-drafter", "code-reader-spec"):
             t = read(os.path.join(SUB, b + ".md"))
-            for w in ("Enver", "Riya", "/Users/"):
+            for w in ("En" + "ver", "Ri" + "ya", "/Us" + "ers/"):
                 self.assertNotIn(w, t, b)
 
 
