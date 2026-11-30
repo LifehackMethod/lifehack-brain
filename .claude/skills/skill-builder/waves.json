@@ -70,6 +70,14 @@
    "out": "heal-proposal.md",
    "brief": "Read {B:healer} in full and do the job it describes. Inputs: break = {wd}/scratchpad/break.md; packet folder = {wd}; plugin root = {plug}."
   },
+  "tech-drafter": {
+   "kind": "agent",
+   "tier": "medium",
+   "label": "drafts the whole technical level of the spec as machine guesses, so the review sees a complete spec",
+   "out": "tech-draft.md",
+   "brief": "Read {B:tech-drafter} in full and do the job it describes. Inputs: the draft spec = {wd}/draft-spec.md; steps-draft = {sec:steps-draft}; the findings file = {wd}/lifehack-findings.md (may not exist yet); the harness findings = {latest:harness-search}; the skills rulebook = {sop}; the spec form = {form}; packet folder = {wd}.",
+   "once": "visit"
+  },
   "reviewer-screens": {
    "kind": "agent",
    "tier": "medium",
@@ -237,8 +245,9 @@
    "findings": "tensions-check",
    "ask": [
     {
-     "when": "after the person answers the prep report (decide-now or let-reviewers-guess) and after the writer has saved any decide-now answers; run once per visit. Run these in order, the next only when the one before has finished: first the three reviewers (reviewer-screens, reviewer-logic, reviewer-saving) together and blind; then the order reviewer (reviewer-order); then the research pass (research-pass); then the rulebook proposer (proposer), always last; then merge and order the findings (tensions-check)",
+     "when": "after the person answers the prep report (decide-now or let-reviewers-guess) and after the writer has saved any decide-now answers; run once per visit. Run these in order, the next only when the one before has finished: first the technical drafter (tech-drafter) alone, and when it has finished run the writer helper once more with its file as extra input, so the spec the reviewers read is complete and every added line is a machine guess; then the three reviewers (reviewer-screens, reviewer-logic, reviewer-saving) together and blind; then the order reviewer (reviewer-order); then the research pass (research-pass); then the rulebook proposer (proposer), always last; then merge and order the findings (tensions-check)",
      "jobs": [
+      "tech-drafter",
       "reviewer-screens",
       "reviewer-logic",
       "reviewer-saving",

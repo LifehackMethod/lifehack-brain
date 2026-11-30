@@ -73,7 +73,7 @@ class TableTest(Base):
 
     def test_the_one_checker_is_next_check_and_the_job_count_stayed_small(self):
         self.assertIn("next-check", self.table["jobs"])
-        self.assertLessEqual(len(self.table["jobs"]), 18)
+        self.assertLessEqual(len(self.table["jobs"]), 20)   # 18 after 2d, plus the two stage-two helpers (tech-drafter, code-reader-spec)
         gone = ("save-check", "questioner", "harness-check", "step-check", "heal-check", "spec-check-a", "validation-check",
                 "draft-check", "citations", "backup", "spec-updater-a", "validation-update", "skill-check", "research-mark-again")
         self.assertEqual([g for g in gone if g in self.table["jobs"]], [])
@@ -158,7 +158,7 @@ class StartListTest(Base):
         starts = [ids(j) for w in self.table["steps"]["5"]["start"] for j in w["jobs"]]
         self.assertEqual(starts, ["next-check", "harness-search", "research-mark", "step-drafter"])
         waiting = [ids(j) for a in self.table["steps"]["5"]["ask"] for j in a["jobs"]]
-        self.assertEqual(waiting, ["reviewer-screens", "reviewer-logic", "reviewer-saving", "reviewer-order",
+        self.assertEqual(waiting, ["tech-drafter", "reviewer-screens", "reviewer-logic", "reviewer-saving", "reviewer-order",
                                    "research-pass", "proposer", "tensions-check"])
         self.assertIn("answers the prep report", self.table["steps"]["5"]["ask"][0]["when"])
         self.assertIn("once per visit", self.table["steps"]["5"]["ask"][0]["when"])

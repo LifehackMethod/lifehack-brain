@@ -148,5 +148,48 @@ class ItemE(unittest.TestCase):
         self.assertNotIn("The skill, acted out (not a question to you)", step(4))
 
 
+class ItemF(Base):
+    def test_the_tech_drafter_job_is_defined_and_runs_first_in_step_5s_ask_entry_before_any_reviewer(self):
+        job = self.table["jobs"]["tech-drafter"]
+        self.assertEqual((job["kind"], job["tier"], job.get("once")), ("agent", "medium", "visit"))
+        self.assertIn("machine guess", job["label"])
+        jobs = [ids(j) for a in self.table["steps"]["5"]["ask"] for j in a["jobs"]]
+        self.assertEqual(jobs[0], "tech-drafter")
+        self.assertLess(jobs.index("tech-drafter"), jobs.index("reviewer-screens"))
+        self.assertEqual(sum(1 for k in self.table["steps"] for a in self.table["steps"][k]["ask"] for j in a["jobs"]
+                             if ids(j) == "tech-drafter"), 1)
+
+    def test_the_ask_entry_says_the_drafter_goes_alone_first_and_the_writer_folds_it_in_before_the_reviewers(self):
+        when = low(self.table["steps"]["5"]["ask"][0]["when"])
+        self.assertIn("tech-drafter", when)
+        d = when.index("tech-drafter")
+        self.assertIn("writer", when[d:])
+        self.assertLess(when.index("writer", d), when.index("reviewer-screens"))
+
+    def test_the_brief_exists_and_carries_the_ideas(self):
+        t = low(read(os.path.join(SUB, "tech-drafter.md")))
+        for w in ("machine guess", "from canon", "never touch", "hitl", "blank", "tech-draft.md", "ground", "never edit the spec"):
+            self.assertIn(w, t)
+
+    def test_the_rendered_brief_has_real_paths_and_the_step_5_list_offers_it_before_the_reviewers(self):
+        out = self.start(5, "p5")
+        self.assertLess(out.index("• tech-drafter"), out.index("• reviewer-screens"))
+        b = self.brief("p5", "tech-drafter").replace('"', "")
+        self.assertIn(os.path.join(self.wd, "draft-spec.md"), b)
+        self.assertIn(os.path.join(self.wd, "lifehack-findings.md"), b)
+        self.assertNotIn("{", b)
+
+    def test_the_writer_fills_blank_and_guess_lines_only_never_a_hitl_line(self):
+        t = low(read(os.path.join(SUB, "spec-writer.md")))
+        self.assertIn("blank and guess lines only", t)
+        self.assertIn("never a hitl line", t)
+        self.assertIn("drafter", t)
+
+    def test_step_5_tells_the_ai_to_run_the_writer_once_with_the_drafters_file(self):
+        t = low(step(5))
+        self.assertIn("tech-drafter", t)
+        self.assertIn("complete spec", t)
+
+
 if __name__ == "__main__":
     unittest.main()
