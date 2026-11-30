@@ -97,7 +97,7 @@ no question is asked twice. No `handoff-in` means a direct start: begin from emp
 1. **The first question, every start:** before the opening screen, one short screen with one simple question under
    `# QUESTIONS`, with your own guess, in your own words: are we working on the skill loaded in this window (name it, if
    one is), building a brand-new skill, or working on a skill already built (they can name it)? We don't need to be
-   prescriptive here: use your intuition for the guess. A skill open in the window, or a name typed after
+   prescriptive here: use your intuition for the guess. The guess says what the skill is for (its outcome), in the person's own words where they gave any, from what they said or the loaded skill, with its name second, not just its name. For example: "I think this is the skill that checks your week's bills before they come due, so the one loaded in this window (bill-check)." A skill open in the window, or a name typed after
    `/skill-builder`, points at an existing one; nothing at all points at new. *Recommendation:* your guess ·
    *Confidence:* <yours> · *Load-bearing:* high. Save the answer to `which-skill` at once, so the research mark can
    start from it, and, for an existing skill, to `pointed-skill`. Then the opening screen.

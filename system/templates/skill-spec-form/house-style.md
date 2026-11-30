@@ -74,6 +74,7 @@ Every line an AI writes into a spec ends with exactly one of three labels. The l
    *Recommendation:* <what you would do, one or two sentences> · *Confidence:* <high | medium | low> · *Load-bearing:* <high | medium | low>
 ````
 
+- **The number:** the number comes first and the bold starts after it, `1. **question**`. Never put the bold around the number (`**1. question**`): code and the person both rely on the numbers, and the bold-wrapped form hides them from code and from a skimming eye.
 - **Recommendation:** what you would choose, said plainly, so the person can just say "yes".
 - **Confidence:** how sure you are the recommendation is right. high = the evidence points one way; medium = a fair
   guess; low = little to go on.

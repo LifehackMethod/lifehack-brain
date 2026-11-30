@@ -64,6 +64,7 @@ low · *Load-bearing:* high, medium or low.
   numbered list), because they answer it as the user of the skill. When their reaction raises design questions, ask
   them in the next reply, labelled QUESTIONS ABOUT THE DESIGN, in the house style's question block: those are the
   only numbered things in this step, and nothing inside an acted screen is ever numbered.
+  The acted screen is the person's skill, not the builder: if it shows a step line at all, it is headed "Step <n> of your skill: <name>" (as in step 3), never "You're on step N of 6", which is the builder's own line at the top of the reply. Why: the person must never wonder which of the two they are looking at.
 
 ## 4. Your job in this step
 🤖 Ask "Ready to try it?", then act the skill out screen by screen in the person's chair, following the checked

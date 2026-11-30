@@ -41,7 +41,7 @@ must act on. When you are done, the note can be read cold and acted on without a
    relied on, each with its file, exact phrase and date, so nothing is looked up twice; it is a hint about where to look
    first, never proof that a rule or a tool does not exist. The spec's lines carry three labels, `[machine guess · low
    confidence]`, `[from canon · high confidence · <file> "<phrase>"]` and `[HITL · high confidence · ruling <n>]`: tell the
-   planner to keep them as it plans. At filing, drop the guesses and keep the canon lines; whether the HITL labels
+   planner to keep them as it plans (only files under `canon/` carry the canon label; a quote from a skill or script is a machine guess). At filing, drop the guesses and keep the canon lines; whether the HITL labels
    stay is still open with the person, so say it is open and do not decide it.
 2. **What happens after the build:** there is no extra stage after the build. The plan's FINAL step sharpens and
    finalizes this draft spec with everything the build discovered (code, JSON, checkers, telemetry); that spec then

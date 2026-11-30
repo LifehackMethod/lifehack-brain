@@ -42,8 +42,10 @@ Your final message is the scratchpad section **harness-findings** (§5), in this
   whenever a rulebook is edited, and the phrase can still be found by searching.
 - **Findings file:** for every quote you rely on, append one line to `lifehack-findings.md` in the packet folder
   (create it if it does not exist; never rewrite what is there), each line kept whole on one line:
-  `<today's date> · <label> · what it settles`, where the label is exactly
-  `[from canon · high confidence · <file> "<phrase>"]` and `<file>` is written relative to the plugin root (for example
+  `<today's date> · <label> · what it settles`, where the label follows where the quote came from: only a file under `canon/` gets
+  `[from canon · high confidence · <file> "<phrase>"]`; a quote from anything else (a skill's SKILL.md, a script) gets
+  `[machine guess · low confidence]` with the file and phrase kept as the source, or `[HITL · high confidence · ruling <n>]`
+  when the quoted line carries the person's own words or ruling. Trust follows location. For a canon line `<file>` is written relative to the plugin root (for example
   `canon/hook-sop.md`), so the checker can find it from the plugin root. The phrase is the words you read in that file, because the
   spec's label will carry it and the one checker looks it up with `grep -F`. Later steps read this file first, so
   they do not search the same thing twice.

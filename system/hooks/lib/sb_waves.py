@@ -328,7 +328,9 @@ def answer_text(plug, hooks, wd, run_dir, sid, pid):
                 "section it updated in %s; then open your reply with one line on what his answers settled and ask the THREE "
                 "most-leveraged questions from the top of its unlocks list. Frame each as a moment and a choice (\"when X "
                 "happens, do you want A or B?\"), say in a clause which places in the spec the answer settles (the unlocks line "
-                "names them), and give your recommendation (unless this step's own prompt says where the questions go). IF NOT (a "
+                "names them), and give your recommendation (unless this step's own prompt says where the questions go). Print each question as "
+                "`1. **When X happens, do you want A or B?**` (the number first, the bold after it, never `**1. ...**`): code and "
+                "the person both rely on the numbers. IF NOT (a "
                 "resume, 'where are we', 'let's discuss', a question to you): run no helper, ask no numbered question, answer "
                 "from the working section."
                 % ((table.get("tiers") or {}).get(tier, tier), one_line_prompt(path), os.path.join(wd, "draft-spec.md"))]
