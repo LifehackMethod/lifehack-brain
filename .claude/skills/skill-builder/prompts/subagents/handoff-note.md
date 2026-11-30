@@ -37,6 +37,12 @@ must act on. When you are done, the note can be read cold and acted on without a
 1. **Read first:** the draft spec on top is the settled design: treat it as decided, not as a proposal. Its path.
    The whole packet goes with it, research included, so nothing is researched twice; its folder path. The packet
    stays in its folder as the record: point at it, never copy it. Say who it is for (from `filing`).
+   **The quotes and the labels:** the packet's `lifehack-findings.md` (if it exists) holds every rulebook quote the design
+   relied on, each with its file, exact phrase and date, so nothing is looked up twice; it is a hint about where to look
+   first, never proof that a rule or a tool does not exist. The spec's lines carry three labels, `[machine guess · low
+   confidence]`, `[from canon · high confidence · <file> "<phrase>"]` and `[HITL · high confidence · ruling <n>]`: tell the
+   planner to keep them as it plans. At filing, drop the guesses and keep the canon lines; whether the HITL labels
+   stay is still open with the person, so say it is open and do not decide it.
 2. **What happens after the build:** there is no extra stage after the build. The plan's FINAL step sharpens and
    finalizes this draft spec with everything the build discovered (code, JSON, checkers, telemetry); that spec then
    becomes official, and the skill and its spec are filed per `filing`: for me, in the person's own skills folder
@@ -45,6 +51,8 @@ must act on. When you are done, the note can be read cold and acted on without a
 3. **The gate:** every item in the spec's section "FOR THE PLANNER AND THE BUILD" must be closed, or deferred by the
    person with a reason, as part of the build's DONE MEANS and of the plan; the skill's component page cannot get
    its stamped status until that section is empty. State how many items it holds now, from the spec.
+   If the spec says it was brought in from an existing skill (not designed from scratch), say the plan's job includes
+   closing every shortfall the spec lists against the rulebooks.
 4. **The step prompts:** §11's step-prompt drafts become the skill's `prompts/` files, and where a prompt file and the
    spec disagree, the spec wins.
 Plain words, short sentences, no jargon without a one-line meaning. State; never prescribe how the planner plans:

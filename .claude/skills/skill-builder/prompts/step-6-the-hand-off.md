@@ -93,7 +93,7 @@ whole packet, and the packet is filed.
   ```
   If the runner hands you a new code word, change that line to it.
 - **Sends outside:** after the person's `/next`, `handoff-note` with the draft spec on top plus the whole packet
-  folder (research included, so nothing is looked up twice) to the destination. The packet stays in its folder as the
+  folder (research and the findings file included, so nothing is looked up twice) to the destination. The packet stays in its folder as the
   record and the hand-off points at it (a link given to project-manager when there is a project, never a copy); no
   copy into `records/` and no journal row.
 
@@ -108,10 +108,10 @@ whole packet, and the packet is filed.
    it's correct." Then the readout at three altitudes: what it's for (one line); its steps (one line each); the
    decisions that matter most (two to four lines); and, only if the check found any, what is still open (one line
    each; none blocks them). **What happens next:**
-   1. **I hand everything to the planner, /autoplan:** your design on top, plus all the research we gathered, so
+   1. **I hand everything to the planner, /autoplan:** your design on top, plus all the research and the quotes we gathered, so
       nothing is looked up twice.
    2. **The planner** turns it into a step-by-step build plan and checks it, so it can be built with very little from
-      you.
+      you. (When the design was brought in from an existing skill, the plan also closes every shortfall step 5 listed.)
    3. **The plan's last step** sharpens this design with everything the build discovered, then files your skill and
       its design where they belong.
    **What you do now:** "If the readout is right, type `/next` and I'll hand it over. If something's off, just tell

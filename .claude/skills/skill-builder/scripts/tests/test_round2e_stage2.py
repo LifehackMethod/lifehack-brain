@@ -191,5 +191,18 @@ class ItemF(Base):
         self.assertIn("complete spec", t)
 
 
+class ItemG(unittest.TestCase):
+    def test_the_hand_off_note_names_the_findings_file_the_three_labels_and_the_open_filing_rule(self):
+        t = low(read(os.path.join(SUB, "handoff-note.md")))
+        for w in ("lifehack-findings.md", "hint", "machine guess", "from canon", "hitl", "drop the guesses",
+                  "keep the canon", "still open"):
+            self.assertIn(w, t)
+
+    def test_step_6_says_the_findings_file_travels_in_both_places(self):
+        s = " ".join(step(6).split())
+        self.assertIn("research and the findings file included", s)
+        self.assertIn("all the research and the quotes we gathered", s)
+
+
 if __name__ == "__main__":
     unittest.main()
