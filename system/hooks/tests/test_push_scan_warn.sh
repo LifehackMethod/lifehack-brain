@@ -1,7 +1,7 @@
 #!/bin/bash
 # test_push_scan_warn.sh -- fc_private_push_mode=block|warn (Enver's ruling 2026-11-02, push-scan middle ground).
 #   guard_git_push_signpost.sh + lib/push_facts.py + lib/push_warn.py   (PreToolUse: allow + warn + log, or the old hard stop)
-#   end_of_turn_checks.sh + lib/push_warn.py eot                         (Stop: the forced report, cleared once reported)
+#   guard_git_push_warn_report.sh + lib/push_warn.py eot                 (Stop: the forced report, cleared once reported)
 # Both ways: a planted private name going to a public remote in warn mode is ALLOWED, LOGGED and its report FORCED, and the
 # force clears once reported; a clean push logs nothing and forces nothing; block mode is the old hard stop; an unwritable
 # log blocks; a scan that cannot run stops in both modes; a private-repo push stays unscanned; a force push stays a hard stop.
@@ -10,7 +10,7 @@
 # GIT-WORD HYGIENE: payload commands are assembled from fragments so a live guard never sees a literal push.
 # Run: bash system/hooks/tests/test_push_scan_warn.sh   (exit 0 = all pass)
 HERE="$(cd "$(dirname "$0")" && pwd)"; HOOKS="$(cd "$HERE/.." && pwd)"
-PUSH="$HOOKS/guard_git_push_signpost.sh"; EOT="$HOOKS/end_of_turn_checks.sh"; CONF="$HOOKS/roundB.conf"
+PUSH="$HOOKS/guard_git_push_signpost.sh"; EOT="$HOOKS/guard_git_push_warn_report.sh"; CONF="$HOOKS/roundB.conf"
 for h in "$PUSH" "$EOT" "$CONF" "$HOOKS/lib/push_warn.py"; do [ -f "$h" ] || { echo "CANNOT RUN: $h"; exit 1; }; done
 S="$(cd "$(mktemp -d "${TMPDIR:-/tmp}/psw.XXXXXX")" && pwd -P)"
 trap 'chmod -R u+w "$S" 2>/dev/null; rm -rf "$S"' EXIT
@@ -162,6 +162,12 @@ push "$S/leaky" unw1 "$WARN" origin main; push "$S/leaky" unw1 "$WARN" origin ma
 [ $RC -eq 2 ] && grep -q "HARD STOP (push guard, warn mode)" "$ERRF" && grep -q "could not write" "$ERRF" && grep -q "push-warnings.log" "$ERRF" && ok "unwritable log: BLOCK, naming the log" || bad "unwritable log (rc=$RC $(head -c 300 "$ERRF"))"
 [ ! -e "$TW/unw1.pushwarn" ] && ok "unwritable log: no marker either" || bad "marker written although log failed"
 chmod 755 "$NOTES/state"
+
+echo "-- the Stop hook is wired on its own, and the retired end-of-turn hook is not"
+REG="$HOOKS/../register/register.jsonl"; HJ="$HOOKS/../../hooks/hooks.json"
+grep 'guard_git_push_warn_report' "$REG" | grep -q '"event": "Stop"' && ok "register: guard_git_push_warn_report.sh is a Stop row" || bad "no Stop row for the push-warning hook"
+grep -q "guard_git_push_warn_report.sh" "$HJ" && ! grep -q "end_of_turn_checks.sh" "$HJ" && ok "hooks.json: the new Stop hook is wired, end_of_turn_checks.sh is not" || bad "hooks.json wiring"
+printf '%s' 'not json at all' | HOME="$S/hm" bash "$EOT" >"$OUTF" 2>"$ERRF"; [ $? -eq 0 ] && [ ! -s "$OUTF" ] && ok "an unreadable payload: silent, exit 0 (degrade-safe)" || bad "unreadable payload"
 
 echo
 echo "push scan warn mode: $P passed, $F failed"

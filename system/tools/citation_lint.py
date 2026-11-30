@@ -173,6 +173,12 @@ UNREGISTERED_OK = {
                               "check-in (inject_work_altitude.sh); bannered, exit 0, not deleted",
     "scratch_sweep_nudge.sh": "RETIRED 2026-11-29: its fresh-session line now rides in the check-in "
                               "(inject_work_altitude.sh) past ~600k tokens; bannered, exit 0, not deleted",
+    # RETIRED 2026-11-29 (decision-trees step 8): the push warning moved to guard_git_push_warn_report.sh
+    # (its own Stop hook beside the push guard); the skill-builder bar check moved to the skill builder's
+    # per-turn path (run_step_hook.sh -> sb_start.per_turn -> sb_spec.check_reply).
+    "end_of_turn_checks.sh": "RETIRED 2026-11-29: the push warning now runs in guard_git_push_warn_report.sh and "
+                             "the skill-builder bar check in the per-turn skill-builder hook; its file, listing "
+                             "and keep-it checks retired with it; bannered, exit 0, not deleted",
     "inject_delegation_standing.sh": "registered in hooks/hooks.json on UserPromptSubmit (restored "
                                      "2026-11-20 on Enver's word, with the reading sentence) — known "
                                      "gap: this lint never reads hooks/hooks.json",

@@ -136,7 +136,7 @@ trap 'lhb_journal_fire "$?" "guard_git_push_signpost.sh" "PreToolUse" "Bash" 2>/
 #      fc_private_push_mode=block|warn (2026-11-02, Enver's ruling; no line = block): WARN = the same scan still runs on a
 #      public-remote push, but a FLAGGED push is ALLOWED: the findings reach Claude at this step (PreToolUse
 #      additionalContext, no permission decision), one JSON line per finding is appended to <notes>/state/push-warnings.log
-#      (notes root from shared/person_roots.py; lib/push_warn.py), and end_of_turn_checks.sh holds the turn until Claude
+#      (notes root from shared/person_roots.py; lib/push_warn.py), and guard_git_push_warn_report.sh (its Stop step) holds the turn until Claude
 #      reports each to the person. Cannot write the log (or the per-session marker) -> BLOCK, saying why. A scan that
 #      cannot run (HARD_PRIVATE_CANNOT) stays a HARD STOP in both modes. The first-push signpost still fires first (it
 #      carries the findings too); the warning is logged when the hook ALLOWS the push.

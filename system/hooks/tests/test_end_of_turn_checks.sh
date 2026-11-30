@@ -1,4 +1,10 @@
 #!/bin/bash
+# ════ RETIRED 2026-11-29 (decision-trees step 8): its subject, system/hooks/end_of_turn_checks.sh, no longer runs (bannered, exit 0, unregistered).
+# Its file checks, listing checks and bar/push jobs left the hook: the push warning is tested in test_push_scan_warn.sh, the bar check in test_waves.sh.
+# Kept as the record (nothing is deleted outright); the `exit 0` below makes a stray run pass without testing anything.
+# The recorder half (turn_write_recorder.sh, kept) is covered by test_turn_write_recorder.sh and test_turn_write_recorder_failed.sh.
+# ═══════════════════════════════════════════════════════════════════════════════
+exit 0
 # Matrix for system/hooks/turn_write_recorder.sh (PostToolUse) + system/hooks/end_of_turn_checks.sh (Stop),
 # Round B pieces 1+2. Fired through the REAL entry scripts with realistic payloads under a temp HOME (fictional
 # names only). ALLOW cases first. Asserts exit code AND reads the printed message.

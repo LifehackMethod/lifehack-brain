@@ -7,7 +7,7 @@ WHY: Enver's ruling 2026-11-02 (record <notes>/state/projects/v2/records/2026-11
 CALLERS:
   guard_git_push_signpost.sh   `log`  when it ALLOWS a push the scan flagged (warn mode)
                                `text` to add the findings to the first-sight signpost
-  end_of_turn_checks.sh        `eot`  on Stop: the forced report
+  guard_git_push_warn_report.sh `eot`  on Stop: the forced report (moved here from end_of_turn_checks.sh, 2026-11-29)
 COMMANDS:
   log  --warn-b64 B --repo R --shared S   (stdin = the PreToolUse payload, for session_id)
        Appends ONE JSON line per finding to <notes>/state/push-warnings.log (notes root from shared/person_roots.py):
@@ -255,15 +255,15 @@ def cmd_eot(_a):
             try:
                 append_unique(log, rows)
             except Exception as e:
-                sys.stderr.write("end_of_turn_checks: could not write the UNREPORTED line to %s (%s)\n" % (log, e))
+                sys.stderr.write("push_warn: could not write the UNREPORTED line to %s (%s)\n" % (log, e))
             st["logged_pid"] = pid
         st.update(pid=pid, n=n, gave_up=True)
         try:
             with open(asked, "w", encoding="utf-8") as fh:
                 fh.write(json.dumps(st))
         except OSError as e:
-            sys.stderr.write("end_of_turn_checks: could not save push-warning ask state (%s)\n" % e)
-        sys.stderr.write("end_of_turn_checks: %d push warning(s) still UNREPORTED after %d asks; logged as such in %s; "
+            sys.stderr.write("push_warn: could not save push-warning ask state (%s)\n" % e)
+        sys.stderr.write("push_warn: %d push warning(s) still UNREPORTED after %d asks; logged as such in %s; "
                          "the next turn asks again\n" % (len(left), MAX_ASKS, left[0].get("log", LOG_NAME)))
         return 0
     st.update(pid=pid, n=n + 1, gave_up=gave_up)
@@ -271,8 +271,8 @@ def cmd_eot(_a):
         with open(asked, "w", encoding="utf-8") as fh:
             fh.write(json.dumps(st))
     except OSError as e:
-        sys.stderr.write("end_of_turn_checks: could not save push-warning ask state (%s)\n" % e)
-    out = ["END-OF-TURN CHECK: this session pushed to a remote other people can read, and the leakage scan flagged what went out "
+        sys.stderr.write("push_warn: could not save push-warning ask state (%s)\n" % e)
+    out = ["PUSH WARNING CHECK: this session pushed to a remote other people can read, and the leakage scan flagged what went out "
            "(warn mode: the push was allowed, and each finding was logged to %s)." % left[0].get("log", LOG_NAME),
            "Tell the person now, in your FINAL message, ONE line per finding, starting each line with its id exactly as written:"]
     for r in left:
@@ -306,7 +306,7 @@ def main():
     try:
         return cmd_eot(a)
     except Exception as e:
-        sys.stderr.write("end_of_turn_checks: push-warning check crashed (%s); skipped\n" % e)
+        sys.stderr.write("push_warn: push-warning check crashed (%s); skipped\n" % e)
         return 0
 
 

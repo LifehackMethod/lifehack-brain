@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
 """sb_spec.py -- the skill builder's spec helpers in code (round 2d: the records applier, reporter and receipt check are gone).
-Imported by sb_start.py (the per-turn bars, the turns log); run as `python3 sb_spec.py stop <sid>` by end_of_turn_checks.sh (the
-cheap Stop check: does a bar in the reply match what code gave?) and as `checked <run folder>` by the one checker (next-check)
-as its last command. No AI in this file.
+Imported by sb_start.py (the per-turn bars, the turns log, and the bar check: does a bar in the window's LAST reply match what code
+gave? -- decision-trees step 8, 2026-11-29: it ran at Stop in end_of_turn_checks.sh before, now it runs at the person's NEXT prompt and
+reports a mismatch on that same turn, so only a run's very last reply goes unchecked); `python3 sb_spec.py stop <sid>` (payload on stdin)
+still runs the same compare by hand; `checked <run folder>` is run by the one checker (next-check) as its last command. No AI in this file.
 
 WHY (2d): the spec is now written by ONE writer helper per answered round that edits draft-spec.md directly (its brief:
 prompts/subagents/spec-writer.md); code no longer parses records, keeps evidence files, reports "spec changed" or checks receipts.
@@ -15,7 +16,8 @@ words, and keep a copy to compare against.
 
 State (under ~/.claude/run/observe/, per session; never in the plugin or the person's notes):
   spec-sess-<sid>.flag     wd=<run folder>   present = a skill-builder run is live in this session
-  spec-given-<sid>.json    the bar lines handed to the model this turn (the Stop check compares the reply with them)
+  spec-given-<sid>.json    the bar lines handed to the model this turn (the next prompt's bar check compares the reply with them)
+  spec-checked-<sid>.txt   the prompt id the bar check last ran for (the hook is registered twice; one check per prompt)
   spec-mismatch-<sid>.txt  one-shot note for the next turn's line
 In the run folder: draft-spec.md (written by the writer helper, and by the compiler at step 6), turns.md, last-reply.md,
 draft-spec.checked.md, and waves/ (helper briefs and outputs).
@@ -183,7 +185,7 @@ def activate(plug, wd, sid):
 
 
 def deactivate(sid):
-    for kind, ext in (("sess", ".flag"), ("given", ".json"), ("mismatch", ".txt")):
+    for kind, ext in (("sess", ".flag"), ("given", ".json"), ("mismatch", ".txt"), ("checked", ".txt")):
         _rm(_p(kind, sid, ext))
 
 
@@ -230,10 +232,13 @@ def _bar_values(lines):
     return vals
 
 
-def turn_lines(hooks, wd, sid):
-    """Lines appended to the per-turn RUN line (sb_start.per_turn): the bars and, once, a bar mismatch."""
+def turn_lines(hooks, wd, sid, tp="", pid=""):
+    """Lines appended to the per-turn RUN line (sb_start.per_turn): the bars and, once, a bar mismatch. With the transcript path,
+    the window's last reply is checked against the bars handed out last turn BEFORE this turn's bars replace them."""
     out = []
     try:
+        if tp:
+            _check_last_reply(hooks, wd, sid, tp, pid)
         bl = bar_lines(_plug(hooks), wd)
         out += bl
         try:
@@ -328,19 +333,15 @@ def mark_checked(wd):
     return "checked copy saved: draft-spec.checked.md"
 
 
-def stop_check(hooks, sid, payload_text):
-    """Cheap Stop step: does a bar in the reply match what code gave or gives now? Writes a one-shot note for the next turn."""
+def check_reply(hooks, wd, sid, reply):
+    """Does a bar in this reply match what code gave (spec-given) or gives now (bar_lines)? Writes a one-shot note for the next
+    per-turn line, or clears it. Never raises."""
     try:
-        wd = flag_wd(sid)
-        if not wd:
-            return
         plug = _plug(hooks)
-        j = json.loads(payload_text)
-        reply = j.get("last_assistant_message") or ""
         accepted = [_strip(a) for a in (_json(_p("given", sid, ".json")) or [])]
         accepted += [_strip(a) for a in _bar_values(bar_lines(plug, wd))]
         bad = []
-        for line in reply.splitlines():
+        for line in (reply or "").splitlines():
             s = _strip(line)
             is_page = bool(PAGE_RE.search(s) and re.search(r"[✅▶⬜]", s))
             if is_page or FIG_RE.search(s):
@@ -353,6 +354,30 @@ def stop_check(hooks, sid, payload_text):
                 s[:140], ("'%s'" % want[0][:140]) if want else "no such bar this turn"))
         else:
             _rm(_p("mismatch", sid, ".txt"))
+    except Exception as e:
+        _log("bar check", e)
+
+
+def _check_last_reply(hooks, wd, sid, tp, pid=""):
+    """Prompt-time bar check: the last reply comes from the transcript (as log_turn reads it). One check per prompt id, because
+    the prompt hook is registered twice and the second copy would compare against the bars the first one just handed out."""
+    try:
+        if pid and _read(_p("checked", sid, ".txt")).strip() == pid:
+            return
+        if pid:
+            _write_atomic(_p("checked", sid, ".txt"), pid)
+        check_reply(hooks, wd, sid, _last_reply(tp))
+    except Exception as e:
+        _log("bar check (last reply)", e)
+
+
+def stop_check(hooks, sid, payload_text):
+    """By-hand form of the bar check (`sb_spec.py stop <sid>`, Stop payload on stdin): the reply is the payload's last message."""
+    try:
+        wd = flag_wd(sid)
+        if not wd:
+            return
+        check_reply(hooks, wd, sid, json.loads(payload_text).get("last_assistant_message") or "")
     except Exception as e:
         _log("stop check (bars)", e)
 

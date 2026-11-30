@@ -1,4 +1,10 @@
 #!/bin/bash
+# ════ RETIRED 2026-11-29 (decision-trees step 8): its subject, system/hooks/end_of_turn_checks.sh, no longer runs (bannered, exit 0, unregistered).
+# The keep-it check retired with the hook.
+# Kept as the record (nothing is deleted outright); the `exit 0` below makes a stray run pass without testing anything.
+# The recorder half (turn_write_recorder.sh, kept) is covered by test_turn_write_recorder.sh and test_turn_write_recorder_failed.sh.
+# ═══════════════════════════════════════════════════════════════════════════════
+exit 0
 # Matrix for switch inline_keep_nudge: system/hooks/end_of_turn_checks.sh + system/hooks/lib/inline_keep.py.
 # Exam D-B03/D-B04 (2026-11-01): "keep it" said about a command run INLINE, no file written. Fired through the REAL Stop entry
 # script with a synthetic transcript (fictional names only), under a temp HOME. 2026-11-29: the guessing 'offer' form was cut; only keep-intent blocks. CONF=<file> checks another conf (pre-landing).

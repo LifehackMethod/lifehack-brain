@@ -249,7 +249,7 @@ def per_turn(stage_runner, hooks, cwd, sid, pid="", prompt="", tp=""):
         out = [_run_line(a[1], a[0])]
         try:  # 2b-Y B4: the bars from code, a bar mismatch, the files read last turn
             import sb_spec
-            out += sb_spec.turn_lines(hooks, a[0], sid)
+            out += sb_spec.turn_lines(hooks, a[0], sid, tp, pid)
         except Exception as e:
             out.append("per-turn bars unavailable: %s" % type(e).__name__)
             print("sb_start.py: per-turn bars failed: %s: %s" % (type(e).__name__, str(e)[:200]), file=sys.stderr)

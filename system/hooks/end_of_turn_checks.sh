@@ -3,6 +3,14 @@
 _lhb_src="${BASH_SOURCE[0]}"; case "$_lhb_src" in */*) _lhb_dir="${_lhb_src%/*}" ;; *) _lhb_dir=. ;; esac; . "$_lhb_dir/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
 trap 'lhb_journal_fire "$?" "end_of_turn_checks.sh" "Stop" "" 2>/dev/null || true' EXIT
 . "$_lhb_dir/lib/watch_gate.sh" 2>/dev/null && watch_gate end_of_turn_checks.sh --shadow-only  # Round D B.5: watch-only mode (no-op unless mode=watch / LIFEHACK_WATCH=1)
+# ════ RETIRED 2026-11-29 (decision-trees step 8, approved by the V2 coordinator): this hook is no longer registered.
+# Its two live jobs moved home: the push warning to system/hooks/guard_git_push_warn_report.sh (Stop, beside guard_git_push_signpost.sh),
+# and the skill-builder bar check to the skill builder's own per-turn path (run_step_hook.sh -> lib/sb_start.per_turn -> lib/sb_spec.check_reply).
+# Its file checks (hides_failure, is_copy, connected), its two listing checks (own list, unhomed) and its keep-it check retired with it.
+# Kept as the record (nothing is deleted outright). UNREGISTERED from system/register/register.jsonl, hooks/hooks.json and
+# .claude/settings.json; the `exit 0` below makes a stray run print nothing. turn_write_recorder.sh stays (trial_daily_read.py reads its list).
+# ═══════════════════════════════════════════════════════════════════════════════
+exit 0
 # ── LLM CONTEXT ──────────────────────────────────────────────────────────────
 # WHY: v2 plan 3b.3 pieces 1+2 (the back door + "your own list"). Students never commit, so the four commit checks
 #      never run for them; and a tool built in the personal code folder was "unregistered" in 12 of 12 live sessions.

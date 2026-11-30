@@ -375,8 +375,8 @@
     "hooks": [
      {
       "type": "command",
-      "command": "bash \"${CLAUDE_PLUGIN_ROOT}/system/hooks/end_of_turn_checks.sh\"",
-      "statusMessage": "End-of-turn checks..."
+      "command": "bash \"${CLAUDE_PLUGIN_ROOT}/system/hooks/guard_git_push_warn_report.sh\"",
+      "statusMessage": "Holding the turn until a flagged push is reported..."
      },
      {
       "type": "command",

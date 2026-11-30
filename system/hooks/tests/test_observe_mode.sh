@@ -1,7 +1,7 @@
 #!/bin/bash
 # Matrix for OBSERVE MODE after round 2d: no live reviewer. `observe <skill>` only remembers which skill and notes folder (and starts the
 # skill), `note <words>` appends one line, `wrap` hands the AI the paths for ONE reviewer helper that reads the session once. The prompt
-# hook is system/hooks/observe_ups.sh, the switch system/tools/observe_flag.sh, the Stop step system/hooks/end_of_turn_checks.sh.
+# hook is system/hooks/observe_ups.sh, the switch system/tools/observe_flag.sh. (The Stop hook end_of_turn_checks.sh retired 2026-11-29; nothing runs at Stop for observe mode.)
 # Temp HOME and temp notes root for every run. UNARMED cases first; each check is then shown FAILING on a deliberately broken copy.
 PLUG="${OBS_PLUG:-$(cd "$(dirname "$0")/../../.." && pwd -P)}"
 T="$(cd "$(mktemp -d)" && pwd -P)"; trap 'rm -rf "$T"' EXIT
@@ -13,21 +13,19 @@ chk() { if eval "$2"; then ok "$1"; else bad "$1  <<$2>>"; fi; }
 suite() {
   local R="$1" HM; HM="$(mktemp -d "$T/hm.XXXXXX")"
   export HOME="$HM" LIFEHACK_ROOT="$HM/brain"; mkdir -p "$HM/brain"
-  local EOT="$R/system/hooks/end_of_turn_checks.sh" UPS="$R/system/hooks/observe_ups.sh" FT="$R/system/tools/observe_flag.sh"
+  local UPS="$R/system/hooks/observe_ups.sh" FT="$R/system/tools/observe_flag.sh"
   local OD="$HM/.claude/run/observe" NB="$HM/brain/drafts/builds/audit"
   upsj() { python3 -c 'import json,sys; print(json.dumps({"session_id":sys.argv[1],"prompt_id":"p","cwd":"/x","hook_event_name":"UserPromptSubmit","prompt":sys.argv[2],"transcript_path":"/tmp/the-transcript.jsonl"}))' "$1" "$2"; }
   ups() { upsj "$1" "$2" | bash "$UPS"; }
-  stopj() { python3 -c 'import json,sys; print(json.dumps({"session_id":sys.argv[1],"prompt_id":"p1","hook_event_name":"Stop","stop_hook_active":False,"last_assistant_message":"done","cwd":"/x"}))' "$1"; }
 
   echo "== UNARMED =="
   chk "[U1] a quiet prompt: no output, nothing written" '[ -z "$(ups s0 "hello there")" ] && [ ! -e "$OD" ]'
-  chk "[U2] unarmed Stop: exit 0, no output" '[ -z "$(stopj s0 | bash "$EOT" 2>&1)" ]'
   chk "[U3] a note with nothing watched is not filed, and says so" 'ups s0 "/skill-builder note a thing" | grep -q "OBSERVE NOTE NOT FILED"'
 
   echo "== ARMED =="
   chk "[A0] observe <skill> arms and says which skill to start" 'ups s1 "/skill-builder observe audit" | grep -q "OBSERVE ARMED: Observing audit" '
   chk "[A1] the flag names the skill file, the notes folder and the session" 'grep -q "^skill_file=.*/audit/SKILL.md$" "$OD/observe-sess-s1.flag" && grep -q "^notes_dir=$NB$" "$OD/observe-sess-s1.flag"'
-  chk "[A2] an armed Stop launches NO reviewer: no stop payload file, no pid file, nothing running" 'stopj s1 | bash "$EOT" >/dev/null 2>&1; [ ! -e "$OD/stop-s1.json" ] && [ ! -e "$OD/review-s1.pid" ]'
+  chk "[A2] an armed session launches NO reviewer: no stop payload file, no pid file, nothing running" '[ ! -e "$OD/stop-s1.json" ] && [ ! -e "$OD/review-s1.pid" ]'
   chk "[A3] a prompt is never given a reviewer line or a spec line, even with an old inbox file" 'mkdir -p "$OD"; echo "HIGH: stale" > "$OD/inbox-s1.txt"; [ -z "$(ups s1 "just talking")" ]'
 
   echo "== NOTE and WRAP =="

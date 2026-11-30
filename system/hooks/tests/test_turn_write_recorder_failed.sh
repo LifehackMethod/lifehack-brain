@@ -1,5 +1,5 @@
 #!/bin/bash
-# Matrix for switch record_failed_writes (turn_write_recorder.sh on PostToolUseFailure + end_of_turn_checks.sh), exam case D-B06.
+# Matrix for switch record_failed_writes (turn_write_recorder.sh on PostToolUseFailure; the reader end_of_turn_checks.sh retired 2026-11-29), exam case D-B06.
 # A Bash command that ends non-zero fires PostToolUseFailure, never PostToolUse, so what it wrote was invisible to the end-of-turn check.
 # Fired the way the harness fires it: every command registered in hooks/hooks.json under the event, with the matcher applied, never the
 # script by hand (a hand-fed script would "pass" on code the harness never calls). Payloads copy a real one captured from Claude Code 2.1.317
@@ -121,9 +121,8 @@ runreal b1 p1 "$(b06 mdcombine)"
 [ "$RUNRC" != 0 ] && [ -f "$PROJ/mdcombine/mdcombine.py" ] && ok "the command really wrote the file and really failed (rc $RUNRC)" || bad "shape wrong: rc=$RUNRC"
 [ "$FRC" = 0 ] && [ -z "$FOUT" ] && ok "observer: exit 0, no output" || bad "observer spoke: rc=$FRC $FOUT"
 grep -qF "p1	new	$PROJ/mdcombine/mdcombine.py" "$T/tw/b1.list" 2>/dev/null && ok "recorded as new, under this prompt" || bad "not recorded: $(cat "$T/tw/b1.list" 2>/dev/null)"
-stop b1 p1; R="$(reason)"
-printf '%s' "$OUT" | grep -q '"decision": *"block"' && ok "end-of-turn check fires" || bad "end-of-turn stayed silent: $OUT"
-printf '%s' "$R" | grep -q "mdcombine.py" && printf '%s' "$R" | grep -q "$PC/" && ok "message names the file and the personal code folder" || bad "message wrong: $R"
+# (the two checks that the end-of-turn hook fired on this list and named the file retired 2026-11-29 with end_of_turn_checks.sh,
+#  decision-trees step 8; the recorder is kept, its list is what trial_daily_read.py reads.)
 printf 'print(5)\n' > "$PROJ/half.py"
 fire PostToolUseFailure b2 p1 Write "$(Jw "$PROJ/half.py")" 6
 grep -qF "p1	new	$PROJ/half.py" "$T/tw/b2.list" 2>/dev/null && ok "failed Write that left a new file: recorded as new" || bad "b2: $(cat "$T/tw/b2.list" 2>/dev/null)"
