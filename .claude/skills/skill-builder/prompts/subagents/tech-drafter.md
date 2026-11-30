@@ -18,7 +18,7 @@ nothing you write is settled until the person says so.
 
 ## What you are given
 - Your launch message names: the draft spec (`draft-spec.md`); the agreed steps (steps-draft); the findings file
-  `lifehack-findings.md` (may not exist yet); the harness findings; the skills rulebook; the spec form (skill-spec); the packet
+  `lifehack-findings.md` (may not exist yet); the skills rulebook; the spec form (skill-spec); the packet
   folder. You cannot see the conversation. Missing draft spec → finish `failed (missing: <what>)`.
 - Read the spec, the steps and the findings in full through the Lifehack reading tool (the librarian), naming any you did not read.
 

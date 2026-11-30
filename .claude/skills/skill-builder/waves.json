@@ -22,7 +22,7 @@
    "label": "the one checker: does the spec match his words? (reports only; blocks nothing)",
    "out": "next-check.md",
    "once": "visit",
-   "brief": "Read {B:checker-next} in full and do the check it describes. Inputs: the design folder = {wd}; the spec = {wd}/draft-spec.md; the spec as of the last check = {wd}/draft-spec.checked.md (may not exist yet); his words, verbatim = {wd}/turns.md; the rulings = {wd}/rulings.md; the citation script = {scripts}/citation_check.py. When your report is written, run exactly this one command: python3 {hooklib}/sb_spec.py checked {wd}"
+   "brief": "Read {B:checker-next} in full and do the check it describes. Inputs: the design folder = {wd}; the spec = {wd}/draft-spec.md; the spec as of the last check = {wd}/draft-spec.checked.md (may not exist yet); his words, verbatim = {wd}/turns.md; the rulings = {wd}/rulings.md; the citation script = {scripts}/citation_check.py; plugin root = {plug}. When your report is written, run exactly this one command: python3 {hooklib}/sb_spec.py checked {wd}"
   },
   "skill-reader": {
    "kind": "agent",
@@ -35,8 +35,8 @@
    "kind": "agent",
    "tier": "medium",
    "label": "reads the skill's code and writes a first-guess skill-spec, and a tool-spec for each tool that earns its own page",
-   "out": "first-guess.md",
-   "brief": "Read {B:code-reader-spec} in full and do the job it describes. Inputs: the skill's reading = {latest:skill-reader}; pointed-skill = {wd}/scratchpad/pointed-skill.md; the skill-spec form = {form}; the tool-spec form = {plug}/system/templates/tool-spec.md; the skills rulebook = {sop}; plugin root = {plug}; design folder = {wd} (write the tool-specs in {wd}/tool-specs/)."
+   "out": "code-reader-result.md",
+   "brief": "Read {B:code-reader-spec} in full and do the job it describes. Inputs: pointed-skill = {sec:pointed-skill} (the skill to read; read its folder yourself); the skill-spec form = {form}; the tool-spec form = {plug}/system/templates/tool-spec.md; the skills rulebook = {sop}; plugin root = {plug}; design folder = {wd}. Write the first-guess spec to {wd}/first-guess.md and the tool-specs in {wd}/tool-specs/; never write {wd}/draft-spec.md."
   },
   "harness-search": {
    "kind": "agent",
@@ -65,7 +65,7 @@
   "step-drafter": {
    "kind": "agent",
    "tier": "medium",
-   "label": "quietly drafts each agreed step's start-of-step instruction",
+   "label": "drafts the wording for each step you agreed",
    "out": "step-prompts.md",
    "brief": "Read {B:step-prompt-drafter} in full and do the job it describes, once for EVERY step of the skill that the person has agreed in the steps-draft, in order, one section per step headed with its target line 'step N: <name>'. Skip a step that already has a draft in {latest:step-drafter}; if no step is new, write only 'nothing new' and the finish signal. Inputs: steps-draft = {sec:steps-draft}; outcome = {wd}/scratchpad/outcome.md (if it is missing or empty, the draft spec {wd}/draft-spec.md); packet folder = {wd}.",
    "once": "visit"
@@ -82,7 +82,7 @@
    "tier": "medium",
    "label": "drafts the whole technical level of the spec as machine guesses, so the review sees a complete spec",
    "out": "tech-draft.md",
-   "brief": "Read {B:tech-drafter} in full and do the job it describes. Inputs: the draft spec = {wd}/draft-spec.md; steps-draft = {sec:steps-draft}; the findings file = {wd}/lifehack-findings.md (may not exist yet); the harness findings = {latest:harness-search}; the skills rulebook = {sop}; the spec form = {form}; packet folder = {wd}.",
+   "brief": "Read {B:tech-drafter} in full and do the job it describes. Inputs: the draft spec = {wd}/draft-spec.md; steps-draft = {sec:steps-draft}; the findings file = {wd}/lifehack-findings.md (may not exist yet); the skills rulebook = {sop}; the spec form = {form}; packet folder = {wd}.",
    "once": "visit"
   },
   "reviewer-screens": {
@@ -136,7 +136,7 @@
   "tensions-check": {
    "kind": "agent",
    "tier": "other",
-   "label": "a checker checks, merges and orders every finding (4.2)",
+   "label": "a checker checks, merges and orders every finding",
    "out": "tensions-checked.md",
    "brief": "Read {B:tensions-checker} in full and do the job it describes. Inputs: the tensions = {out:reviewer-screens}, {out:reviewer-logic}, {out:reviewer-saving} and {out:reviewer-order}; the proposals = {out:proposer}; the facts = {out:research-pass}; the draft spec = {wd}/draft-spec.md.",
    "once": "visit"
@@ -144,7 +144,7 @@
   "compiler": {
    "kind": "agent",
    "tier": "medium",
-   "label": "compiles one clean draft spec (5.1)",
+   "label": "compiles one clean draft spec",
    "out": "compile-note.md",
    "brief": "Read {B:compiler} in full and do the job it describes. Inputs: packet folder = {wd}; the current spec = {wd}/draft-spec.md; the spec form = {form}; the rulings file = {wd}/rulings.md; known = {sec:known}; parts-result = {sec:parts-result}; the example specs = {skill}/references/examples/. First run exactly this: cp {wd}/draft-spec.md {turn}/draft-spec.before-compile.md. Then write the clean draft spec to {wd}/draft-spec.md (the copy of what it was is {turn}/draft-spec.before-compile.md). The compiled spec has NO working section: delete the whole section whose heading starts '## Working section: drafting only'. Your final message is the compile note the brief asks for.",
    "once": "visit"
@@ -152,14 +152,14 @@
   "tool-builder-msg": {
    "kind": "agent",
    "tier": "medium",
-   "label": "writes the tool builder's message for a part still owed (5.0)",
+   "label": "writes the tool builder's message for a part still owed",
    "out": "tool-builder-message.md",
    "brief": "Read {B:tool-builder-handoff} in full and do the job it describes. Inputs: the owed part = the one the packet names as deferred work in {wd}/notes.md; packet folder = {wd}."
   },
   "handoff-note": {
    "kind": "agent",
    "tier": "medium",
-   "label": "the technical hand-off note for the next AI (5.4)",
+   "label": "the technical hand-off note for the next AI",
    "out": "handoff-note.md",
    "brief": "Read {B:handoff-note} in full and do the job it describes. Inputs: draft-spec = {wd}/draft-spec.md; destination = {sec:destination}; filing = {sec:filing}; packet folder = {wd}.",
    "once": "visit"
@@ -170,7 +170,7 @@
    "start": [],
    "ask": [
     {
-     "when": "he points at an existing skill to improve, or named one in the opening question (first write its path or name to the scratchpad section pointed-skill). Run the skill-reader first; then, only when that skill has no spec of its own, the code-reader-spec second, after the skill-reader has finished",
+     "when": "he points at an existing skill to improve, or named one in the opening question (first write its path or name to the scratchpad section pointed-skill). Run the skill-reader first; then, only when that skill has no spec of its own, the code-reader-spec second, after the skill-reader has finished; when the code reader has finished, run the writer helper once more with its file as extra input (append: also fold first-guess.md from the design folder), so draft-spec.md gets the first guess from the one writer",
      "jobs": [
       "skill-reader",
       "code-reader-spec"
@@ -253,7 +253,7 @@
    "findings": "tensions-check",
    "ask": [
     {
-     "when": "after the person answers the prep report (decide-now or let-reviewers-guess) and after the writer has saved any decide-now answers; run once per visit. Run these in order, the next only when the one before has finished: first the technical drafter (tech-drafter) alone, and when it has finished run the writer helper once more with its file as extra input, so the spec the reviewers read is complete and every added line is a machine guess; then the three reviewers (reviewer-screens, reviewer-logic, reviewer-saving) together and blind; then the order reviewer (reviewer-order); then the research pass (research-pass); then the rulebook proposer (proposer), always last; then merge and order the findings (tensions-check)",
+     "when": "after the person answers the prep report (decide-now or let-reviewers-guess) and after the writer has saved any decide-now answers; run once per visit. Run these in order, the next only when the one before has finished: first the technical drafter (tech-drafter) alone, and when it has finished run the writer helper once more with its file as extra input (append: also fold tech-draft.md from the drafter's output), so the spec the reviewers read is complete and every added line is a machine guess; then the three reviewers (reviewer-screens, reviewer-logic, reviewer-saving) together and blind; then the order reviewer (reviewer-order); then the research pass (research-pass); then the rulebook proposer (proposer), always last; then merge and order the findings (tensions-check)",
      "jobs": [
       "tech-drafter",
       "reviewer-screens",
@@ -307,7 +307,7 @@
       {
        "id": "next-check",
        "label": "the final check, after the compile: does the spec match his words, and is the working section gone?",
-       "brief": "Read {B:checker-next} in full and do the check it describes. Inputs: the design folder = {wd}; the spec = {wd}/draft-spec.md; the spec as of the last check = {wd}/draft-spec.checked.md (may not exist yet); his words, verbatim = {wd}/turns.md; the rulings = {wd}/rulings.md; the citation script = {scripts}/citation_check.py. When your report is written, run exactly this one command: python3 {hooklib}/sb_spec.py checked {wd} THIS IS THE FINAL CHECK: the compile has run, so also run check D."
+       "brief": "Read {B:checker-next} in full and do the check it describes. Inputs: the design folder = {wd}; the spec = {wd}/draft-spec.md; the spec as of the last check = {wd}/draft-spec.checked.md (may not exist yet); his words, verbatim = {wd}/turns.md; the rulings = {wd}/rulings.md; the citation script = {scripts}/citation_check.py; plugin root = {plug}. When your report is written, run exactly this one command: python3 {hooklib}/sb_spec.py checked {wd} THIS IS THE FINAL CHECK: the compile has run, so also run check D."
       },
       "handoff-note"
      ]

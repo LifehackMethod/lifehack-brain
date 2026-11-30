@@ -43,7 +43,8 @@ Your final message is the scratchpad section **harness-findings** (§5), in this
 - **Findings file:** for every quote you rely on, append one line to `lifehack-findings.md` in the packet folder
   (create it if it does not exist; never rewrite what is there), each line kept whole on one line:
   `<today's date> · <label> · what it settles`, where the label is exactly
-  `[from canon · high confidence · <file> "<phrase>"]`. The phrase is the words you read in that file, because the
+  `[from canon · high confidence · <file> "<phrase>"]` and `<file>` is written relative to the plugin root (for example
+  `canon/hook-sop.md`), so the checker can find it from the plugin root. The phrase is the words you read in that file, because the
   spec's label will carry it and the one checker looks it up with `grep -F`. Later steps read this file first, so
   they do not search the same thing twice.
 - **Searched:** the folders and key words you used, so an empty result can be told from a missed search.

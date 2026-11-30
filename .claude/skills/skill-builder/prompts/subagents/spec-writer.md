@@ -17,7 +17,9 @@ the spec (`draft-spec.md`), `said.md` and `rulings.md` in the design folder (cre
 `Saved through:` line names the last turn already saved; the turns after it are yours (none named: all of them). 3. `last-reply.md`:
 what the window last said to him (the play-back or questions he is answering; a "yes" counts only for what was played back).
 Some of those messages are not answers (a resume, "where are we", discussion): ignore them. If nothing in the new turns decides
-anything, change nothing, end with `nothing to add`.
+anything, change nothing, end with `nothing to add`, unless the launch prompt hands you a file to fold in (a drafter's file, a
+first guess, a checker's report): then fold it in even with nothing new from him. `nothing to add` is about his words only, never
+about an input file.
 
 ## What you write
 - **The spec: fill, never overwrite what he settled.** Fill an open blank or an unconfirmed line with what his words give, one plain
@@ -30,8 +32,8 @@ anything, change nothing, end with `nothing to add`.
   "Labels on every line an AI writes into a spec"). Old marks (old specs only) still read as a machine guess: `[inferred]`, `[said …]`, `[hypothesis]`, `[builder's choice]`;
   when you touch such a line give it its new label, and never convert a line you do not touch.
   Keep every heading exactly (the `· ▲ …` tags are read by code). Any spec shape works (the form's blanks, or a spec with `OPEN:` lines): find the line the answer belongs to.
-- **When the launch prompt hands you a drafter's file as extra input** (the technical drafter's `tech-draft.md`, or the checker's
-  report), fold it in as a proposal: fill blank and guess lines only, never a HITL line (a line ending `[HITL …]`, or an old confirmed
+- **When the launch prompt hands you a file as extra input** (the technical drafter's `tech-draft.md`, the code reader's `first-guess.md`
+  (its tool-specs stay where they are), or the checker's report), fold it in as a proposal: fill blank and guess lines only, never a HITL line (a line ending `[HITL …]`, or an old confirmed
   line); keep the label each line carries, and never add a `from canon` label whose phrase you did not find in the file it names.
 - **A confirmed line changes only when his new words contradict it.** Then the old line stays directly beneath, unchanged, ending
   `(superseded <date>)`, and the new line sits above it. Never delete a confirmed line.

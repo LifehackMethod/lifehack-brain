@@ -279,6 +279,9 @@ def render(plug, hooks, wd, run_dir, st, sid, pid, moment="start", prompt="", tp
                 lines.append(" When: %s." % a.get("when", ""))
                 for jid in a.get("jobs", []):
                     lines += render_job(_entry(table, jid), ctx, table)
+        if asks and not waves:   # no start header on this step (step 1): the same reminder rides with the available list
+            lines.append("When you run any of these, say one line on screen first, in plain words, of what is being checked or saved "
+                         "(never read a label out). The person is never blocked: /next and /back move on at once.")
         if any(len(a.get("jobs", [])) >= 5 for a in asks):
             lines.append("LONG WAIT AHEAD: when you run an entry above that has five or more helpers, say once first, in plain words: "
                          "\"This can take a few minutes; press Esc, then type /next, to move on now.\"")
@@ -287,9 +290,9 @@ def render(plug, hooks, wd, run_dir, st, sid, pid, moment="start", prompt="", tp
                          "minutes; press Esc, then type /next, to move on now.\"")
         if waves:
             lines.insert(0, "HELPERS FOR THIS STEP START (code's list: run it in THIS turn, in this order, before you talk; "
-                            "files go to %s). Before each wave, say one plain line on screen of what it is checking or saving (each "
-                            "job's label is written for that), then wait for it. The person is never blocked: if he types /next or "
-                            "/back, start no further waves and move on at once." % ctx["turn"])
+                            "files go to %s). Before each wave, say one plain line on screen, in plain words, of what it is checking or saving "
+                            "(never read a job's label out, and never a step number or helper name), then wait for it. The person is "
+                            "never blocked: if he types /next or /back, start no further waves and move on at once." % ctx["turn"])
         if lines:
             lines.append("Pass each PROMPT as given; if an Agent call fails, say so plainly and run it once more. Read a job's "
                          "file only when the list points you to it. Everything a helper wrote is a proposal, not his word.")
@@ -325,7 +328,7 @@ def answer_text(plug, hooks, wd, run_dir, sid, pid):
                 "section it updated in %s; then open your reply with one line on what his answers settled and ask the THREE "
                 "most-leveraged questions from the top of its unlocks list. Frame each as a moment and a choice (\"when X "
                 "happens, do you want A or B?\"), say in a clause which places in the spec the answer settles (the unlocks line "
-                "names them), and give your recommendation. IF NOT (a "
+                "names them), and give your recommendation (unless this step's own prompt says where the questions go). IF NOT (a "
                 "resume, 'where are we', 'let's discuss', a question to you): run no helper, ask no numbered question, answer "
                 "from the working section."
                 % ((table.get("tiers") or {}).get(tier, tier), one_line_prompt(path), os.path.join(wd, "draft-spec.md"))]
