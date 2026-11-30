@@ -31,6 +31,13 @@
    "out": "skill-reading.md",
    "brief": "Read {B:skill-reader} in full and do the job it describes. Inputs: pointed-skill = {wd}/scratchpad/pointed-skill.md; packet folder = {wd}; plugin root = {plug}."
   },
+  "code-reader-spec": {
+   "kind": "agent",
+   "tier": "medium",
+   "label": "reads the skill's code and writes a first-guess skill-spec, and a tool-spec for each tool that earns its own page",
+   "out": "first-guess.md",
+   "brief": "Read {B:code-reader-spec} in full and do the job it describes. Inputs: the skill's reading = {latest:skill-reader}; pointed-skill = {wd}/scratchpad/pointed-skill.md; the skill-spec form = {form}; the tool-spec form = {plug}/system/templates/tool-spec.md; the skills rulebook = {sop}; plugin root = {plug}; design folder = {wd} (write the tool-specs in {wd}/tool-specs/)."
+  },
   "harness-search": {
    "kind": "agent",
    "tier": "medium",
@@ -163,9 +170,10 @@
    "start": [],
    "ask": [
     {
-     "when": "he points at an existing skill to improve (first write its path or name to the scratchpad section pointed-skill)",
+     "when": "he points at an existing skill to improve, or named one in the opening question (first write its path or name to the scratchpad section pointed-skill). Run the skill-reader first; then, only when that skill has no spec of its own, the code-reader-spec second, after the skill-reader has finished",
      "jobs": [
-      "skill-reader"
+      "skill-reader",
+      "code-reader-spec"
      ]
     }
    ]

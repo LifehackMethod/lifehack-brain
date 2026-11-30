@@ -74,7 +74,7 @@ no question is asked twice. No `handoff-in` means a direct start: begin from emp
 ## 5. What you read and write (scratchpad sections, spec §5; read and write only these)
 - **Read:** `handoff-in` (optional), `packet-path`, `known`, `draft-spec` (the design folder's; read-only for you), `skill-checked` (optional), `harness-checked`
   (optional), `research-mark` (optional), `size-sense` (optional), `status`
-- **Write:** `packet-path`, `known`, `which-skill` (only when launched inside another skill), `pointed-skill`,
+- **Write:** `packet-path`, `known`, `which-skill` (the first question's answer), `pointed-skill`,
   `outcome`, `stale` (only after a `/back` lands here), `status`
 - **When the person answers:** code injects a short ANSWER CHECK. If his message answered or changed the open questions, run the ONE writer helper (a prompt pointer is in the injected text), wait, read the working section it updated, open your reply with one line on what his answers settled, and ask THE THREE most-leveraged questions from the top of its unlocks list, each in the house style's question block. If his message is not an answer (a resume, "where are we?", "let's discuss", a question to you): no helper, no numbered questions; answer from the working section. You never write `draft-spec.md` (the world model, with a Working section at the top). "Lock that in" counts as an answer.
 - No `outcome` yet: ask for it, in the words of the opening screen below.
@@ -94,10 +94,13 @@ no question is asked twice. No `handoff-in` means a direct start: begin from emp
   If the runner hands you a new code word, change that line to it.
 
 ## 6. What goes in the content slot (this step only; the layout is the house style's)
-1. **Launched from inside another skill:** before anything else, one short screen with one question under `# QUESTIONS`:
-   "Which skill do you want to work on: the one you're in (<its name>), or a new one?" *Recommendation:* the one
-   you're in · *Confidence:* medium · *Load-bearing:* high. Save the answer to `which-skill` at once, so the research
-   mark can start from it. Then the opening screen.
+1. **The first question, every start:** before the opening screen, one short screen with one simple question under
+   `# QUESTIONS`, with your own guess, in your own words: are we working on the skill loaded in this window (name it, if
+   one is), building a brand-new skill, or working on a skill already built (they can name it)? We don't need to be
+   prescriptive here: use your intuition for the guess. A skill open in the window, or a name typed after
+   `/skill-builder`, points at an existing one; nothing at all points at new. *Recommendation:* your guess ·
+   *Confidence:* <yours> · *Load-bearing:* high. Save the answer to `which-skill` at once, so the research mark can
+   start from it, and, for an existing skill, to `pointed-skill`. Then the opening screen.
 2. **The opening screen.** Show the approved text in `references/opening-screen.md` unchanged. Its first line,
    `# 🛠 Skill Builder`, is Screen A's header. Directly under it put the step line: "**You're on step 1 of 6: what
    you want.** This is the very start: you say what you want, and I listen and play it back." Then the 👉 line, as
@@ -128,7 +131,7 @@ no question is asked twice. No `handoff-in` means a direct start: begin from emp
    something about what the skill is for, so let's get that right first."), then the round.
 
 ## 7. The helpers you send
-You send none from memory. Step 1 has no start-time helpers, and no Lifehack check, research or size helper runs here: the first Lifehack check, research mark and size sense run once at the START of step 2, from the outcome you settle in this step. Code gives an "AVAILABLE THIS STEP" list with the skill reader only: run it ONLY when he points at an existing skill to improve. In the step 1 record, `## Harness check` and `## Size sense` each say in one plain line that the check runs at the start of step 2 (your own first read of what Lifehack already has, marked unchecked, if you have one). Never stall on a helper.
+You send none from memory. Step 1 has no start-time helpers, and no Lifehack check, research or size helper runs here: the first Lifehack check, research mark and size sense run once at the START of step 2, from the outcome you settle in this step. Code gives an "AVAILABLE THIS STEP" list: for an existing skill (the one named in the first question, or one he points at later), run the skill reader, then the code reader (`code-reader-spec`), in that order, the code reader ONLY when that skill has no spec of its own (it checks, and says so if one exists). Before they start, put a screen up, no questions: "I'm reading your skill's code to write a first-guess spec for it. This takes a few minutes; please wait here." Wait for both, then say in two lines what the spec starts with (all of it machine guesses, to confirm or correct), and go on with the same step 1 rounds, now on a spec that is already filled in. A skill that already has a spec, or a design folder with an unfinished spec, does not come through here: the runner opens it at its first unfinished step. In the step 1 record, `## Harness check` and `## Size sense` each say in one plain line that the check runs at the start of step 2 (your own first read of what Lifehack already has, marked unchecked, if you have one). Never stall on a helper.
 
 ## 8. Answers code reads
 Every set ends in `none-of-these`, which never moves the run: stay put, ask again in your own words, offer the set

@@ -128,7 +128,7 @@ are filled and which are still open.
    *Recommendation:* (the fix), *Confidence:* and *Load-bearing:*. "Needs you" means their answer changes the design;
    "Optional" means a fix exists and the design works either way. Nothing is applied without their yes. Then the next
    page (their "next page", or after they rule), until all are shown or they move on. After they rule on a page, the writer saves those rulings (the ANSWER CHECK); then show the next page. Nothing found: "The five readers found nothing that changes the work. I
-   checked the screens, the logic, what gets saved, the order and Lifehack's rulebook."
+   checked the screens, the logic, what gets saved, the order and Lifehack's rulebook." When the spec says it was brought in from an existing skill, the findings also say plainly where it falls short of the rulebooks, each with its fix (the rulebook proposer makes each shortfall its own finding).
 5. **A redesign that needs acting out again:** "That changes how the skill works. Type `/back` once and we'll act out
    the change." A small fix that needs no acting is made right here.
 6. **The validation screen.** "Your answers are in." Then either "All of the

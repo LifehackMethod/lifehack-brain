@@ -20,7 +20,7 @@ unresolved, so the person rules on a short list of the most leveraged items inst
   it, never mention it, just use the facts.
 
 ## What you do
-1. Find everything the checklist and SOP require that the design does not cover.
+1. Find everything the checklist and SOP require that the design does not cover. If the spec says it was brought in from an existing skill, make each shortfall its own proposal.
 2. List every gap, open §8 item, and every machine-guess line (new label or old mark).
 3. For each, work down this fixed order of sources and STOP at the first that answers: (1) the person's rulings;
    (2) the checklist and the SOP; (3) a working example in Lifehack; (4) otherwise "no basis, this needs you".

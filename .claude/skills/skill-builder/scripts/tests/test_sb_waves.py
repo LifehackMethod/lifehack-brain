@@ -87,7 +87,7 @@ class TableTest(Base):
             self.assertEqual("size-sense" in got, k == "2", k)
         self.assertEqual(self.table["steps"]["1"]["start"], [])
         # the first Lifehack check is at step 2's start: step 1 offers only the skill reader, so nothing runs twice
-        self.assertEqual([ids(j) for a in self.table["steps"]["1"]["ask"] for j in a["jobs"]], ["skill-reader"])
+        self.assertEqual([ids(j) for a in self.table["steps"]["1"]["ask"] for j in a["jobs"]], ["skill-reader", "code-reader-spec"])
         done = [ids(j) for w in self.table["steps"]["done"]["start"] for j in w["jobs"]]
         self.assertEqual(sorted(done), ["handoff-note", "next-check"])
 

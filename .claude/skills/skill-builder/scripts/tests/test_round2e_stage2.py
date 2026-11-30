@@ -204,5 +204,79 @@ class ItemG(unittest.TestCase):
         self.assertIn("all the research and the quotes we gathered", s)
 
 
+class ItemJ(Base):
+    def test_step_1_asks_one_simple_question_every_start_with_its_own_guess_and_leaves_room_for_intuition(self):
+        t = low(step(1))
+        for w in ("every start", "brand-new", "already built", "your own guess", "intuition"):
+            self.assertIn(w, t)
+        self.assertIn("loaded in this window", t)
+
+    def test_step_1_waits_and_tells_the_person_to_wait_while_the_code_reader_runs(self):
+        t = low(step(1))
+        for w in ("code-reader-spec", "please wait", "no spec of its own", "machine guesses"):
+            self.assertIn(w, t)
+
+    def test_the_code_reader_runs_after_the_skill_reader_in_step_1_ask_and_only_there(self):
+        ask = self.table["steps"]["1"]["ask"]
+        jobs = [ids(j) for a in ask for j in a["jobs"]]
+        self.assertEqual(jobs, ["skill-reader", "code-reader-spec"])
+        when = low(ask[0]["when"])
+        self.assertIn("no spec of its own", when)
+        self.assertEqual(self.table["steps"]["1"]["start"], [])   # nothing new at the start: an unfinished spec opens through item I
+        self.assertEqual(sum(1 for k in self.table["steps"] for a in self.table["steps"][k]["ask"] for j in a["jobs"]
+                             if ids(j) == "code-reader-spec"), 1)
+
+    def test_the_code_reader_job_has_no_once_so_a_back_can_run_it_again(self):
+        job = self.table["jobs"]["code-reader-spec"]
+        self.assertEqual((job["kind"], job["tier"]), ("agent", "medium"))
+        self.assertNotIn("once", job)
+
+    def test_the_code_reader_brief_carries_the_ideas_and_caps_the_tool_specs(self):
+        t = low(read(os.path.join(SUB, "code-reader-spec.md")))
+        for w in ("draft-spec.md", "tool-specs", "gets its own page", "when unsure", "machine guess", "from canon",
+                  "brought in from an existing skill", "never invent", "tool-spec.md"):
+            self.assertIn(w, t)
+
+    def test_the_rendered_brief_has_real_paths_and_the_tool_spec_form(self):
+        self.start(1, "p1")
+        b = self.brief("p1", "code-reader-spec").replace('"', "")
+        self.assertIn(os.path.join(self.wd, "scratchpad", "pointed-skill.md"), b)
+        self.assertIn(os.path.join(REPO, "system", "templates", "tool-spec.md"), b)
+        self.assertIn(os.path.join(REPO, "system", "templates", "skill-spec-form", "skill-spec.md"), b)
+        self.assertNotIn("{", b)
+
+    def test_step_5_lists_where_it_falls_short_of_the_rulebooks_and_the_proposer_makes_each_a_proposal(self):
+        self.assertIn("falls short of the rulebooks", " ".join(step(5).split()))
+        t = low(read(os.path.join(SUB, "rulebook-proposer.md")))
+        self.assertIn("brought in from an existing skill", t)
+        self.assertIn("its own proposal", t)
+
+    def test_step_6_and_the_hand_off_note_say_the_plan_closes_every_listed_shortfall(self):
+        self.assertIn("brought in from an existing skill", low(read(os.path.join(SUB, "handoff-note.md"))))
+        self.assertIn("shortfall", low(step(6)))
+
+
+class Housekeeping(Base):
+    def test_every_new_brief_is_run_by_a_job_and_the_job_count_is_the_old_eighteen_plus_two(self):
+        self.assertEqual(len(self.table["jobs"]), 20)
+        text = json.dumps(self.table["jobs"])
+        for b in ("tech-drafter", "code-reader-spec"):
+            self.assertIn("{B:%s}" % b, text)
+            self.assertTrue(os.path.isfile(os.path.join(SUB, b + ".md")))
+
+    def test_the_new_briefs_follow_the_house_shape_a_job_what_you_are_given_how_you_finish_and_a_test_card(self):
+        for b in ("tech-drafter", "code-reader-spec"):
+            t = read(os.path.join(SUB, b + ".md"))
+            for h in ("## Your job", "## What you are given", "## How you finish", "TEST CARD"):
+                self.assertIn(h, t, b)
+            self.assertIn("Reads untrusted content", t, b)
+
+    def test_no_private_names_in_the_new_briefs(self):
+        for b in ("tech-drafter", "code-reader-spec"):
+            t = read(os.path.join(SUB, b + ".md"))
+            for w in ("Enver", "Riya", "/Users/"):
+                self.assertNotIn(w, t, b)
+
+
 if __name__ == "__main__":
     unittest.main()
