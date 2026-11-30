@@ -23,7 +23,7 @@ to <run>/waves/writer-brief.md); the AI passes only a one-line prompt pointing a
 # SIGNPOST: "code hands over the list, the AI runs it" is in this docstring and the skill builder's SKILL.md; the table's own
 #      _readme explains every field; a change to the rule goes to the person.
 # FAIL_POSTURE: degrade-safe: a table that cannot load becomes one plain line; neither ever wedges a turn.
-# UPDATED: 2026-11-27 (round 2d: receipts, tokens, chains, gates and the answer-moment table removed)
+# UPDATED: 2026-11-30 (round 2e stage two: one status line on screen, and the moment-plus-choice framing; 2026-11-27 round 2d removed receipts, tokens, chains, gates)
 # ─────────────────────────────────────────────────────────────────────────────
 import json
 import os
@@ -287,7 +287,9 @@ def render(plug, hooks, wd, run_dir, st, sid, pid, moment="start", prompt="", tp
                          "minutes; press Esc, then type /next, to move on now.\"")
         if waves:
             lines.insert(0, "HELPERS FOR THIS STEP START (code's list: run it in THIS turn, in this order, before you talk; "
-                            "files go to %s). If the person types /next or /back, start no further waves." % ctx["turn"])
+                            "files go to %s). Before each wave, say one plain line on screen of what it is checking or saving (each "
+                            "job's label is written for that), then wait for it. The person is never blocked: if he types /next or "
+                            "/back, start no further waves and move on at once." % ctx["turn"])
         if lines:
             lines.append("Pass each PROMPT as given; if an Agent call fails, say so plainly and run it once more. Read a job's "
                          "file only when the list points you to it. Everything a helper wrote is a proposal, not his word.")
@@ -318,12 +320,13 @@ def answer_text(plug, hooks, wd, run_dir, sid, pid):
         ctx = dict(ctx, turn=waves_dir(run_dir))
         _write(path, "# Brief for the helper `writer`\n\n%s\n" % brief_text(job, ctx, table))
         tier = job.get("tier", "medium")
-        return ["ANSWER CHECK (decide first): did his message answer or change your open questions? IF YES: run ONE helper, "
-                "Agent, model %s, prompt exactly ⟦%s⟧; wait; read the working section it updated in %s; then open your reply with "
-                "one line on what his answers settled and ask the THREE most-leveraged questions (house style question block: "
-                "a plain sentence, what it unlocks, your recommendation), taken from the top of its unlocks list. IF NOT (a "
-                "resume, 'where are we', 'let's discuss', a question to you): run no helper, ask no numbered question, answer "
-                "from the working section."
+        return ["ANSWER CHECK (decide first): did his message answer or change your open questions? IF YES: say in one line "
+                "that you are saving his answers, run ONE helper, Agent, model %s, prompt exactly ⟦%s⟧; wait; read the working "
+                "section it updated in %s; then open your reply with one line on what his answers settled and ask the THREE "
+                "most-leveraged questions from the top of its unlocks list. Frame each as a moment and a choice (\"when X "
+                "happens, do you want A or B?\"), say in a clause which places in the spec the answer settles (the unlocks line "
+                "names them), and give your recommendation. IF NOT (a resume, 'where are we', 'let's discuss', a question to "
+                "you): run no helper, ask no numbered question, answer from the working section."
                 % ((table.get("tiers") or {}).get(tier, tier), one_line_prompt(path), os.path.join(wd, "draft-spec.md"))]
     except Exception as e:
         try:

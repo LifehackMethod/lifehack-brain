@@ -80,6 +80,10 @@ Every line an AI writes into a spec ends with exactly one of three labels. The l
 - **Load-bearing:** how much of the skill rests on the answer. high = it changes how the skill works, or is hard to
   undo later; medium = it changes one part; low = easy to change any time.
 - All three are always there. Never leave one out, never replace them with a bare guess.
+- **The question itself:** where you can, put it as a moment and a choice, "When <something happens>, do you want
+  <A> or <B>?", rather than "what should X be?". A moment is easier to answer than an abstraction. Then say, in the
+  one sentence of why, which parts of the skill the answer settles, for example "this settles who it is for and when
+  it runs." The unlocks line in the working section already names those places, so nothing is invented.
 
 ## Screen A — the normal screen (the person is doing the work)
 

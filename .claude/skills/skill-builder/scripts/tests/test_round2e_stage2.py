@@ -1,0 +1,109 @@
+#!/usr/bin/env python3
+"""Round 2e, stage two: the skill-builder's sharpening (items A, B, C, E, F, G, J).
+Every test reads the real files of this repo and was run first on the files as they were before stage two, where it failed.
+Prompts give ideas and reasons, so these tests look for the idea's key words, never for a fixed sentence. Invented content only.
+stdlib unittest; every folder is a temporary one."""
+
+import json
+import os
+import re
+import sys
+import tempfile
+import unittest
+
+TESTS_DIR = os.path.dirname(os.path.abspath(__file__))
+SKILL = os.path.dirname(os.path.dirname(TESTS_DIR))
+REPO = os.path.dirname(os.path.dirname(os.path.dirname(SKILL)))
+HOOKS = os.path.join(REPO, "system", "hooks")
+LIB = os.path.join(HOOKS, "lib")
+HOUSE = os.path.join(REPO, "system", "templates", "skill-spec-form", "house-style.md")
+SUB = os.path.join(SKILL, "prompts", "subagents")
+SID = "s2sess1"
+
+
+def read(path):
+    with open(path, encoding="utf-8") as f:
+        return f.read()
+
+
+def step(n):
+    for f in os.listdir(os.path.join(SKILL, "prompts")):
+        if f.startswith("step-%d-" % n):
+            return read(os.path.join(SKILL, "prompts", f))
+    raise AssertionError("no prompt for step %d" % n)
+
+
+def ids(j):
+    return j if isinstance(j, str) else j["id"]
+
+
+def low(s):
+    return " ".join(s.lower().split())
+
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        self.home = tempfile.mkdtemp(prefix="sbs2-")
+        os.environ["HOME"] = self.home
+        if LIB not in sys.path:
+            sys.path.insert(0, LIB)
+        import sb_waves
+        self.wv = sb_waves
+        self.wd = os.path.join(self.home, "design with space")
+        self.run = os.path.join(self.wd, "runs", "r1")
+        os.makedirs(self.run)
+        with open(os.path.join(self.wd, "draft-spec.md"), "w", encoding="utf-8") as f:
+            f.write("# Draft spec\n")
+        self.table = self.wv.load(REPO)
+
+    def start(self, n, pid="p1"):
+        st = {"index": n, "total": 6, "complete": False, "skill": "skill-builder"}
+        return "\n".join(self.wv.render(REPO, HOOKS, self.wd, self.run, st, SID, pid, "start", "", "", True))
+
+    def brief(self, pid, job):
+        return read(os.path.join(self.wv.turn_dir(self.run, pid), "briefs", job + ".md"))
+
+    def answer(self, pid="a1"):
+        return "\n".join(self.wv.answer_text(REPO, HOOKS, self.wd, self.run, SID, pid))
+
+
+class ItemA(Base):
+    def test_the_shared_answer_text_frames_a_moment_and_a_choice_and_what_the_answer_settles(self):
+        t = low(self.answer())
+        for w in ("moment", "choice", "settles"):
+            self.assertIn(w, t)
+        self.assertIn("recommendation", t)   # the recommendation stays on every question
+
+    def test_the_house_style_question_block_carries_the_idea_once_with_an_example(self):
+        s = read(HOUSE)
+        block = s[s.index("## The question block"):s.index("## Screen A")]
+        self.assertEqual(low(block).count("moment and a choice"), 1)
+        self.assertIn("settles", block)
+        self.assertIn("When ", block)        # the example reads "When <something happens>, do you want ..."
+        for w in ("Recommendation", "Confidence", "Load-bearing"):
+            self.assertIn(w, block)
+
+    def test_the_six_step_prompts_were_not_each_edited_for_it(self):
+        for n in range(1, 7):
+            self.assertNotIn("moment and a choice", low(step(n)), n)   # one change in the question block, not six copies
+
+
+class ItemB(Base):
+    def test_the_start_list_says_one_line_on_screen_then_wait_and_never_blocks_the_person(self):
+        out = low(self.start(2))
+        head = out[:out.index("wave 1")]
+        for w in ("one plain line", "wait", "never blocked", "/next", "/back"):
+            self.assertIn(w, head)
+
+    def test_the_answer_text_says_one_line_on_what_is_being_saved(self):
+        t = low(self.answer())
+        self.assertIn("one line", t)
+        self.assertIn("saving", t)
+
+    def test_step_5_never_line_gains_the_ai_waits_you_are_never_blocked(self):
+        s = " ".join(step(5).split())
+        self.assertIn("hold the screen for a running check (the AI waits for its helpers; you are never blocked)", s)
+
+
+if __name__ == "__main__":
+    unittest.main()

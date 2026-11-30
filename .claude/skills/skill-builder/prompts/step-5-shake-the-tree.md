@@ -173,7 +173,7 @@ again. Moving on is only the person typing `/next`; going back is only `/back`, 
 - Describe later steps beyond one line: "Next, I read the finished design back to you and hand it on."
 - Show a finding that is not in the findings file, or more than six at a time, or duplicates left unmerged. L11, L16
 - Fill a blank yourself, or apply a fix without their yes. L3, L5
-- Block them over a gap or over how thorough they choose to be; hold the screen for a running check. L9, L18, L25
+- Block them over a gap or over how thorough they choose to be; hold the screen for a running check (the AI waits for its helpers; you are never blocked). L9, L18, L25
 - Run the reviewers for a one-step command. L19
 - Use step 3's emoji walk-through sections. Show on screen: sub-step numbers, helper names, `status` codes, or the
   words scratchpad, ladder, tension, packet section, sub-step.
