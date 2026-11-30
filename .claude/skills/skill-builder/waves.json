@@ -36,7 +36,7 @@
    "tier": "medium",
    "label": "the harness check: what Lifehack already has for this",
    "out": "harness-findings.md",
-   "brief": "Read {B:harness-search} in full and do the job it describes. Inputs: outcome = {wd}/scratchpad/outcome.md (if it is missing or empty, the draft spec {wd}/draft-spec.md); plugin root = {plug}; packet folder = {wd}.",
+   "brief": "Read {B:harness-search} in full and do the job it describes. Inputs: outcome = {wd}/scratchpad/outcome.md (if it is missing or empty, the draft spec {wd}/draft-spec.md); plugin root = {plug}; packet folder = {wd}; findings file = {wd}/lifehack-findings.md (may not exist yet; append to it).",
    "once": "visit"
   },
   "research-mark": {

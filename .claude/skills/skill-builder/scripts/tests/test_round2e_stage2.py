@@ -105,5 +105,35 @@ class ItemB(Base):
         self.assertIn("hold the screen for a running check (the AI waits for its helpers; you are never blocked)", s)
 
 
+class ItemC(Base):
+    def test_harness_search_reads_the_findings_file_then_cheap_sources_then_targeted_lookups(self):
+        t = low(read(os.path.join(SUB, "harness-search.md")))
+        i1 = t.index("lifehack-findings.md")
+        i2 = t.index("toolbox.md")
+        i3 = t.index("targeted")
+        self.assertTrue(i1 < i2 < i3, "findings file first, then the cheap sources, then targeted lookups")
+        for w in ("checklist", "inventory", "scripts inside skills", "hint"):
+            self.assertIn(w, t)
+
+    def test_harness_search_appends_every_quote_with_file_phrase_and_date_in_the_canon_label_form(self):
+        t = read(os.path.join(SUB, "harness-search.md"))
+        self.assertIn('[from canon · high confidence · <file> "<phrase>"]', t)
+        self.assertIn("date", t.lower())
+        self.assertIn("append", t.lower())
+        self.assertIn("never edit anything except to append to the findings file", t.lower())   # it now appends to one file; the rule says so
+
+    def test_the_job_brief_names_the_findings_file_with_the_real_path(self):
+        self.assertIn("lifehack-findings.md", self.table["jobs"]["harness-search"]["brief"])
+        self.start(2)
+        b = self.brief("p1", "harness-search")
+        self.assertIn(os.path.join(self.wd, "lifehack-findings.md"), b.replace('"', ""))
+        self.assertNotIn("{", b)
+
+    def test_the_one_checker_also_verifies_the_canon_phrases_in_the_findings_file(self):
+        t = read(os.path.join(SUB, "checker-next.md"))
+        self.assertIn("lifehack-findings.md", t)
+        self.assertIn("grep -F", t)
+
+
 if __name__ == "__main__":
     unittest.main()

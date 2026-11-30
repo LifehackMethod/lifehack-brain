@@ -18,7 +18,8 @@ verbatim), `rulings.md`. At the final check also read the step-prompt drafts the
   (a replaced line must be kept beneath, marked `(superseded <date>)`).
 - **C. Unearned:** a line marked confirmed (`[HITL…]`, or in an old spec numbered `(D<n>)` or carrying no old machine-guess mark) with
   no yes of his in `turns.md`. A `[from canon…]` label needs no yes from him, but it needs its phrase: run `grep -F "<phrase>" <file>`
-  and report `CANON:` when it is not found (optional).
+  and report `CANON:` when it is not found (optional). Do the same for each `[from canon …]` line in the design folder's
+  `lifehack-findings.md`, if it exists: the phrase must be found in the file the line names.
 - **D. Official copy:** ONLY when the launch prompt says THIS IS THE FINAL CHECK (after the compile): the spec must contain NO
   `## Working section: drafting only` heading. At every other step start the working section is meant to be there: do not run D, never report it.
 - Also run, from the design folder, `python3 <the citation script> --workdir <design folder> --file <each of notes.md, rulings.md>`
