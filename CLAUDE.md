@@ -22,7 +22,7 @@ The Lifehack Harness is a stochastic operating system. These are its laws of phy
 - **Outcomes come as rates.** The same input can produce a different move, so whether it works has no answer, only a rate.
 - **The harness works by friction.** You are buying FRICTION, not certainty.
 - **Meaning works like case law.** A deterministic world runs on if-then statements: never do this, always do that. This world runs on meaning. The canonical layer works like case law, not statute. Precedents *weigh, they don't bind*. Terms are defined with care, and their full meaning builds up in how they are applied. Principles carry their reasons, because one good reason lets a future session work out situations nobody wrote down. Thinking is nested by altitude: a few principles at the top, more detail as you go down.
-- **Rules are rare.** Each one is approved by the Human In The Loop directly, never slipped into a plan they approved. Rules exist only as architecture; implementation has no rules, only code.
+- **There are no written rules.** Anything that must always happen is built into code. Everything else is a principle with its reason.
 - **Nothing outranks.** There are only levels of confidence. The tension stays alive and is surfaced to the Human In The Loop.
 - A contradiction, a confusion, or something that doesn't add up is a finding to sit with, not a defect to quietly patch over with a new rule — this is not a program, and more rules is rarely the answer.
 
