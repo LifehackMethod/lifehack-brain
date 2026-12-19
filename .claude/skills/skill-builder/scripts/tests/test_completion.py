@@ -34,7 +34,7 @@ SPEC = """# draft spec — receipt sorter
 #   total = 7 → figure = round(300/7) = 43 → bar round(43/10) = 4 filled
 EXPECTED_LINE = "▰▰▰▰▱▱▱▱▱▱ 43% · *not ready to move on*"
 
-PINNED_TOTAL = 34  # slot lines of the blank skill-spec (a real blank or the wrapped rest of one); after the Ground skip and the phantom-slot fixes
+PINNED_TOTAL = 35  # slot lines of the blank skill-spec (a real blank or the wrapped rest of one); after the Ground skip and the phantom-slot fixes. 34 -> 35 in round 2f: ONE new blank, the flow picture in section 4
 
 
 def run_script(script_path, *args):

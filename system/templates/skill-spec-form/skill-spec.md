@@ -98,6 +98,7 @@ in the order made, with no gaps. It never cites or copies another skill's spec, 
 | 🤖 / ➡️🏃 / 🙋 | this session (the AI in the person's window) does it / a sub-agent (a separate AI working on its own) does it / the person does it |
 | 💾 / ⚙️ / 🖥 / 🤝 | stored information / computes or decides / shows something / waits on the person |
 | TALK / ALONE | right after the number: TALK shows the person something; ALONE never does |
+| CODE / AI / HIS STOP ⏸ / WORKFLOW | a step's KIND, in its header (§4, "The four kinds of step"); HIS STOP is the runner's `talk`, the rest are `alone` |
 | 🔁 | a loop line: sends the run back to repeat earlier sub-steps; no TALK or ALONE |
 | ⑂ | a fork: a question whose answer sends the run to a named place |
 | `→ CODE (<a>\|<b>\|none-of-these)` | the answer must be one of a fixed set, always ending in `none-of-these` |
@@ -244,7 +245,9 @@ is the centre of this spec. A tool this skill uses that has its own tool-spec is
 **Step count:** <[ask] N>. One step → a command: fill one step; §9's step-runner items close. Two or more → a skill.
 
 **The standard block (pre-filled; every sub-step inherits it; never restate it in the ladder)**
-- **Moving (skills only).** Only the person typing `/next` or `/back` moves a step; `/back` moves exactly one. No
+- **Moving (skills only).** Only the person typing `/next` moves a step forward, at every HIS STOP; the person's `/back`
+  moves one step. A card that sets `"ai_back": true` also lets the AI go back to any earlier step in one move, saying why
+  on screen; a second AI return into the same step, since the person last moved, stops and asks him. Never forward. No
   plain-speech "next". A step marked OPTIONAL is skipped only by the person's own `/next`, recorded "skipped by the
   person"; if the runner has no optional field, that step opens with one line, "You can skip this: type `/next`." A
   command has no `/next` or `/back`: it runs to its end, and its screen shows no `/next` · `/back` line.
@@ -271,12 +274,47 @@ is the centre of this spec. A tool this skill uses that has its own tool-spec is
   proves incomplete: ask up the chain first, saying what is known and not known; ask the person only what the chain
   cannot answer.
 
+**The four kinds of step** (pre-filled; each step's header names one). The reason for sorting: only the person's own
+decisions are worth stopping for. Work that a machine can do between his decisions runs on its own, so his attention
+is spent where only he can spend it.
+- **CODE:** a script does it. Runner `alone`.
+- **AI:** the session's AI does it. Runner `alone`.
+- **HIS STOP ⏸:** the only kind that waits for his `/next`. Runner `talk`. Everything he must see, decide or correct is here.
+- **WORKFLOW ("send a team off"):** a script (a `.js` file in the workflows folder) run by the Workflow tool. It loops by itself and hands
+  back one result, which the skill checks by code. Runner `alone`. The step text says "call the Workflow tool", so the
+  AI starts it without being asked again. Loops that machines can run belong inside a workflow; only a loop that passes
+  through him is a set of steps.
+
+The step after a workflow, which shows him its result, is a HIS STOP. A step whose work is already done is still walked
+through quickly: show it, point at its weakest guess, recommend `/next`.
+
+**A WORKFLOW step's entry** (an idea, not a form; each part carries its reason, learned from canon-vet, canon-files-find
+and canon-update's card):
+- **Its goal,** one sentence on what a good result is, not a checklist of moves. A team given a goal finds moves a list would miss.
+- **What goes in:** the files and arguments, by path, so the run can be repeated.
+- **The closed set of outcomes,** always ending in `could not decide`, so a result code can read it and a puzzled team has an honest way out.
+- **The code floor it must cover:** what code checks the team cannot skip (every input read, every pointer real), so a thin result cannot pass as a full one.
+- **Value per token,** and a closing value review: effort goes where it can change the answer, and at the end a helper says what the run bought and what to change. No fixed helper counts; the plan picks sizes per run.
+- **Models per phase, as arguments,** so a model is chosen in one place and changed without editing the script.
+- **What it may never do:** write the target, or ask him mid-run. It returns questions; it never stops to ask them.
+- **The code check the skill runs on its result,** before the ⏸ step shows it. A result that fails the check is not shown as a success.
+
+*Example (the receipt sorter, step 2):* goal "every receipt has one home, and the total of each home matches the pasted
+list"; in `receipts.txt` and `categories.md`; outcomes `sorted | some_unclear | could_not_decide`; floor "every receipt line appears exactly once"; models `{sort: "medium", check: "medium"}`; never writes the saved month file; check `check_totals.py` on the result.
+
+**Two ways to redo a workflow.** Rerun it inside the HIS STOP step that shows the result: that is a correction ("move this
+one"). Go back to an earlier step when his answer changes what the earlier step was for ("these are not receipts, they are
+invoices"). Going back and then forward again means he types `/next` again at every ⏸ on the way.
+
 **How to fill the ladder** (pre-filled):
 1. **Find the steps.** Walk one ordinary run from the trigger to the end. Every place the run must stop for the
-   person, for a time, or for a hand-over is the end of a step. No stop at all → one step: a command.
+   person, for a time, or for a hand-over is the end of a step. No stop at all → one step: a command. A flow is
+   not assumed to be one straight line: ask where a later step could show that an earlier one was wrong, and draw
+   that way back only when there is a real reason. A flow with none stays straight.
 2. **List the sub-steps of each step, in run order.** A sub-step is one move with one purpose: take something in,
    work something out, check it, show it. Write each as one sentence, `<what happens>, so that <why>`.
-3. **Mark each one.** Does the person see it? → TALK, with a `screen:` line. Otherwise ALONE. Who does it: 🤖 this
+3. **Name each step's kind** (CODE, AI, HIS STOP ⏸, WORKFLOW), and put the ⏸ only where he must decide.
+   **Mark each sub-step.** Does the person see it? → TALK, with a `screen:` line. Otherwise ALONE. Who does it: 🤖 this
    session, ➡️🏃 a sub-agent (add a `helper:` line), or 🙋 the person. Then 💾 / ⚙️ / 🖥 / 🤝.
 4. **Wire it.** Every input gets a `⟵` line (from a sub-step, from the person, from the trigger, from last run) and its
    missing case (waits, or stops on a failure). Every output gets a `⟶` line (for a sub-step, outside, for next run).
@@ -290,7 +328,7 @@ is the centre of this spec. A tool this skill uses that has its own tool-spec is
 **The ladder shape** (one header line per step, then its sub-steps; each step header ends with one label, the sub-steps need none of their own):
 
 ```
-**Step <N> — <NAME IN CAPS>** · step prompt: prompts/step-<N>-<slug>.md (from step-prompt-template.md)<" · LEADER MODE" when the person no longer does the work><" · OPTIONAL" when the person may skip it with /next> <its label>
+**Step <N> — <NAME IN CAPS>** · <KIND> · step prompt: prompts/step-<N>-<slug>.md (from step-prompt-template.md)<" · LEADER MODE" when the person no longer does the work><" · OPTIONAL" when the person may skip it with /next> <its label>
 ├ <🤖 | ➡️🏃> <💾 | ⚙️> **<N.M>** ALONE — <[builder] one sentence: what happens, so that <purpose>>
 │         <⟵ incoming from <N.M>: "<§5 section>"<" (optional)"> | ⟵ from the trigger: <what> | ⟵ incoming from last run: "<section>">
 │         <the missing-input case> → waits ("waiting: <what> from <N.M>"); failed → "stopped: <reason>"
@@ -307,7 +345,7 @@ is the centre of this spec. A tool this skill uses that has its own tool-spec is
 
 *Example (a skill, step 2 of 3: a TALK line carrying its screen, a sub-agent checker):*
 ```
-**Step 2 — SORT** · step prompt: prompts/step-2-sort.md (from step-prompt-template.md) [machine guess · low confidence]
+**Step 2 — SORT** · AI · step prompt: prompts/step-2-sort.md (from step-prompt-template.md) [machine guess · low confidence]
 ├ 🤖 ⚙️ **2.1** ALONE — puts each receipt under one category (groceries · eating out · transport · household · other), copying its amount exactly, so every receipt has one home
 │         ⟵ incoming from 1.3: "receipt-list"; no receipt-list → waits ("waiting: receipt list from 1.3"); failed → "stopped: sort failed: <reason>"
 │         ⟶ for 2.2: "sort-draft"
@@ -325,7 +363,7 @@ is the centre of this spec. A tool this skill uses that has its own tool-spec is
 
 *Example (a command's minimal shape, `/receipt-total`):*
 ```
-**Step 1 — ADD UP** · step prompt: the body of SKILL.md (from step-prompt-template.md) [machine guess · low confidence]
+**Step 1 — ADD UP** · HIS STOP ⏸ · step prompt: the body of SKILL.md (from step-prompt-template.md) [machine guess · low confidence]
 ├ 🙋 🖥 🤝 **1.1** TALK — the person pastes the amounts, so there is something to add
 │         screen: one line, "Paste the amounts you want added, one per line."
 │         ⟵ from the person: "pasted-amounts"; an empty paste → said on screen, asked again
@@ -338,6 +376,23 @@ is the centre of this spec. A tool this skill uses that has its own tool-spec is
 ```
 
 <[ask]/[builder] the ladder: every step header and every sub-step, in run order, following "How to fill the ladder">
+
+**The flow picture** (pre-filled shape; after the list of steps). Draw the flow for him as a plain-text picture, boxes and
+arrows, in the spec and on his screen: his terminal does not draw Mermaid. Each box is a step: its number, name and kind
+(⏸ marks his stops). Each arrow is a move forward; a way back is an arrow with a label saying when. A straight flow has no
+back arrows. Mermaid may be stored beside the picture for AI readers; the plain picture is the one he is shown.
+
+*Example (a skill whose second step is a workflow, with one way back):*
+```
+┌─────────────────┐   ┌───────────────────┐   ┌──────────────────┐   ┌─────────────────┐
+│ 1 GATHER · CODE │──▶│ 2 SORT · WORKFLOW │──▶│ 3 REVIEW · ⏸ HIS │──▶│ 4 SAVE · CODE   │
+└─────────────────┘   └───────────────────┘   │      STOP        │   └─────────────────┘
+        ▲                                     └────────┬─────────┘
+        │                                              │
+        └── back: "these are invoices, not receipts" ──┘
+```
+
+<[builder] the flow picture for this skill, then the same flow as Mermaid beside it for AI readers (optional)>
 
 ## 5. HANDOFFS AND THE SCRATCHPAD · ▲ 5,000
 
