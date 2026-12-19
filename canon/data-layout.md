@@ -1,3 +1,8 @@
+---
+purpose: "Where every durable file goes inside the brain folder and which tool writes each path, so a new tool puts its output where the rest of the system looks."
+read_when: "Before adding a tool or skill that writes something durable, or when unsure where a file belongs in the brain folder."
+---
+
 # Where things go inside your brain folder
 
 > The map of what goes INSIDE your brain folder: the driver's logbook (knowledge layer: the brain

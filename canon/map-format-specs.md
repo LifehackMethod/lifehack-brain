@@ -1,6 +1,8 @@
 ---
 topic: [system-architecture]
 title: "Organism map — the format contract (how the map is written)"
+purpose: "The exact shape of the self-schematic's artifacts (the map, the manual and the page for each part), so what is authored lands in one consistent format; section 2, the map's own format, is the live centre."
+read_when: "Before writing or changing the map, a manual entry or a part page, or when another file cites a section here (section 0 to 1, 8.3 or 8.5) and you need what it says."
 record_type: reference
 desk: root
 created_at: 2026-08-15
@@ -28,14 +30,16 @@ authority: agent
 
 ## The altitudes — where each artifact sits
 
-Four zoom levels, in the C4 style (Context, Containers, Components, Code): each stands alone at its own depth and points DOWN to the next, so a reader stops as soon as they have what they need.
+Three levels, in the C4 style (Context, Containers, Components), with the live code as the ground they point to, not a fourth document: each stands alone at its own depth and points DOWN to the next, so a reader stops as soon as they have what they need.
+
+The pyramid has three levels. The map is the very thin top: it routes, it does not explain. The manual is the middle altitude of the C4: how to plan, build and operate, with a section for each task. The component documents are the bottom: what the system should do, together with a tracking of what it is currently doing.
 
 | # | Altitude / Artifact | Metaphor | File | Loads | Spec |
 |---|---|---|---|---|---|
 | 1 (tip), Context | **The organism map** | a MAP (schematic) | the harness brief the plugin delivers (`CLAUDE.md` at the plugin root, a fenced block); generated | **EVERY session** | §2 |
 | 2 (middle), Containers | **The Manual** and the middle maps | a MANUAL (how-to) | `canon/manual.md` | opened when a whole area matters, never auto | §4 |
 | 3 (base), Components | **One page per part** | a component page | `canon/components/<slug>.md`, one file each (replaces "element") | on demand | §1 |
-| 4 (ground), Code | **The artifact itself** | the live executable | the actual skill / hook / tool | — | — |
+| 4 (ground), Code | **The artifact itself** | the live executable | the actual skill / hook / tool (the ground the component page points to, not a document) | — | — |
 
 Each level says what it needs to say at its depth and points down; it never copies the level below. The reason: whatever is copied upward goes stale the moment the lower level changes, and the top is the part loaded into every session, so a stale copy there is paid for every turn. The tip points to the base; the reader unpacks only as far as the question needs.
 
@@ -95,7 +99,7 @@ step-prose. The artifact remains the runtime ground truth. **When in doubt, incl
 
 ## §1 — ENCYCLOPEDIA ENTRY (the BASE altitude) — LOCKED
 
-**One file per load-bearing element at `system/organism/elements/<slug>.md`.**
+**One file per load-bearing element at `canon/components/<slug>.md` (the old per-element files, `system/organism/elements/`, were archived 2026-11-22 to `archive/organism-elements-v1-2026-11-22/`).**
 
 The locked format:
 
@@ -137,7 +141,7 @@ under a `## System at a glance — the organism map` heading. It loads on **ever
 exactly why it is dense and terse: it pays rent in every context window.
 
 **Its one job is ROUTING** — take a thing you might want to do, and hand you the
-`system/organism/elements/<slug>.md` file that actually explains it.
+`canon/components/<slug>.md` file that actually explains it.
 
 **Measured size of the port source** (the donor's live block, this session): **51 lines**
 sentinel-to-sentinel, **67 lines** counting from the `##` heading through the closing sentinel
@@ -225,7 +229,7 @@ This is the most load-bearing sentence in the block and it survives verbatim int
 The distinction the architecture rests on:
 
 - **The map ROUTES.** It gets you to the right door and stops.
-- **`system/organism/elements/<slug>.md` DEFINES.** Exhaustive, source-traced (§1).
+- **`canon/components/<slug>.md` DEFINES.** Exhaustive, source-traced (§1).
 - **`canon/manual.md` EXPLAINS how the parts combine** — and holds rules that live in no
   element file at all. It is **LOAD-BEARING**; deleting it was one of the measured alternatives and
   it lost two answers outright.
@@ -291,7 +295,7 @@ unlabelled in the target slot; a reader will go looking for it in `elements/` an
 
 ### §2.6 — How a NEW element gets added to the map
 
-**Prerequisite: the element file exists first.** `system/organism/elements/<slug>.md` is authored and
+**Prerequisite: the element file exists first.** `canon/components/<slug>.md` is authored and
 source-traced (§1) **before** a map line points at it. The map never promises a door that is not
 there.
 

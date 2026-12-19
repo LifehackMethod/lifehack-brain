@@ -1,3 +1,8 @@
+---
+purpose: "What the canon folder is: the approved rulebooks, how approval and history work, and a table of every document in it."
+read_when: "Before changing or adding a canon file, or when unsure whether a document is trusted or which rulebook to open."
+---
+
 # canon/
 
 **Everything in this folder is approved by the maintainer.** Being here is the proof of approval.

@@ -240,3 +240,21 @@ The harness knows a person through two pointers only: their brain folder (the kn
 1. **A personal skill** goes in Claude's own skills folder, `~/.claude/skills/<name>/`, with its scripts inside that folder. Nothing asks first; the final message says where it went. *Notices:* the placement guard at write time (it steers a skill written into a project's `.claude/skills` back to the person's own folder unless the person said it was for that project), and the end-of-turn check that refuses to end a turn with a new skill file nowhere listed. A skill in Claude's own folder needs no listing (owner's ruling). (MEASURED: student skill builds went from 0 of 2 to 2 of 2 once the steer existed)
 2. **A one-off script the person wants to keep** goes in the personal code folder and onto the person's own list. *Notices:* the end-of-turn check for a `.py`/`.sh` left outside its folder; and, when a long inline command ran and nothing was saved, a once-per-session offer to keep it, with a stop if the person said "keep it" and nothing was saved. (MEASURED: both "keep it" cases that failed before now land)
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-1/4b: only-this-layout sentence appended (line replaced)
+
+~~~~
+The harness knows a person through two pointers only: their brain folder (the knowledge layer; content, never code) and their personal code folder (the personal code layer). Nothing in the shared plugin names anyone. Within that, each kind of thing has one folder, and one or more layers notice when it lands elsewhere. A build names which layer an edit is in (the platform, personal code, configuration or knowledge), so the work tracks it as it goes (owner's ruling, 2026-11-03).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-3: end-of-turn stop retired, tense fix
+
+~~~~
+4. **A reminder can cause the miss it was meant to prevent.** The end-of-turn stop forced a follow-up message, and the follow-up dropped the file's location, failing two builds that had done everything right. The stop now asks for the location to be restated. (MEASURED)
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, skill-builder rebuilt dated note
+
+~~~~
+2. **Interviewing a person who asked for a skill.** It stopped the build. The skill is archived, closed for renovation; a plain request gets a normal build. (MEASURED)
+~~~~

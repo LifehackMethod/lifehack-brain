@@ -6,6 +6,8 @@ created_at: 2026-06-11
 updated_at: 2026-11-16
 status: active
 authority: user
+purpose: "Where each kind of knowledge belongs: the archivist's placement doctrine, by type of folder and by altitude."
+read_when: "When deciding where to save or move a fact, or when something looks misfiled."
 ---
 
 # Knowledge Altitude

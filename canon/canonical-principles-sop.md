@@ -22,30 +22,30 @@ route:
   - ["§0", 206, "why an AI differs from code; how a model session really works"]
   - ["§0.1", 233, "what you are guarding against: drift and rationalisation; a real layer needs neither memory nor agreement; how to count layers"]
   - ["§0.2", 269, "the step-runner: one more circle of friction, with evidence and what it does not claim"]
-  - ["§0.3", 302, "a picture that helps: the hospital (illustrates friction, does not replace it)"]
-  - ["§0.4", 318, "rules about rules: rules exist only as architecture; implementation has no rules, only code (Enver, 2026-11-15)"]
-  - ["§0.5", 329, "canon as gravity: easier to carry down than up, in Enver's words (2026-11-15)"]
-  - ["§1", 346, "the verifier nobody verifies; detection is not the gap; fixes un-fix themselves; the human action after the finding"]
-  - ["§2", 390, "subtract, do not add"]
-  - ["§3", 415, "complicated versus complex; the growth chain; the desk model"]
-  - ["§4", 437, "how models behave: self-report, absence, self-checking, impossibility, rule budget, code versus prose, chains, drift"]
-  - ["§4.6", 495, "code works when it takes away an ability or checks what happened; a hook is two different things"]
-  - ["§5", 575, "how to shape a harness: redundancy, binding the predictable, shedding, heartbeats, guards, handoffs, scope, compliance"]
-  - ["§5.4", 601, "bind what is predictable and catastrophic; the smallest tool that does the job"]
-  - ["§5.12", 731, "the smallest tool that does the job; decomposing by trust boundary; handoffs"]
-  - ["§5.20", 816, "compliance is the center of the Venn diagram, not a choice"]
-  - ["§6", 834, "learning, refutation, choosing not to build, secrets"]
-  - ["§7", 862, "what a cold reader can and cannot trust: citations, saved work, recency, discriminators, tests, backlogs"]
-  - ["§8", 958, "one-line practices"]
-  - ["§9", 1009, "Enver's rulings, including the GitHub and shipping rulings"]
-  - ["§10", 1058, "claims retracted; do not carry forward"]
-  - ["§10a", 1092, "approaches proven not to work, with receipts"]
-  - ["§11", 1133, "corrections to earlier answers"]
-  - ["§12", 1143, "unresolved or resolved tensions, kept visible"]
-  - ["§14", 1214, "where the evidence lives"]
-  - ["§15", 1220, "research candidates, held, bind nothing"]
-  - ["§16", 1383, "the failure-mode census: 23 recurring failures, ranked, with tiers"]
-  - ["§17", 1513, "experiments: proposed and run, with dated ground results"]
+  - ["§0.3", 303, "a picture that helps: the hospital (illustrates friction, does not replace it)"]
+  - ["§0.4", 319, "rules about rules: rules exist only as architecture; implementation has no rules, only code (Enver, 2026-11-15)"]
+  - ["§0.5", 337, "canon as gravity: easier to carry down than up, in Enver's words (2026-11-15)"]
+  - ["§1", 354, "the verifier nobody verifies; detection is not the gap; fixes un-fix themselves; the human action after the finding"]
+  - ["§2", 398, "subtract, do not add"]
+  - ["§3", 423, "complicated versus complex; the growth chain; the desk model"]
+  - ["§4", 445, "how models behave: self-report, absence, self-checking, impossibility, rule budget, code versus prose, chains, drift"]
+  - ["§4.6", 503, "code works when it takes away an ability or checks what happened; a hook is two different things"]
+  - ["§5", 583, "how to shape a harness: redundancy, binding the predictable, shedding, heartbeats, guards, handoffs, scope, compliance"]
+  - ["§5.4", 609, "bind what is predictable and catastrophic; the smallest tool that does the job"]
+  - ["§5.12", 739, "the smallest tool that does the job; decomposing by trust boundary; handoffs"]
+  - ["§5.20", 824, "compliance is the center of the Venn diagram, not a choice"]
+  - ["§6", 842, "learning, refutation, choosing not to build, secrets"]
+  - ["§7", 870, "what a cold reader can and cannot trust: citations, saved work, recency, discriminators, tests, backlogs"]
+  - ["§8", 966, "one-line practices"]
+  - ["§9", 1017, "Enver's rulings, including the GitHub and shipping rulings"]
+  - ["§10", 1068, "claims retracted; do not carry forward"]
+  - ["§10a", 1102, "approaches proven not to work, with receipts"]
+  - ["§11", 1143, "corrections to earlier answers"]
+  - ["§12", 1153, "unresolved or resolved tensions, kept visible"]
+  - ["§14", 1224, "where the evidence lives"]
+  - ["§15", 1230, "research candidates, held, bind nothing"]
+  - ["§16", 1393, "the failure-mode census: 23 recurring failures, ranked, with tiers"]
+  - ["§17", 1523, "experiments: proposed and run, with dated ground results"]
 ---
 
 **Before you build, these are the ten things most likely to go wrong.** They are the ways builds actually went wrong in the V2 era (2026-10-23 to 2026-11-25), ranked by how often, skipping kinds that code already fully stops. Each is a principle with its reason, not a rule. Counts are floors from one reading of the records. Evidence: two checked real instances per entry, with file and line, are kept in the maintainer's build-list evidence file, and the V2-era failure count is in the owner's notes; the full failure-mode text is in section 16.
@@ -104,7 +104,7 @@ route:
 > overlap on it.
 >
 > **The circles:**
-> - **Hooks** — stop one action before it happens.
+> - **Hooks** — act at one moment: stop an action, hand the session text, or keep a record.
 > - **Checks** — refuse bad work when it's saved, committed or installed.
 > - **The runner** — holds the order of steps, so a session can't skip one.
 > - **What a session is handed** — the startup brief and the reminders on each prompt.
@@ -269,11 +269,12 @@ the memory-or-agreement test **CANDIDATE** — a reframing, not a measurement.
 ## 0.2 — THE STEP-RUNNER: one more circle of friction (v2, 2026-10-28)
 > Nothing in §0.1 or the centering frame is struck or qualified by this section. It sits INSIDE that frame: no perfect control · every layer eventually fails · test the combination · FRICTION, not certainty · a real layer depends on neither memory nor agreement · compliance is the center of the Venn diagram, not a stack. What follows adds ONE candidate circle of friction and says exactly what it does and does not buy.
 
-- **HOOKS.** A hook blocks one bad action. It cannot force an ORDER of actions. (Layer already counted in §0.1 and §5.20.)
+- **HOOKS.** A hook acts at one moment: it can stop an action, hand the session text, or keep a record. It cannot force an ORDER of actions. (Layer already counted in §0.1 and §5.20.)
 - **CARD + RECORD.** Ordered steps, each typed code / ai / human, each with a check. An append-only record on disk. A fresh agent is handed STATE (files), not history.
 - **THE RUNNER.** A small script hands over ONE step at a time with its file inputs, runs the step's check, and is the ONLY writer of the record. The agent never writes the record.
+- **TALK AND OPTIONAL STEPS.** The built runner (`system/parts/stage_runner.py`) types a step `talk` (the person speaks, and only the person's own `/next` or `/back` moves it) or `alone` (the session works by itself), and a talk step may be marked `optional`, which only the person's own `/next` can skip, never the AI, so the runner stays the only mover (⛔ `/next` and `/back` are not skill folders: commands the step runner writes when a run starts). The code / ai / human typing above is the older orchestrator-v2 wording; the working detail is on the skill-builder component page (`canon/components/skill-builder.md`).
 
-**Where it sits among the circles.** Hooks stop an action. The step-runner is a separate layer BESIDE the hooks: a sequencing-and-proof layer (did step N happen, in order, and does its output pass a code check). It acts without consulting the model, so by the §0.1 test it is a layer and not a preference. But it is one more layer, not the whole of protection: it fails for its own reasons (a check can be presence-only, a value can go unvalidated, the record can be truncated, a step can be non-idempotent), it does nothing about content inside an `ai` step, and it does not replace any hook or any other layer. Layers combine; the combination is what gets tested. It buys friction, not certainty.
+**Where it sits among the circles.** A hook acts at one moment (it can stop an action, hand the session text, or keep a record) and cannot force an order. The step-runner is a separate layer BESIDE the hooks: a sequencing-and-proof layer (did step N happen, in order, and does its output pass a code check). It acts without consulting the model, so by the §0.1 test it is a layer and not a preference. But it is one more layer, not the whole of protection: it fails for its own reasons (a check can be presence-only, a value can go unvalidated, the record can be truncated, a step can be non-idempotent), it does nothing about content inside an `ai` step, and it does not replace any hook or any other layer. Layers combine; the combination is what gets tested. It buys friction, not certainty.
 
 **Evidence (orchestrator-v2; every figure scored by code).**
 - 20 runs, 10 of them started inside a live Claude Code session: 0 out-of-order. **Caveat (§5.7a): zero events in 20 runs only rules out true rates above ~14%.** It is not a measured rate of zero.
@@ -325,6 +326,13 @@ This picture illustrates friction; it does not replace it.
 5. Filters for what earns a place as a rule at the top (a confidence test, not a rule): hard to undo; no "unless"; can be transformed into code (visible, held by conformance friction in code, not making him the checkpoint every time); few; his dated yes.
 
 One line: rules exist only as architecture; implementation has no rules, only code.
+
+## 0.4a — Principles, not rules, for a stochastic reader (v2, 2026-11-25)
+> Enver, 2026-11-25: "the system wants to make rules and I hate rules and they're particularly poorly suited ... for our high level canonical documents."
+
+Guidance written for a model is a few reasoned principles, in plain wording, each with its reason and where it stops applying. Why: a model fuzzy-matches rather than executes, so a binary always/never is taken literally, applied to cases it was never meant for, or talked past, and two such lines that collide are settled by coin flip (§4.5). A line that must hold every time is not a firmer sentence; it is code (§0.4). This extends §0.4 from friction to how every document a model reads is written.
+
+**Evidence and confidence.** RESEARCHED, not yet watched here: the load-bearing research of 2026-11-25 (four blind angles and a disconfirming pass), kept in the builder's notes as `2026-11-25-codifying-principles-for-llms.md`. Caveats: models apply principles inconsistently (up to about 20% in one study), specific wording beats general wording where control must be fine, most of the evidence comes from one vendor, and no study yet compares formats by kind of knowledge.
 
 ## 0.5 — Canon as gravity (v2, 2026-11-15)
 > Enver, 2026-11-15: "the way we should treat canonical documents is like gravity It's harder and harder and harder. It's a gravity that increases more as you go upward, right? It's not impossible But it's easy for higher level documents information to be persisted downward and it's harder for lower level documents to be persisted upwards, so But it is possible"
@@ -829,7 +837,7 @@ others live — inside the document that teaches mode 3.** *(Canon §5.19: one t
 
 ---
 
-> **v2 (orchestrator-v2, 2026-10-28):** **§5.20 / §4.6 'a hook is the scarce circle' stands unchanged.** Hooks stop one action but cannot force order. The step-runner (§0.2) is a separate layer beside them, not above or instead of them; layers combine, and each still fails. CANDIDATE as a layer.
+> **v2 (orchestrator-v2, 2026-10-28):** **§5.20 / §4.6 'a hook is the scarce circle' stands unchanged.** A hook acts at one moment (it can stop an action, hand the session text, or keep a record) but cannot force order. The step-runner (§0.2) is a separate layer beside them, not above or instead of them; layers combine, and each still fails. CANDIDATE as a layer.
 
 ## 6. THE HUMAN
 
@@ -1052,6 +1060,8 @@ cannot fake.** Where the system needs the person's yes to unlock an action (send
 fine china), it accepts only the answer on Claude Code's own permission prompt or words the person typed, never a yes
 that a model, a helper or another window wrote. Rulings relayed for canon are not covered; they stay checked at their
 source. Enver, answering item 12: "12 Yes" (architectural rule candidate M1, round four; rules about rules, §0.4)
+
+**2026-11-03 (Enver) — Outside connections are each person's own decision.** A connection to any outside system exists only once the person has set it up, and the harness does not encourage anyone to expose their data or take security risks: "We expressly are not encouraging them to take security risks." The working text is not restated here, so there is one copy: skills in `canon/skill-building-sop.md` (a skill does not connect to an outside system unless the person has set it up) and providers in `canon/v2-architecture-vision.md`, "The provider plane" (the default provider stays off until the person sets it up).
 
 ---
 

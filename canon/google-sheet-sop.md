@@ -7,10 +7,14 @@ desk: root
 created_at: 2026-06-20
 updated_at: 2026-06-20
 status: active
+purpose: "Say how any Google Sheet is built, edited or written to through this system: the rules of engagement, with craft detail left to the google-sheet skill."
+read_when: "Before building, editing or writing to any Google Sheet; before running a script or gws call that touches a sheet; when a sheet's formulas went static or its checks look wrong."
 authority: user
 ---
 
 # Google Sheet SOP
+
+This SOP applies only once the person has set up Google themselves. With no connection none of it applies, and nothing here encourages setting one up.
 
 > The single **rules of engagement** for building, editing, or writing to ANY Google Sheet through this system.
 > `/build` routes here (build-type "a Google Sheet"); the `google-sheet` skill applies it; the two sheet
@@ -77,7 +81,7 @@ Every line traces to `canon/google-sheet-sop.md`.
 - If `clasp` is set up → `~/.clasprc.json` is a credential: machine-local, gitignored, never committed. → SOP Apps Script via clasp
 - If the API must touch format → `spreadsheets.batchUpdate` + `repeatCell` / `updateBorders` with an EXPLICIT field mask; never `values.batchUpdate` for formatting (it overwrites); requests small, single-range, idempotent. → SOP Formatting 2
 - If you need a format → format one cell by hand, read its `userEnteredFormat` via `spreadsheets.get`, reuse it verbatim; don't hand-author format JSON. → SOP Formatting 2
-- If you need to SEE a private sheet → publish-to-web first, render the public URL with headless Chrome and `--virtual-time-budget` ~15s (`render_shot.sh` alone shoots blank), and un-publish when done. → SOP Formatting 3
+- If you need to SEE a private sheet → prefer reading formats back with `spreadsheets.get` or a screenshot the person takes; publishing to the web makes a sheet readable by anyone with the link, so it happens only on the person's explicit yes for that sheet in this session, only for a throwaway copy with dummy data (never the real sheet, never financial, health or client data), and you un-publish and read back that it is off before ending the turn. → SOP Formatting 3
 - If reusing a styled tab across files with `sheets:copyTo` → re-apply row heights, protected ranges and named ranges separately; they do not come along. → SOP Formatting 4
 - If the work is visual/layout precision → it goes to HTML, not the Sheet; `/design-lifehack` is built for HTML and not for Sheets. → SOP Formatting 5
 - A summary tier a person has explicitly approved for a specific sheet is the one narrow exception to Principle #1. → SOP Principle #1
@@ -302,8 +306,7 @@ in a browser tab.
    reuse it verbatim — don't hand-author format JSON.
 3. **Hard limits to respect:** column width is **whole-column** (no per-cell — the coupling that fattens a
    neighboring table when you resize); format state is **additive**; there is **NO live preview**. To SEE a
-   private sheet you must **publish-to-web first**, then render the public URL (it's a JS page → headless
-   Chrome with `--virtual-time-budget` ~15s; `render_shot.sh` alone shoots blank). Un-publish when done.
+   private sheet, prefer reading formats back with `spreadsheets.get` or a screenshot the person takes. Publishing to the web makes a sheet readable by anyone with the link, so the default is not to: do it only on the person's explicit yes for that sheet in this session, only for a throwaway copy with dummy data (never the real sheet, and never financial, health or client data), then un-publish and read back that it is off before ending the turn (friction, not a guarantee: un-publishing relies on compliance).
 4. **Reuse a look = copy a styled TAB or extract a Style Kit — never hand-redo.**
    - Cross-file, cleanest: **`sheets:copyTo`** copies a whole styled TAB into your file, carrying
      colors/fonts/borders/merges/**widths**/number-formats/conditional-formatting in ONE call. *(Caveat:

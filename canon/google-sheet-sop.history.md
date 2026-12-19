@@ -116,3 +116,22 @@ the next appended row comes up blank. **Rule: write ONLY the columns you actuall
 ~~~~
 - ~~⛔ `system/gws-contract.md` does NOT ship.~~ *(2026-10-30: the file IS in this repo, `system/gws-contract.md`, frontmatter `gws_version: 0.22.3`.)* ⚠ It pins one `gws` version, which is the opposite of what these hooks now do (`command -v gws`, no version assumption), so read it for the quoting and error-code patterns, not for the install path or version.
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, 15d: publish-to-web recipe replaced by consent-gated default (checklist line)
+
+~~~~
+- If you need to SEE a private sheet → publish-to-web first, render the public URL with headless Chrome and `--virtual-time-budget` ~15s (`render_shot.sh` alone shoots blank), and un-publish when done. → SOP Formatting 3
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, 15d: publish-to-web recipe replaced by consent-gated default (Formatting 3 hard limits)
+
+~~~~
+   private sheet you must **publish-to-web first**, then render the public URL (it's a JS page → headless
+   Chrome with `--virtual-time-budget` ~15s; `render_shot.sh` alone shoots blank). Un-publish when done.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, 15d: paragraph moved from after the quote block to just under the title (placement fix; text kept)
+
+~~~~
+> `google-sheet` skill + its `standards.md`/`capabilities.md` — this doc owns the **rules**, not the craft.
+~~~~

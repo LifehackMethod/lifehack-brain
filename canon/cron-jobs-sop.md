@@ -2,6 +2,8 @@
 topic: [system-architecture]
 id: system-playbook-cron-jobs-sop
 title: "Cron jobs SOP: how a scheduled job is added, checked and switched on"
+purpose: "Say how a scheduled job is added, checked, switched on and debugged: the row, the door, the rig, and the texts that tell a person it broke."
+read_when: "Before adding, changing, switching on or debugging a scheduled job; when the session line says a job never ran, is overdue or stood down."
 record_type: playbook
 status: active
 authority: user
@@ -9,22 +11,22 @@ reader_note: "How it works lives in canon/manual.md (CRON AND ALARMS); this file
 history: "canon/cron-jobs-sop.history.md (retired and moved text; never read in normal use)"
 route_format: "[section, line_in_this_file, purpose]; find a section by grep -n on its heading text; generated last, regenerate after any edit"
 route:
-  - ["§1", 120, "the three layers: alarm clock, envelope, steps; which layer a bug is in"]
-  - ["§2", 134, "the seven principles every job follows, and what holds each one"]
-  - ["§3", 148, "what is shared, what is the desk's, where files live"]
-  - ["§4", 157, "the chain from launchd to the text; local state; exit codes; the alert rule"]
-  - ["§5", 184, "the row contract: one row per job, its nine columns"]
-  - ["§6", 206, "the check: path ~ regex, written against the outcome; what the door refuses"]
-  - ["§7", 214, "the door: what it refuses, its limits, reads through the shared fetch"]
-  - ["§8", 234, "state, locks, bookmarks"]
-  - ["§9", 241, "the cost line (last-run) and run_model"]
-  - ["§10", 251, "the rig: job-sim.sh, the bite, a generated scenario per personal job and hand-written receipts for plugin jobs, what it does not cover"]
-  - ["§11", 261, "add a job: the recipe, with a worked example"]
-  - ["§11a", 305, "bring an existing job into line: personal folder, what may change, refusal texts, the steps, running outside the checker"]
-  - ["§12", 432, "the switch-on protocol"]
-  - ["§13", 444, "debugging a job from the session line"]
-  - ["§14", 453, "texts are written for a person; the approved wording"]
-  - ["§15", 490, "questions for the person: PROPOSED lines moved out of the live text"]
+  - ["§1", 122, "the three layers: alarm clock, envelope, steps; which layer a bug is in"]
+  - ["§2", 136, "the seven principles every job follows, and what holds each one"]
+  - ["§3", 150, "what is shared, what is the desk's, where files live"]
+  - ["§4", 159, "the chain from launchd to the text; local state; exit codes; the alert rule"]
+  - ["§5", 186, "the row contract: one row per job, its nine columns"]
+  - ["§6", 208, "the check: path ~ regex, written against the outcome; what the door refuses"]
+  - ["§7", 216, "the door: what it refuses, its limits, reads through the shared fetch"]
+  - ["§8", 236, "state, locks, bookmarks"]
+  - ["§9", 243, "the cost line (last-run) and run_model"]
+  - ["§10", 253, "the rig: job-sim.sh, the bite, a generated scenario per personal job and hand-written receipts for plugin jobs, what it does not cover"]
+  - ["§11", 263, "add a job: the recipe, with a worked example"]
+  - ["§11a", 307, "bring an existing job into line: personal folder, what may change, refusal texts, the steps, running outside the checker"]
+  - ["§12", 434, "the switch-on protocol"]
+  - ["§13", 446, "debugging a job from the session line"]
+  - ["§14", 455, "texts are written for a person; the approved wording"]
+  - ["§15", 492, "questions for the person: PROPOSED lines moved out of the live text"]
 ---
 
 # Cron jobs SOP
@@ -198,7 +200,7 @@ name | enabled | interval | outcome | check | model | budget | source | command
 | check | `<path> ~ <ERE>` (section 6) |
 | model | `none`, `small`, `medium` or `large`. Ids live only in `system/tools/model.lib.sh` |
 | budget | max model calls per run, an integer: count the calls a good run makes at its largest (one per item x the cap, plus any summary call) and add a margin of about half again. It is a tripwire that names a runaway, not a cost target. 0 only when model is `none` |
-| source | the shared reader that FEEDS it (what it reads, never what it writes): `gmail`, `web`, `gsheet` or `none`. A job that reads email and writes a Sheet is `gmail`. `gmail` makes job-run check the Google credentials. Only `gmail` changes anything (it loads the Google login); the door accepts any non-empty word |
+| source | the shared reader that FEEDS it (what it reads, never what it writes): `gmail`, `web`, `gsheet` or `none`. A job that reads email and writes a Sheet is `gmail`. `gmail` and `gsheet` work only if the person has connected Google; `web` and `none` need no connection. `gmail` makes job-run check the Google credentials. Only `gmail` changes anything (it loads the Google login); the door accepts any non-empty word |
 | command | LAST, because it may contain `\|`. Literal bash, or a leading-`@` builtin. No other column may contain `\|` |
 
 A row describes the envelope only. It does not carry steps, prompts or verdict lists. `TBD` in any contract column means the job can never succeed and the door refuses it.

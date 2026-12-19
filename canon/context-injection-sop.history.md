@@ -54,3 +54,87 @@ Text cut or moved out of the SOP, copied verbatim first. Append-only.
 ~~~~
 - `system/hooks/scratch_sweep_nudge.sh` — scratchpad depth nudge, at most once per 100k-token bucket past the switch threshold, only while a scratchpad is active.
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+> - **harness brief** — the plugin root's `CLAUDE.md`, printed at session start by `system/hooks/emit_harness_brief.sh`.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-7: wording update
+
+~~~~
+- If the model has to read something at end of turn → end-of-turn checks and the scratchpad capture gate can bounce the turn with a message the model reads; stderr on Stop (the session recorder's "/save was not called" note) reaches the person and not the model. → SOP Desired Outcome; Principles
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- If it is the harness brief → it is edited only in the plugin root's `CLAUDE.md`, which the emitter reads at run time; if the brief is wrong, fix that file once and do not patch a copy anywhere else. → SOP Procedure, Change the session-start stack 1; When Something Goes Wrong; Principles
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- If checking the whole stack → in a fresh window the session-start output shows the brief once, the loader's header and closing line once, and either the desk's canon or a line saying why none loaded; a turn with nothing to say carries only the delegation line; the loader and brief tests in `system/hooks/tests/` pass. → SOP Desired Outcome, How to check
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- One source, no copies: read the harness brief at run time from the plugin root. → SOP Principles
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- **Loaded by Claude Code itself, no hook:** `CLAUDE.md` from the opened folder, every folder above it, and the user's home Claude folder (`system/hooks/emit_harness_brief.sh:8-10`), along with the `.claude` instructions, skills and agents of every folder above the start folder (`canon/build-conformance-sop.md:95`); the person's untracked `CLAUDE.local.md` beside the repo's `CLAUDE.md` (`docs/LOCAL-INSTRUCTIONS.md:3-6`); and the description line of every installed skill and agent, which is what Claude matches a request against (`canon/skill-building-sop.md:113-115`).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+  - The harness brief: the plugin's own `CLAUDE.md`, read at run time from the plugin root. A plugin's `CLAUDE.md` is in none of the places Claude Code auto-loads, so this hook is how a plugin user sees the brief (`system/hooks/emit_harness_brief.sh:7-15`). It stays quiet when a byte-identical copy already loads from the working folder or above, and says so when it cannot deliver.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-8: wording update
+
+~~~~
+- **End of turn:** end-of-turn checks and the scratchpad capture gate can bounce the turn with a message the model reads; the session recorder's "/save was not called" note goes to stderr on Stop, which the person sees and the model does not (`system/hooks/session_flight_recorder.sh:170`).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+**How to check:** in a fresh window, the session-start output shows the brief once, the loader's header and closing line once, and either the desk's canon or a line saying why none loaded; a turn with nothing to say carries only the delegation line; the loader and brief tests in `system/hooks/tests/` pass.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- **One source, no copies: the harness brief is read at run time from the plugin root.** Why: a hand-kept copy has nothing that updates it; the brief once carried several false lines and was rewritten once against source (commit `62b3b08`, 2026-10-30). Change if: a second reader needs a derived document and a check that keeps it matched to source exists. Evidence: OBSERVED — commit `62b3b08`; `system/hooks/emit_harness_brief.sh` SIGNPOST.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- **Words used here:** **injector** — anything that puts text into a session without the person typing it. **Floor** — the context loaded at every session start. **Harness brief** — the plugin root's `CLAUDE.md`, printed at session start. **Fail posture** — what a hook does on its own failure: `open` (carry on quietly), `degrade-safe` (carry on and say so), `closed` (block). **Wallpaper** — text repeated so often the model stops attending to it. **Plane** — where text sits relative to Claude Code's own instructions: the system prompt or the person's turn. **Brain folder** — the folder the person's notes live in. **Conformance friction** — code that makes a wrong action pause, prompt or stop: a sign (a refusal on a first attempt that gives one specific instruction), a speed bump (stops the action the first time and passes once acknowledged), a reason gate (stops until a reason is given), or a hard block (refused every time, kept for a few particular things; the full ladder, with a door and a pop-up between reason gate and hard block, is `canon/build-conformance-sop.md` §5.11).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- `CLAUDE.md` (repo root) — the harness brief; the source the brief emitter prints.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-PL6-canon: wording update
+
+~~~~
+- `system/hooks/emit_harness_brief.sh` — prints the plugin root's `CLAUDE.md` once per session; skips when a byte-identical copy already loads; fail posture `open`.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-5: wording update
+
+~~~~
+- `system/hooks/end_of_turn_checks.sh` — end-of-turn checks; can bounce the turn. A speed bump.
+~~~~

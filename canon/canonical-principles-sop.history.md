@@ -1730,3 +1730,27 @@ a speed bump once the coverage check is built (§9 item 41). The structural form
 ~79% (unverified; likely conflated) of multi-agent failures are at
 handoffs, and 
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-74: hook wording widened beyond stopping
+
+~~~~
+> - **Hooks** — stop one action before it happens.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-74: hook wording widened beyond stopping
+
+~~~~
+- **HOOKS.** A hook blocks one bad action. It cannot force an ORDER of actions. (Layer already counted in §0.1 and §5.20.)
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-74: hook wording widened beyond stopping
+
+~~~~
+**Where it sits among the circles.** Hooks stop an action. The step-runner is a separate layer BESIDE the hooks: a sequencing-and-proof layer (did step N happen, in order, and does its output pass a code check). It acts without consulting the model, so by the §0.1 test it is a layer and not a preference. But it is one more layer, not the whole of protection: it fails for its own reasons (a check can be presence-only, a value can go unvalidated, the record can be truncated, a step can be non-idempotent), it does nothing about content inside an `ai` step, and it does not replace any hook or any other layer. Layers combine; the combination is what gets tested. It buys friction, not certainty.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, W-74: hook wording widened beyond stopping
+
+~~~~
+> **v2 (orchestrator-v2, 2026-10-28):** **§5.20 / §4.6 'a hook is the scarce circle' stands unchanged.** Hooks stop one action but cannot force order. The step-runner (§0.2) is a separate layer beside them, not above or instead of them; layers combine, and each still fails. CANDIDATE as a layer.
+~~~~

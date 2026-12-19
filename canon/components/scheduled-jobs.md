@@ -1,6 +1,8 @@
 ---
 component: scheduled-jobs
 title: "Scheduled jobs"
+purpose: "Say what the scheduled-jobs part is: the scheduler, the one job wrapper and the door that refuses a bad job, with the files, checks and gaps that go with them."
+read_when: "Before changing how a job is installed, run or refused; when asking which files make up the scheduled-jobs machinery or whether it is proven."
 source: origin/V2
 scope:
   - system/tools/install-schedulers.sh  # the installer and the install-time door

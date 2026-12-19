@@ -1,6 +1,8 @@
 ---
 component: skill-builder
 title: "Skill builder — Specification"
+purpose: "Say what the skill builder is, how its five steps run, and what the build proved and left open, so a planner or reviewer can build or check it."
+read_when: "Before building, changing or reviewing the skill builder; when one of its steps, rules or checks is in question."
 state: component               # flipped 2026-11-24 at the build's final proof (19/19 checks); filed only after the push and the canon window's run
 id: skill-builder-spec-2026-11-24
 record_type: design-spec
@@ -402,7 +404,7 @@ Marks (finish pass, 2026-11-24): the proofs below were all [hypothesis] when thi
 
 - **The status note:** written by shared code at the end of each run, never by the skill itself; the envelope is pre-filled by pointer to canon/status-emission-sop.md. The shared writer is DEFERRED (root debt ledger §9, his word 2026-11-23). The shared tile writer (`status-tile.lib.sh`) writes to `<brain>/status/` (data-layout; the folder move is on origin/V2, commit affa2be5, read back 2026-11-24).
 - **What "it worked" means:** a draft spec was handed over and the 5.2 check ran; how complete it was is the person's call and the bar shows it [inferred]. The person's answer to "what would make you stop trusting it?" (1.4) is added here.
-- **The completion figure** (L17) [inferred method]: computed by code as the share of the form's slots that are filled AND confirmed (not `[inferred]` or `[hypothesis]`), every open §8 item counted unfilled, stale sections not counted; informs and never insists.
+- **The completion figure** (L17) [inferred method]: computed by code as the share of the form's slots that are filled AND confirmed (not `[inferred]` or `[hypothesis]`), every open §8 item counted unfilled, stale sections not counted; informs and never insists. The bar-against-code check runs at the person's NEXT prompt, in the per-turn skill-builder hook (`run_step_hook.sh` -> `sb_start.per_turn` -> `sb_spec.check_reply`), and a mismatch is said on that same turn; only a run's very last reply goes unchecked. It no longer runs at Stop.
 - **Rhythm:** on demand, no stale timer. **Checkers inside it** (1.3, 1.7, 3.3, 4.2, 5.2) each write their own receipt and count only once seen refusing a planted fault (status-health-proof-sop.md).
 - **Built (2026-11-24):** the status writer stays DEFERRED: the skill is an interactive manual command with no scheduled run, and it gains a tile only if it ever gains a scheduled or unattended step (BUILD-NOTES "Records block (P2)"). The completion figure is `scripts/completion.py`, tested (62 tests). Each checker was seen refusing one planted fault (BUILD-NOTES "Planted bad inputs"); a receipt written by code, one command and its exit code, is the final-proof step and is pending at the time of writing.
 

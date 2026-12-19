@@ -2,6 +2,8 @@
 topic: [system-architecture]
 id: system-playbook-recovery-runbook
 title: Recovery Runbook — get your personal code and notes back after a failure
+purpose: "Say how to get your personal code folder and your notes folder back after a failure, and that the plugin itself is simply reinstalled."
+read_when: "When your personal code or notes folder is missing, wrong or damaged; when setting up a backup for either."
 record_type: playbook
 desk: root
 created_at: 2026-06-22

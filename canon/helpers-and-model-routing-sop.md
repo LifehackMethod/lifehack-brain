@@ -31,7 +31,7 @@ Every line traces to `canon/helpers-and-model-routing-sop.md`.
 > - **pin** — the model line on a spawn or in an agent file.
 > - **wall** — the tool list an agent is limited to (its `tools:` line).
 > - **delegation line** — the one line injected every turn saying helpers are standing-authorized, how to pin them, and that a document someone will rely on goes to the reading tool, otherwise the chart.
-> - **routing order** — the first-match list in the harness brief, `CLAUDE.md`, section "Sending work to a sub-agent".
+> - **routing order** — the first-match list: the chart in this SOP, under "Choosing the model" (see **the chart** below).
 > - **the chart** — the helper-choosing flowchart in the SOP, between the `helper-chart:start` and `helper-chart:end` markers.
 > - **caller** — the window that spawned the helper and will act on its report.
 
@@ -39,7 +39,7 @@ Every line traces to `canon/helpers-and-model-routing-sop.md`.
 
 - Decide first whether a helper is needed at all: use the smallest tool that does the job; expect a helper only where the work is separable and its result can be checked. → SOP Choosing the model 1
 - Choose by tier (small, medium, large), not by a model's name. → SOP Read This First; Principles
-- Classify the job with the routing order (`CLAUDE.md`, "Sending work to a sub-agent"), first match wins, and read off the tier; a job that fits no row takes the medium tier, the default for helpers. → SOP Choosing the model 2
+- Classify the job with the routing order (the chart in this SOP, under "Choosing the model"), first match wins, and read off the tier; a job that fits no row, or one you are unsure of, takes the medium tier. → SOP Choosing the model 2
 - Name the model on the spawn, or in the agent file's `model:` line. A spawn with no model takes `CLAUDE_CODE_SUBAGENT_MODEL` where the session's launcher sets one (the harness's own test launchers set it to the medium tier), and otherwise inherits the window's model, often the most expensive tier. → SOP Choosing the model 3
 - Brief and supervise the helper as `canon/build-conformance-sop.md` §7 describes (output paths, reporting deviations, batching, stalls, safety stops). → SOP Briefing a helper 2
 - Before acting on a report, re-check every factual claim you will act on against its source (the diff, the file, the source line); for each one, you can name what you opened. → SOP Accepting a helper's work 1; Desired Outcome
@@ -58,7 +58,7 @@ Every line traces to `canon/helpers-and-model-routing-sop.md`.
 - If it is only one fact from a file → read it yourself or use a cheap helper; partial is fine.
 - If it is building and the spec is written → a worker on the small model; someone else runs the tests.
 - If it is building and the design is not decided → a lead on the large model, on the person's say, writes the spec; then workers build.
-- If none of these fit, or you are unsure → a medium-tier helper, the default.
+- If none of these fit, or you are unsure → a medium-tier helper, where an unclear job goes.
 
 **Tiers**
 - If the job is a mechanical lookup (a file, a search, one fact, a shape check), or a tool-less reader of untrusted text behind a Read-only wall → small tier: scheduled-job name `small`, agent model line `haiku`; shipped agents `worker`, `ingest-reader`, `ingest-tagger`. → SOP Choosing the model 2 (tier table); Principles
@@ -118,7 +118,7 @@ Every helper runs on a named tier chosen for its job; no spawn inherits the wind
 
 ## Before You Start
 
-- The routing order for interactive helpers is in the harness brief, `CLAUDE.md` section "Sending work to a sub-agent".
+- The routing order for interactive helpers is the chart in this SOP, under "Choosing the model" in The Procedure.
 - The shipped helper agents and their model and tool lines: `.claude/agents/*.md`.
 - The tier table for scheduled jobs: `system/tools/model.lib.sh` (Python reads it through `shared/tools/model_ids.py`).
 
@@ -175,7 +175,7 @@ flowchart TD
   H -- no --> I{Building something?}
   I -- "spec written" --> I1[Worker, small model;<br/>someone else runs the tests]
   I -- "design not decided" --> I2[Lead, large model, on the person's say,<br/>writes the spec; then workers build]
-  I -- "neither / unsure" --> J[Medium-tier helper, the default]
+  I -- "neither / unsure" --> J[Medium-tier helper, where an unclear job goes]
 ```
 
 <!-- helper-chart:end -->
@@ -183,13 +183,13 @@ flowchart TD
 
 1. **Do:** decide whether a helper is needed at all — use the smallest tool that does the job (`canon/canonical-principles-sop.md` §5.12).
    - **Expect:** a helper only where the work is separable and its result can be checked.
-2. **Do:** classify the job with the routing order in the harness brief (`CLAUDE.md`, "Sending work to a sub-agent"), first match wins, and read off the tier below; a job that fits no row takes the medium tier, the default for helpers.
+2. **Do:** classify the job with the chart above (this SOP's routing order), first match wins, and read off the tier below; a job that fits no row, or one you are unsure of, takes the medium tier.
    - **Why:** the order asks two things — is it retrieving or deciding, and can the caller cheaply check the answer; "Lossy or unverifiable → not cheap, even when the task looks mechanical" (`CLAUDE.md:229-231`).
 
    | Tier | Scheduled-job name / agent model line | Jobs | Shipped agents on it |
    |---|---|---|---|
    | small | `small` / `haiku` | mechanical lookups: a file, a search, one fact, a shape check; a tool-less reader of untrusted text behind a Read-only wall | `worker`, `ingest-reader`, `ingest-tagger` |
-   | medium | `medium` / `sonnet` | the default for helpers; reading that summarizes, compares or judges; reading untrusted content for meaning with any tool beyond Read; driving many tool calls in a row; judgment someone relies on without re-checking | `archivist`, `sentinel`, `web-searcher`, `ingest-conclusions` |
+   | medium | `medium` / `sonnet` | judgment work, and where a job fits no row or you are unsure; reading that summarizes, compares or judges; reading untrusted content for meaning with any tool beyond Read; driving many tool calls in a row; judgment someone relies on without re-checking | `archivist`, `sentinel`, `web-searcher`, `ingest-conclusions` |
    | large | `large` / `opus` | the deliberate exceptions, where the reasoning is the deliverable; the person decides when the large tier runs | the advisory council's advisors (`.claude/skills/advisory-council/SKILL.md:25-36,127`); the autoplan review lenses `canon`, `value`, `postmortem`, `skills-sop` (`.claude/skills/autoplan/lenses/`) |
 
 3. **Do:** name the model on the spawn, or in the agent file's `model:` line.
@@ -207,6 +207,7 @@ flowchart TD
 2. **Do:** brief and supervise the helper as `canon/build-conformance-sop.md` §7 describes (output paths, reporting deviations, batching, stalls, safety stops).
 3. **Do:** leave the spawn unnamed unless the helper has to be addressable; if it is named, tell it in the prompt to send its full text back.
    - **Why:** a named helper's final text is discarded when it finishes.
+   - **Visible, not named:** helpers are always visible Agent spawns, never hidden shell runs; "named" in the person's own brief means visible and identified, not the `name=` parameter, which is what loses a helper's final text.
    - **Expect:** `system/hooks/guard_agent_return_channel.sh` (a hard block on the plain case; a text match, so a negated "sendmessage" gets past it, `canon/canonical-principles-sop.md:1335`) refuses a named spawn whose prompt states no way back.
 
 ### Accepting a helper's work
@@ -217,7 +218,7 @@ flowchart TD
 2. **Do:** for a claim that nothing is missing, run a mechanical check (a diff, a count, a search) rather than accept the helper's word, and first see that check fail on known-bad input.
    - **Why:** a checker can itself be presence-only; test it on known-bad input before trusting it passing (`canon/canonical-principles-sop.md:395`, 2026-10-28).
 3. **Do:** if the output is unusable, re-run once on the next tier up and say so; from the medium tier, ask the person before using the large tier.
-   - **Why:** escalation answers unusable output; a helper saying it is unsure is not a reason, because hedging is not failure (`CLAUDE.md`, "Sending work to a sub-agent").
+   - **Why:** escalation answers unusable output; a helper saying it is unsure is not a reason, because hedging is not failure (this reason once lived in the harness brief, which no longer carries it; it is kept here).
 4. **Do:** if you keep output you have not checked, label it unverified where it lands.
 
 ### A scheduled job calls a model
@@ -245,7 +246,7 @@ flowchart TD
 
 ## Pointers
 
-- **Rulings behind this SOP:** the person's rulings, stated here in plain words: the default helper tier is medium (2026-11-14); the person decides when the large tier runs; cheap-helper mode is personal practice; no hook checks the model on each spawn (2026-11-05). How much context a helper or checker gets: `canon/canonical-principles-sop.md` §12.g (2026-10-30, canon).
+- **Rulings behind this SOP:** the person's rulings, stated here in plain words: the helper tier is matched to the job (2026-11-25, "one rule, matched to the job"), and medium is where an unclear job goes (2026-11-14); the person decides when the large tier runs; cheap-helper mode is personal practice; no hook checks the model on each spawn (2026-11-05). How much context a helper or checker gets: `canon/canonical-principles-sop.md` §12.g (2026-10-30, canon).
 - **Evidence:** `system/tools/model.lib.sh`; `shared/tools/model_ids.py`; `system/tools/test_agent_pins.py`; `system/tools/tests/test_no_hardcoded_model_ids.sh`; `system/hooks/tests/test_delegation_override.sh`; `system/hooks/guard_agent_return_channel.sh`; `.claude/agents/*.md`; `system/ingestion-reader-contract.md`; commit `66a96a9`.
 - **Words used here:** **helper** — a sub-agent spawned to do one job and report back. **Tier** — small, medium or large: a class of model, mapped to an id in one table. **Pin** — the model line on a spawn or agent file. **Delegation line** — the one line injected every turn saying helpers are standing-authorized, how to pin them, and that a document someone will rely on goes to the reading tool, otherwise the chart. **Wall** — the tool list an agent is limited to.
 
@@ -257,7 +258,7 @@ flowchart TD
 
 Where the concepts above meet the code. Work in progress: entries are added as the harness changes.
 
-- `CLAUDE.md`, section "Sending work to a sub-agent" — the harness brief's first-match routing order for interactive helpers.
+- The chart in this SOP, under "Choosing the model" (between the `helper-chart:start` and `helper-chart:end` markers) — the first-match routing order for interactive helpers; `system/hooks/inject_helper_chart.sh`, which once printed it, is retired.
 - `.claude/agents/*.md` — the shipped helper agents; each file's `tools:` line is its wall and its `model:` line its pin.
 - `system/tools/test_agent_pins.py` — test: every shipped agent declares a tool list and pins a model; the untrusted-content readers hold Read only.
 - `system/hooks/inject_delegation_standing.sh` — every-turn sign: one permission sentence (helpers are user-requested and standing; name a model on every spawn); the tier-by-job tree and the reading-tool pointer now ride in the check-in, `system/hooks/inject_work_altitude.sh`.

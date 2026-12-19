@@ -1,6 +1,8 @@
 ---
 component: planning-desk
 title: "Planning desk"
+purpose: "Say what the planning desk is, the first desk brought up on V2: one folder of the person's own knowledge, a card and a weekly planning run, with the job rows and checks that earn its label."
+read_when: "Before changing or checking the planning desk, its diary runners or its four checks; when asking whether the desk is working or only built."
 source: origin/V2
 scope:
   - system/tools/planning-diary-run.sh # the diary job's runner (built; the row is off by canon)

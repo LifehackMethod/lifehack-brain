@@ -25,3 +25,9 @@ Text cut or moved out of the SOP, copied verbatim first. Append-only.
 ~~~~
 | Who is it for (where a person's build is filed) | plugin canon/manual.md:963 (where-things-live) |
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-4: completion-figure line extended with per-turn check fact
+
+~~~~
+- **The completion figure** (L17) [inferred method]: computed by code as the share of the form's slots that are filled AND confirmed (not `[inferred]` or `[hypothesis]`), every open §8 item counted unfilled, stale sections not counted; informs and never insists.
+~~~~

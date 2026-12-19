@@ -1,3 +1,8 @@
+---
+purpose: "Say what a complete desk is, how a desk meets every layer, and how a new desk is built and checked at the door."
+read_when: "Before building or changing a desk; when a desk's card, folders or loading look wrong."
+---
+
 # Desk-Building SOP — v2
 
 ⛔ `.claude/skills/deskname/` is a placeholder example path, not a file in this repo.
@@ -51,6 +56,7 @@ Every line traces to `canon/desk-building-sop.md`.
 
 - If building a desk → it is build mode, not use mode. The desk is born by writing knowledge and a card, never by building machinery. → §5
 - If building a desk → the birth sequence is: (1) scaffold or hand-write the eight items; (2) fill the card's three lines; (3) write two lines of purpose and two lines of canon; (4) the door checks it; (5) the `/deskname` command invocation is created; (6) the registry row is added. The first real desk's run corrects this sequence. → §7
+- If designing a new desk, at the scaffold step → write it as a spec in the component-page template, and flip it to its component page only when its checks pass, so the one document becomes the reference page instead of being rewritten (good practice, not a must). → §7 birth step 1
 - If the door names a problem → fix what it names and re-run. → §7 birth step 4
 - If it is the planning desk, or any desk that ships with the harness → same shape; everything that runs it lives in the platform. → §2
 - If something should behave the same for every desk → it is platform machinery, and the desk never contains a copy. → §3

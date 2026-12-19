@@ -6,17 +6,19 @@ created_at: 2026-06-17
 updated_at: 2026-10-31
 status: active
 authority: user
+purpose: "The decision layer for hooks: whether a hook is the right tool and which of the three kinds (BLOCK, INJECT, OBSERVE) to build."
+read_when: "Before deciding to build a hook, or when choosing between a hook, a skill and a sentence of canon; the mechanics are in hook-contract.md."
 reader_note: "The DECISION layer for hooks (WHEN + WHICH kind). Mechanics live in canon/hook-contract.md — where this page restates a mechanic, the copies agree with hook-contract.md. The single front door: it POINTS, it does not duplicate. Keep it concise."
 history: "canon/hook-sop.history.md (retired and moved text; never read in normal use)"
 route_format: "[section, line_in_this_file, purpose]; find a section by grep -n on its heading text; generated last, regenerate after any edit"
 route:
-  - ["§1", 107, "when a hook is worth building at all: the two reasons, the smallest tool, what not to hook"]
-  - ["§2", 114, "which of the three kinds: BLOCK, INJECT, OBSERVE"]
-  - ["§3", 120, "the three build principles the mechanics doc omits: the channel, fail-closed, lean injection"]
-  - ["§3.2", 122, "fail postures: closed, degrade-safe, or open with its reason"]
-  - ["§4", 125, "prove it fires: read the message, test through the registered entry point, deploy and restart"]
-  - ["DO NOT BUILD", 152, "what was tried and failed, grouped by the failure it teaches (read by deadend_check.py)"]
-  - ["§5", 274, "the front door: pointers to the mechanics and the other files"]
+  - ["§1", 109, "when a hook is worth building at all: the two reasons, the smallest tool, what not to hook"]
+  - ["§2", 116, "which of the three kinds: BLOCK, INJECT, OBSERVE"]
+  - ["§3", 122, "the three build principles the mechanics doc omits: the channel, fail-closed, lean injection"]
+  - ["§3.2", 124, "fail postures: closed, degrade-safe, or open with its reason"]
+  - ["§4", 127, "prove it fires: read the message, test through the registered entry point, deploy and restart"]
+  - ["DO NOT BUILD", 154, "what was tried and failed, grouped by the failure it teaches (read by deadend_check.py)"]
+  - ["§5", 276, "the front door: pointers to the mechanics and the other files"]
 ---
 
 # Hook SOP — when & how to reach for a hook

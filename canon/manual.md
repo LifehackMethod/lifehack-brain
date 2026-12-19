@@ -1,6 +1,8 @@
 ---
 topic: [system-architecture]
 title: "Lifehack Manual — how the whole system works together (middle altitude)"
+purpose: "The middle-altitude description of how the parts of the Lifehack system work together: labels, the human/machine split, the three compromises, folders, scheduled jobs, and a ranked entry per part."
+read_when: "When you need to know how parts combine into an outcome, what a label like LIVE or PARTIAL claims, or which part owns a job; not for step-by-step mechanics of one part (see canon/components/)."
 record_type: reference
 desk: root
 created_at: 2026-07-21
@@ -13,11 +15,38 @@ authority: user
 
 > LADDER: MANUAL (how it works together). up → the map ; full mechanics → the component pages in `canon/components/`
 
+## What are you doing? Start here.
+
+Find the job you are about to do. Each entrance says what to do first and where to go. Rulebooks are never chosen from memory and never skimmed: a list is written, checked by code, and every chosen rulebook is read in full.
+
+### The method every entrance uses (before you audit, plan or build)
+
+1. A strong model (a capable helper given this one job, called the chooser below) gets the task and the menu. `python3 system/parts/reading_list_check.py --menu` prints, fresh each time, every file in `canon/` with its length, its purpose and read-when lines where it has them, and its headings. The instructions for the choosing model are in `system/parts/reading_list_prompt.md`.
+2. The model writes one line per canon file: IN (it quotes the part of the task the file touches and the exact heading that governs it), OUT (one plain reason), or ALWAYS (the four files read every time: `canon/canonical-principles-sop.md`, `canon/v2-architecture-vision.md`, `canon/security-canon.md`, `canon/build-conformance-sop.md`). "Might be relevant" is OUT.
+3. `python3 system/parts/reading_list_check.py --check <list file>` refuses a list that skips a file, doubles one, invents one, has an IN line with no task quote, or names a heading that is not in the file. A refused list goes back to the chooser once with the reason; a second refusal stops the work and says so.
+4. Every file the check prints under READ is read in full with the reading tool (`shared/tools/read_harness.py --whole`), run by a visible, named helper. Work from what those reads found.
+5. Show the person the OUT lines with their reasons, so a rulebook wrongly left out can be pulled back in.
+
+The check proves nothing was skipped silently. It cannot prove the chooser was right, so the OUT list is always looked at by a person, or by the coordinator window (the window that hands out and checks the build work). The `/build` skill already does steps 1 to 5 before its first card.
+
+### Auditing something
+
+Task for the chooser: the thing being audited (a skill, a hook, a plan, a part). Run the method, then ask the readers: where does this thing break these rulebooks? For what a LIVE, PARTIAL or DORMANT label means and what earns it, read THE LABELS in this manual, then `canon/status-health-proof-sop.md`. Do not trust a label with no dated check (a recorded test, with the day it ran) behind it.
+
+### Building something
+
+Task for the chooser: what you are about to build, in your own words. Run the method before you design, not after. Where a new file goes is answered by THREE FOLDERS in this manual and by the build-conformance rulebook (always read). A new part (any piece of the system that does a job: a hook, a tool, a skill, a scheduled job) gets a spec first, and flips to a component page in `canon/components/` once it is built and hooked in; component pages are marked IN or OUT like any rulebook.
+
+### Operating the system
+
+Something ran, broke, or you need to know what is live. A scheduled job and the texts that say it broke: CRON AND ALARMS in this manual; adding or changing a job is the rulebook section called "Add a job (the recipe)" in the scheduled-jobs rulebook. What a label or tile claims: THE LABELS. Where things live on disk: THREE FOLDERS. For a change you are about to make to the running system, go back to "Building something".
+
+### How the parts work together
+
+Read this manual from here down. THE THREE COMPROMISES say what the system deliberately is not, so nobody "fixes" it. THREE FOLDERS says where every file lives. CRON AND ALARMS tells one subsystem end to end. ELEMENT ENTRIES give one narrative per part, ending in a list of what each part reads, feeds, guards and is guarded by. Each part's label says only what a dated check showed; an entry describes how the part is meant to work, and the label says how far that has been proven.
+
 > **What this is (the MIDDLE altitude of the self-schematic — renamed from `flow-registry.md` 2026-07-22).**
-> A **manual**: a medium-density, ~5,000-ft description of how the whole Lifehack system works and
-> operates **together** — how the parts combine into outcomes. It is DESCRIPTIVE, not a dumb index and
-> not the weeds. It does **NOT** get into how each individual part works step-by-step — that lives one
-> level down.
+> A **manual**: a medium-density, ~5,000-ft description of how the whole Lifehack system works and operates **together**. It is DESCRIPTIVE, not a dumb index and not the weeds; how each individual part works step-by-step lives one level down.
 >
 > **The three altitudes (the operator, locked 2026-07-22):**
 > - **TIP = a MAP** — a bare schematic (boxes · arrows · pointers) that sits whole inside the harness brief, the plugin's root `CLAUDE.md`, delivered at session start by the plugin's SessionStart hook. There are no per-desk copies. Loads every session.
@@ -179,80 +208,6 @@ everyone's. A scoped directory add stays allowed; it is deliberate. And in a sha
 
 The CODE/LLM SEAM chapter (2026-08-09, provisional) was retired on 2026-11-07; its text is in manual.history.md.
 
-## THE RANKED ELEMENT LIST — the index (each links DOWN to its encyclopedia entry)
-
-> The load-bearing components in rank order. Each: **slug** *(scope)* — its label (earned by a dated check; see THE LABELS) → its base file. A `↓ #slug` means a full middle-altitude entry exists below; trivial parts get this index line only (per `map-format-specs.md §8.5`). Slug = map box = manual header = filename stem (2 gloss exceptions: `save`→save.md, `memory-read`→read.md).
-
-> **⛔ ONE DONOR PART LISTED HERE DID NOT MIGRATE — read this before following a pointer** (migration note, 2026-08-15; updated 2026-11-14).
-> This index began as the donor's list of 51. On 2026-11-14, parts that never shipped here, or that the system no
-> longer has, were taken out of this manual; the numbers below keep the donor's numbering, so a gap marks a part
-> taken out. **One listed part does not ship here, and its `elements/<slug>.md` file is absent by decision, not by
-> accident:**
->
-> - `elements/overmyshoulder.md` — ⛔ excluded from the migration: **browser-bound.** It reads a live Chrome
-> tab, and the whole Chrome path was ruled out of this system (the two corrections that recorded it are in manual.history.md).
->
-> Every other numbered line below resolved when `elements/` existed; none resolves now that it is archived (2026-11-22).
-
-> ⭐ **ADDENDUM — TWO ELEMENTS WERE AUTHORED HERE AND TAKE NO NUMBER.** The numbered list above keeps the
-> **donor's** numbering, and no new number is added to it; a 52nd line would make it impossible to tell which
-> entries were inherited and which were written here. So these two sit outside the numbering rather than
-> extending it. **Both files exist on disk and both ship.**
->
-> `elements/` held 49 element files plus one history file (`where-things-live.history.md`) until it was archived 2026-11-22. Besides the
-> numbered and authored-here entries, it held code-root, health-line, job-run, shared-layer and the-door, which
-> take no index line (re-counted at landing).
->
-> - **planning** *[GLOBAL]* — PARTIAL·gap [provisional] (honor) → `system/organism/elements/planning.md` · ↓ `#planning` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
->   The daily + weekly cadence layer. It is **not** a rename of the donor's calendar-desk file (which
->   stayed private) — that file described one person's own calendar desk; this one describes the generic
->   capability that shipped. Do not reconcile the two.
-> - **brain** *[GLOBAL]* — PARTIAL [provisional] (honor) → `system/organism/elements/brain.md` · ⏳ no `## brain` entry
->   below yet. The system's self-description layer — this manual, the map above it, and the element
->   corpus below it. The base file is complete.
-
-1. **ingest-gate** *[GLOBAL]* — LIVE·gap → `system/organism/elements/ingest-gate.md`  · ↓ `#ingest-gate` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-2. **security-ingest-gate** *[GLOBAL]* — LIVE → `system/organism/elements/security-ingest-gate.md`  · ↓ `#security-ingest-gate` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-3. **egress-allowlist-wall** *[GLOBAL]* — LIVE·gap → `system/organism/elements/egress-allowlist-wall.md`  · ↓ `#egress-allowlist-wall` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-4. **hook-plane** *[GLOBAL]* — PARTIAL → `system/organism/elements/hook-plane.md`  · ↓ `#hook-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-5. **canon** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/canon.md`  · ↓ `#canon` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-6. **save** *[GLOBAL]* — PARTIAL → `system/organism/elements/save.md`  · ↓ `#save` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-7. **memory-read** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/read.md`  · ↓ `#memory-read` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-8. **journal** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/journal.md`  · ↓ `#journal` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-9. **claude-md-pyramid** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/claude-md-pyramid.md`  · ↓ `#claude-md-pyramid` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-10. **pm-flag** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/pm-flag.md`  · ↓ `#pm-flag` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-11. **gws-plane** *[GLOBAL]* — LIVE·gap → `system/organism/elements/gws-plane.md`  · ↓ `#gws-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-12. **cron** *[GLOBAL]* — LIVE → `system/organism/elements/cron.md`  · ↓ `#cron` (Linux and Windows: `pulse.sh` + cron; see CRON AND ALARMS) ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-13. **grand-central** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/grand-central.md`  · ↓ `#grand-central` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-14. **safe-reader-plane** *[GLOBAL]* — LIVE·gap → `system/organism/elements/safe-reader-plane.md`  · ↓ `#safe-reader-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-15. **sentinel** *[GLOBAL]* — LIVE·gap → `system/organism/elements/sentinel.md`  · ↓ `#sentinel` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-16. **email-service** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/email-service.md`  · ↓ `#email-service` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-17. **item-store** *[GLOBAL]* — LIVE·gap → `system/organism/elements/item-store.md`  · ↓ `#item-store` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-18. **skill-system** *[GLOBAL]* — PARTIAL → `system/organism/elements/skill-system.md`  · ↓ `#skill-system` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-19. **project-manager** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/project-manager.md`  · ↓ `#project-manager` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-20. **scratch-capture-gate** *[GLOBAL]* — LIVE·gap → `system/organism/elements/scratch-capture-gate.md`  · ↓ `#scratch-capture-gate` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-22. **health-invariants** *[GLOBAL]* — DORMANT → `system/organism/elements/health-invariants.md`  · ↓ `#health-invariants` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-23. **archivist** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/archivist.md`  · ↓ `#archivist` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-25. **notify-plane** *[GLOBAL]* — LIVE [provisional] → `system/organism/elements/notify-plane.md`  · ↓ `#notify-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-26. **backlog-authority** *[GLOBAL]* — PARTIAL → `system/organism/elements/backlog-authority.md`  · ↓ `#backlog-authority` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-27. **label-checker** *[GLOBAL]* — LIVE·gap → `system/organism/elements/label-checker.md`  · ↓ `#label-checker` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-28. **build-plan-plane** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/build-plan-plane.md`  · ↓ `#build-plan-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-29. **plan-integrity-cluster** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/plan-integrity-cluster.md`  · ↓ `#plan-integrity-cluster` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-30. **research-web-plane** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/research-web-plane.md`  · ↓ `#research-web-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-31. **ingest-run-lib** *[SHARED: ingest desks/cron]* — PARTIAL (unproven until stamped) → `system/organism/elements/ingest-run-lib.md`  *(index line only)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-33. **strategic-navigation-cluster** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/strategic-navigation-cluster.md`  · ↓ `#strategic-navigation-cluster` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-34. **statusline-hud** *[GLOBAL]* — LIVE·gap [provisional] → `system/organism/elements/statusline-hud.md`  · ↓ `#statusline-hud` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-35. **council-engine** *[GLOBAL]* — LIVE·gap → `system/organism/elements/council-engine.md`  · ↓ `#council-engine` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-36. **translator-cluster** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/translator-cluster.md`  · ↓ `#translator-cluster` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-37. **red-team** *[GLOBAL]* — LIVE [provisional] → `system/organism/elements/red-team.md`  · ↓ `#red-team` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-38. **topic-vocab-lint** *[GLOBAL]* — DORMANT → `system/organism/elements/topic-vocab-lint.md`  *(index only — dormant)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-39. **compute-mechanically-gate** *[SHARED: finance desks]* — not labelled yet (to be set by a check) → `system/organism/elements/compute-mechanically-gate.md` (its hook `inject_compute_mechanically.sh` is a row in `system/register/register.jsonl`, generated into `hooks/hooks.json`) ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-46. **world-model-ingestion** *[GLOBAL]* — LIVE → `system/organism/elements/world-model-ingestion.md`  *(index line only)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-47. **overmyshoulder** *[GLOBAL·optional]* — DORMANT → `elements/overmyshoulder.md`  *(index only — dormant)*
-48. **calculate** *[SHARED: finance desks/manual]* — DORMANT → `system/organism/elements/calculate.md`  *(index only — dormant)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-49. **google-sheet** *[GLOBAL·optional]* — DORMANT → `system/organism/elements/google-sheet.md`  *(index only — dormant)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-50. **alarms** *[GLOBAL]* — LIVE → `system/organism/elements/alarms.md`  · ↓ `#alarms` (the name "hospital" retired 2026-10-29) ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
-
 ---
 
 ## THREE FOLDERS — one file, one folder (ruled 2026-10-29; named folders 2026-11-12)
@@ -273,7 +228,7 @@ window in a private repo is in that repo's own DESKS manual, not this one. So ha
 manual and `canon/components/` through the plugin's own root, the same way the session hook finds `CLAUDE.md`.
 
 **Three musts (approved by Enver, 2026-10-29).** (1) One file, one folder: no file exists in two folders; a duplicate is resolved to one, and the
-loser is archived, not deleted. (2) Harness paths are resolved from the plugin root. (3) The harness must not
+loser is archived, not deleted. A default that ships in the plugin and a person's own version of it are not a duplicate: the plugin keeps the default, the person's version is the one that runs, and it should be plain which one ran (P-133). (2) Harness paths are resolved from the plugin root. (3) The harness must not
 change a note's format in a way an older copy of the system cannot read: the brain folder is shared.
 
 **How a build conforms to all this, and how we know:** `canon/build-conformance-sop.md`.
@@ -434,7 +389,7 @@ The old step-by-step (struck through on 2026-10-27) moved to manual.history.md, 
 
 > Each non-trivial element: a `## <slug>` entry — one-line purpose + a TYPED INTEROP SEAM LIST (compress words, never seams). Seam-verbs = the closed set in §8.3. Derived from each element's own INTEROP SEAMS (2026-07-24 fan-out).
 
-## ingest-gate · every safe_* tool call   [LIVE·gap]   → system/organism/elements/ingest-gate.md
+## ingest-gate · every safe_* tool call   [LIVE·gap]
 Python gate inside the door — sanitize → injection-scan → Sentinel-verdict pipeline called by every safe_* tool after the hook allows entry. Distinct from security-ingest-gate (the hook wall); these two compose.
 
 INTEROP:
@@ -450,7 +405,7 @@ INTEROP:
   SYNCS      ingest-gate-signature  · contract v1.1 in system/schemas/ingest-gate-signature.md (records the REAL-ATTACK lift); any change takes a schema_version bump
   GUARDED-BY security-ingest-gate   · ingest_gate_enforce.sh forces callers through safe_* tools, which causes gate() to be called
 
-## security-ingest-gate · ingest_gate_enforce.sh   [LIVE]   → system/organism/elements/security-ingest-gate.md
+## security-ingest-gate · ingest_gate_enforce.sh   [LIVE]
 Sanitize/gate every external-read channel so no unsanitized, attacker-authorable content ever reaches the model's context. One hook subsumed six scattered per-channel deny hooks — a REDIRECT gate, not a wall.
 
 INTEROP:
@@ -461,7 +416,7 @@ INTEROP:
   WRITES→      state/item-store/     · enforces single-writer invariant on the item-store (non-writer writes blocked)
   GUARDED-BY   ingest_gate_enforce.sh   · PreToolUse on Bash/WebFetch/WebSearch/Read — the hook itself IS this element; fail-closed on unparseable input
 
-## egress-allowlist-wall · always-on   [LIVE·gap]   → system/organism/elements/egress-allowlist-wall.md
+## egress-allowlist-wall · always-on   [LIVE·gap]
 Block every outbound network call to a host not on the allowlist — so a hijacked session cannot exfiltrate data. ·gap because dynamic-URL and env-var-credential paths are fail-open.
 The in-process domain seal inside `system/tools/safe_fetch.py` (Level 2) has a persistent switch file, `system/safe-fetch-allowlist.md` (same ALLOWLIST-START/END markers as `system/egress-allowlist.md`), and resolves every read to three named outcomes: **OFF** (allowed, and it says so on stderr once per process) · **ON** (off-list host refused *before the socket opens*) · **AMBIGUOUS** (refused). The `SAFE_FETCH_ALLOWLIST` env var is the per-run seal and outranks the file. `--l2-status` reports the switch position without fetching; `system/tools/test_egress_level2.py` holds its tests.
 The shipped switch file stays `off`; `job-run.sh` arms the seal for every scheduled job from `job-fetch-hosts.txt` plus the person's own list. Session reads stay unsealed by design.
@@ -480,7 +435,7 @@ INTEROP:
   READS        label-checker          · `rebuild/conformance-lab/` fire-tests guard_egress.sh + enforce_egress_allowlist.sh with synthetic probes to produce the LIVE/PARTIAL verdict; the checker makes LIVE a meaningful claim
   GUARDED-BY   guard_egress.sh · enforce_egress_allowlist.sh · ingest_gate_enforce.sh   · the walls that fire here
 
-## hook-plane · system/hooks/ + system/register/register.jsonl   [PARTIAL]   → system/organism/elements/hook-plane.md
+## hook-plane · system/hooks/ + system/register/register.jsonl   [PARTIAL]
 The system's immune layer — the registered guard fleet across the hook event categories that intercept every Claude tool call at runtime to enforce behavioral invariants autonomously, without asking the human. PARTIAL because not all doctrine rules are hook-backed.
 
 INTEROP:
@@ -511,7 +466,7 @@ INTEROP:
   GUARDED-BY  egress-allowlist-wall · guard_egress + enforce_egress_allowlist gate all raw outbound Bash calls; the egress-allowlist-wall element is the downstream policy store these hooks enforce
   FEEDS       rating-capture     · rating_capture.sh (UserPromptSubmit) writes system/learnings-signals.jsonl + system/learnings/ failure files; quality-signal store downstream of hook-plane
 
-## canon · canon/   [PARTIAL·gap]   → system/organism/elements/canon.md
+## canon · canon/   [PARTIAL·gap]
 Human-vetted top trust tier — always-loaded floor of durable memory; `guard_canon_write.sh` mechanically enforces `authority: user` as the human-promotion signal. The manual /save gate IS the feature (Divergence-1), not a gap.
 
 INTEROP:
@@ -530,7 +485,7 @@ INTEROP:
   SYNCS       canon_conflict_scan.py    · conflict scan and /read lazy-canon must walk the same ladder scope; a drift silently admits duplicates at save-time
   COMPLEMENTS validate_on_write.sh      · PostToolUse advisory; fires after any Write/Edit; non-blocking frontmatter nudge (topic: gap not caught here)
 
-## save · /save   [PARTIAL]   → system/organism/elements/save.md
+## save · /save   [PARTIAL]
 Turn what happened in a session into durable, correctly-filed memory — with a human gate on anything permanent. Canon WRITE is hook-walled; the residual honor surface is the model's routing choice and journal-first discipline.
 
 INTEROP:
@@ -550,7 +505,7 @@ INTEROP:
   GUARDED-BY   pm_persist.sh        · UserPromptSubmit; injects active brief + flag reminders every turn
   GUARDED-BY   save_routing_hint.sh · UserPromptSubmit; intercepts "save this" natural-language triggers; routes to scratchpad or forces ASK
 
-## memory-read · /read | /checkin | /project-manager invocation   [PARTIAL (honor)]   → system/organism/elements/read.md
+## memory-read · /read | /checkin | /project-manager invocation   [PARTIAL (honor)]
 Rehydrate the right slice of durable memory into a session so context is never rebuilt from scratch. Manual/directed by design — the session floor is auto-loaded; /read is the directed top-up.
 
 INTEROP:
@@ -572,7 +527,7 @@ INTEROP:
   GUARDED-BY guard_write_paths      · PreToolUse Write|Edit — /checkin brief + journal writes stay in approved Drive paths
   COMPLEMENTS scratch-capture-gate  · scratch_capture_gate.sh (Stop hook) bounces the turn at 100k-token boundaries when pad capture is due; reads the pm-flag-armed brief path as its scratchpad target
 
-## journal · system/journal.md   [PARTIAL (honor)]   → system/organism/elements/journal.md
+## journal · system/journal.md   [PARTIAL (honor)]
 The single append-only event log — the common backstop all write paths must hit before touching any mutable file, and the sole source the planning pipeline reads for its daily diary. Journal-first ordering is [honor]-only; residency wall is hook-enforced.
 
 INTEROP:
@@ -587,7 +542,7 @@ INTEROP:
   READS    archivist-audit    · uses journal-newer-than-brief as a staleness check (N. stale-brief rule)
   GUARDED-BY   guard_write_paths   · PreToolUse: allows Write/Edit to Drive path; blocks Write/Edit to the clone-side copy — residency enforcement
 
-## claude-md-pyramid · session-init   [PARTIAL·gap]   → system/organism/elements/claude-md-pyramid.md
+## claude-md-pyramid · session-init   [PARTIAL·gap]
 Always-loaded system-prompt stack (global cap + root doctrine + per-desk doctrine) plus the SessionStart hook that injects Drive-side canon, TELOS, and the pulse brief. ·gap because Bash writes bypass the write-guard and a failed hook silently drops the entire Drive-side floor.
 
 INTEROP:
@@ -602,7 +557,7 @@ INTEROP:
   READS        pulse-cron             · session_context_loader.sh reads state/pulse-brief.md on every SessionStart; the pyramid is the sole consumer; the writer is currently UNKNOWN (open loop OL-4)
   READS        archivist              · Archivist proposes placements to desks/{desk}/canon/*.md and records/canon/*.md — the exact stores the pyramid loads; approved proposals (via /save) directly alter what the next session sees
 
-## pm-flag · pm_flag.sh arm/status/clear   [PARTIAL·gap]   → system/organism/elements/pm-flag.md
+## pm-flag · pm_flag.sh arm/status/clear   [PARTIAL·gap]
 The singleton on/off switch that tells the whole organism which project brief is currently active — armed by skills, re-injected every turn, read by every hook that routes saves, HUD tiles, plan announces, and session-close captures. Hub, not wall: pm-flag does not block anything on its own; it is a routing-state source read by the gates and skills that do the actual work.
 
 INTEROP:
@@ -620,7 +575,7 @@ INTEROP:
   READS       statusline-hud     · statusline.sh reads the pm flag to compose the proj: HUD tile (slug + freshness color) and desk: bottom-bar field (TRUTH CONTRACT: desk field shows desk, never slug) [honor for read]
   GUARDED-BY  guard_statusline_lock.sh · PreToolUse Bash hook blocks Bash commands that destroy or repoint the statusline script that reads the pm flag; flag store itself (~/.claude/run/pm/) has no PreToolUse write guard [hook]
 
-## gws-plane · gws   [LIVE·gap]   → system/organism/elements/gws-plane.md
+## gws-plane · gws   [LIVE·gap]
 Single, locked, Bash-only conduit for all Google Workspace reads and writes — binary, auth, capability tiers, write-guard stack, and per-channel ingest wrappers that sanitize untrusted content before it enters context. MCP calendar write bypass is the live gap.
 
 INTEROP:
@@ -643,7 +598,7 @@ INTEROP:
   SYNCS       grand-central                   · Google-touching skills route through desks that invoke this plane
   COMPLEMENTS security-ingest-gate            · ingest_gate_enforce.sh overlaps — the ingest gate IS the on-path enforcement arm of this plane for read channels
 
-## cron · launchd + job-run.sh, one agent per enabled row   [LIVE]   → system/organism/elements/cron.md
+## cron · launchd + job-run.sh, one agent per enabled row   [LIVE]
 Runs each scheduled job on time and decides whether it really worked. One launchd agent per enabled row; the launch line
 reads the code-root pointer and runs `job-run.sh`, which holds a lock, a time limit, and the row's content check; only a
 passing check counts as success. The door refuses a row that breaks the rules. No AI in this chain except what a row's
@@ -659,7 +614,7 @@ INTEROP:
 
 ## pulse-cron (Linux/Windows) — old entry in manual.history.md; mechanics in system/organism/elements/cron.md
 
-## grand-central · scheduled email/tasks/cal writers   [PARTIAL·gap]   → system/organism/elements/grand-central.md
+## grand-central · scheduled email/tasks/cal writers   [PARTIAL·gap]
 Scheduled headless runners, each from its own row in system/jobs.md (launchd → job-run.sh on a Mac; pulse.sh on Linux/Windows), pull Gmail threads, Google Tasks, and Calendar events and write faithful, schema-validated, injection-scanned records to Drive-backed v2 stores — the single authoritative write path for all three channels.
 
 INTEROP:
@@ -672,7 +627,7 @@ INTEROP:
   KEYS-OFF   cron                   · all three writers are rows in system/jobs.md; their rows are the sole trigger source for the write paths
   SHARES     security-ingest-gate   · email_convert.py, ingest_gate.py, safe_input.py (in-degree 17), and intake_reader.py are shared library components used by grand-central's Python writers AND by security-ingest-gate's redirect targets
 
-## safe-reader-plane · safe_*/email_convert cluster   [LIVE·gap]   → system/organism/elements/safe-reader-plane.md
+## safe-reader-plane · safe_*/email_convert cluster   [LIVE·gap]
 Every byte of external content — web, email, calendar, tasks, documents, search results — passes through the whole Sentinel pipeline before the model reads it: scrub, injection scan, the tool-less judge reader (which reads the flagged spans), and quarantine, and a hook plane blocks every raw-read bypass.
 The in-process seal in safe_fetch.py is armed for scheduled jobs (see egress-allowlist-wall); the Bash-command domain hook is described there.
 
@@ -688,7 +643,7 @@ INTEROP:
   KEYS-OFF     canon/security-canon.md · reader-actor split contract + channel classification lives there
   COMPLEMENTS  websearch               · /websearch wraps safe_search_api.sh, the only search path, for interactive sessions
 
-## sentinel · ingest-path   [LIVE·gap]   → system/organism/elements/sentinel.md
+## sentinel · ingest-path   [LIVE·gap]
 Classify every inbound scan finding as CLEAN / FLAG / DANGER; push a phone alert unless the reader judged it BENIGN; on a REAL-ATTACK verdict pause the source, send one critical text and reversibly quarantine the message — then write to an append-only event ledger and refresh the security dashboard tile. ·gap because NTFY push and Gmail quarantine are fail-open via env-var test-disable flags, and the email FLAG-floor is caller-convention not hook-enforced.
 
 INTEROP:
@@ -699,7 +654,7 @@ INTEROP:
   FEEDS        ingest-coverage        · sentinel-events.jsonl is the fallback coverage source when ingest-provenance.jsonl is absent; ingest_coverage.py switches automatically
   GUARDED-BY   hook-plane             · security-ingest-gate (ingest_gate_enforce.sh, PreToolUse Bash/WebFetch/WebSearch/Read) routes every external read through the sanitizer stack before sentinel sees findings; enforce_egress_allowlist.sh + guard_egress.sh fire on every Bash invocation in the ingest harness
 
-## email-service · email_service_read.py / read_thread()   [PARTIAL [provisional]]   → system/organism/elements/email-service.md
+## email-service · email_service_read.py / read_thread()   [PARTIAL [provisional]]
 The sanctioned, security-layered READ path for the per-thread faithful store — every desk reads email through read_thread(), never directly from the store files. Distinct from grand-central (the WRITE side): grand-central is the scheduled janitor that writes faithful records; this element is only the read adapter.
 
 INTEROP:
@@ -714,7 +669,7 @@ INTEROP:
   SYNCS       email_thread_schema.py · both the janitor's write path and read_thread() Step 3 import email_thread_schema; load-bearing assertion: message_count == len(messages)
   SYNCS       ingestion-reader-contract.md · adapter's _write_scratch() must stay in sync with the contract's scratch-dir path format, MARKER prefix, and scan-verdict semantics
 
-## item-store · item-store   [LIVE·gap]   → system/organism/elements/item-store.md
+## item-store · item-store   [LIVE·gap]
 Drive-backed flat-file mirror of Google Tasks and Calendar events — read exclusively through a security adapter that routes structured fields inline and isolates third-party free-text to /tmp/rdr scratch; hook wall enforces single-writer access. Python callers passing isolate=False are the accepted design gap.
 
 INTEROP:
@@ -731,7 +686,7 @@ INTEROP:
   SYNCS       item_schema.py          · both sync writers AND the read adapter import from item_schema.py; a schema change propagates to all four modules
   COMPLEMENTS email-service           · email store and item store share doctrine (verbatim mirror, single writer, adversarial free-text, lifecycle states) but are independent stores with independent adapters
 
-## skill-system · new-skill.sh / SKILL.md write   [PARTIAL·gap]   → system/organism/elements/skill-system.md
+## skill-system · new-skill.sh / SKILL.md write   [PARTIAL·gap]
 Full lifecycle of a Lifehack skill — from scaffolded birth, through frontmatter enforcement and slash-command registration, to every-turn anchor re-injection that keeps a leading skill on-frame across a long session. Birth conformance is hook-enforced; behavioral quality and shape compliance are honor-system.
 
 INTEROP:
@@ -745,7 +700,7 @@ INTEROP:
   GUARDED-BY   enforce_skill_frontmatter.sh · PreToolUse Write — exit-2 BLOCKS non-conformant SKILL.md writes (description + YAML + 500-line cap); Write-only (not Edit)
   GUARDED-BY   skill_anchor_inject.sh · UserPromptSubmit — re-injects lean anchor body every turn when armed; DEGRADE-SAFE
 
-## project-manager · /project-manager | "track this" | build invocation   [PARTIAL (honor)]   → system/organism/elements/project-manager.md
+## project-manager · /project-manager | "track this" | build invocation   [PARTIAL (honor)]
 Arm a session-scoped flag → re-inject the active brief on every turn → run HITL Frame intake on create → compact the scratchpad losslessly at close → block the Stop event until capture is confirmed. Primary behavioral contract is honor-system; only the Stop-capture gate is a real blocker.
 
 INTEROP:
@@ -762,7 +717,7 @@ INTEROP:
   FEEDS      build-plan-plane       · project-manager records a Current plan pointer in ## SCRATCHPAD and links the plan path; build-plan-plane likely picks up the linked plan via pm_persist injection
   GUARDED-BY guard_write_paths      · guard_write_paths.sh (PreToolUse Write|Edit) gates all Write/Edit to the brief path; allows Drive-root paths, blocks everything else; does NOT check section content or archive status
 
-## scratch-capture-gate · scratch_capture_gate.sh   [LIVE·gap]   → system/organism/elements/scratch-capture-gate.md
+## scratch-capture-gate · scratch_capture_gate.sh   [LIVE·gap]
 Prevent session-memory loss by blocking every turn-end (once per ~100k-token bucket) when the active scratchpad has un-captured work — forcing the model to surface an ADDED-lines receipt before the turn can complete. Receipt content is model-executed, not mechanically verified [honor].
 
 INTEROP:
@@ -772,11 +727,11 @@ INTEROP:
   SHARES       project-manager   · the active brief's ## SCRATCHPAD is this gate's target pad; pm_persist.sh injects the brief + flag every turn, refreshing pm_flag for this gate; pm_flag_recover.py repairs a dropped pm_flag this gate depends on
   KEYS-OFF     hook-plane        · its Stop-event row in system/register/register.jsonl (generated into hooks/hooks.json) is what arms this gate; removing the row disables continuous capture
 
-## health-invariants · health_invariants.py   [DORMANT]   → system/organism/elements/health-invariants.md
+## health-invariants · health_invariants.py   [DORMANT]
 Checks five structural invariants (the critical hooks are present and committed, among others). Built; nothing calls it since the watcher jobs retired on 2026-10-29.
 (old entry moved to manual.history.md, 2026-11-14)
 
-## archivist · /archivist-*   [PARTIAL·gap]   → system/organism/elements/archivist.md
+## archivist · /archivist-*   [PARTIAL·gap]
 Read-only knowledge-health scanner and placement oracle — detects structural drift + misplacements, proposes corrections, routes placement candidates; never writes durable content except its own territory-map index and controlled log outputs. Its scheduled rows are off (contract fields TBD); Bash-write bypass is the primary gap.
 
 INTEROP:
@@ -794,8 +749,8 @@ INTEROP:
   SYNCS       ingest-filer            · ingest-filer calls archivist-route inline (Step A of its routing procedure), which reads system/canon-purpose-map.md; territory map freshness gates ingest-filer routing quality
   READS       notify-plane            · archivist-run.lib.sh _ping() calls notify-send.sh → ntfy on each NEEDS_REVIEW result; notify-plane handles rate/dedup/quiet-hours gating
 
-## notify-plane · any component calling notify-send.sh   [LIVE [provisional]]   → system/organism/elements/notify-plane.md
-The single, governor-gated outbound push channel — every Lifehack alarm that reaches the user's phone passes through here and nowhere else. No hooks; structural enforcement by convention (all callers call the script; governor is called unconditionally inside it).
+## notify-plane · any component calling notify-send.sh   [LIVE [provisional]]
+The single, governor-gated outbound push channel — every Lifehack alarm that reaches the user's phone passes through here and nowhere else. No hooks; structural enforcement by convention (all callers call the script; governor is called unconditionally inside it). Phone alerts go out through an outside relay (ntfy.sh), so they stay off until the person sets up their own topic (P-94).
 
 INTEROP:
   CHAINS     cron                   · job-run.sh texts when a job is down, recovered, stood down, or not running
@@ -805,7 +760,7 @@ INTEROP:
   CHAINS     archivist              · archivist-run.lib.sh calls notify-plane on archivist completion
   SHARES     notify-governor        · governor is a sub-component of notify-plane, not a separate interop peer
 
-## backlog-authority · backlog_groom.py + backlog-health.py   [PARTIAL]   → system/organism/elements/backlog-authority.md
+## backlog-authority · backlog_groom.py + backlog-health.py   [PARTIAL]
 Reads the typed system backlog (~0-LLM in steady state) and emits an honest DECOMPOSED count — actionable_debt (type:debt AND state:actionable); proposes grooming actions but never executes them. Supervised drain path is unbuilt (GAP-1).
 
 INTEROP:
@@ -816,7 +771,7 @@ INTEROP:
   KEYS-OFF     desk-registry · groomer reads the person's desk list (<notes>/desks/desk-registry.yaml, via shared/desk_list.py; the plugin ships none) for open_loops_path + backlog_mode; a desk missing from the list is excluded, and a broken list is reported with its real error
   GUARDED-BY   guard_ledger_discipline   · PreToolUse Write|Edit: blocks adding ✅/RESOLVED/CLEARED/FIXED annotation to ## Open — enforces deletion-not-annotation discipline structurally
 
-## label-checker · manual CLI   [LIVE·gap]   → system/organism/elements/label-checker.md
+## label-checker · manual CLI   [LIVE·gap]
 Fire-test every guard the self-schematic map claims is enforced against a synthetic violation and compute LIVE / PARTIAL / DORMANT from the result, writing a receipt (what, when, result); then stamp the computed label into the element file. ·gap because label_manifest.yaml is unguarded and no scheduled re-check runs.
 
 INTEROP:
@@ -828,7 +783,7 @@ INTEROP:
   FEEDS        notify-plane           · label-checker exits non-zero (exit 1) on any downgrade; a weekly scheduled re-check turns that non-zero into a phone text through notify-plane
   COMPLEMENTS  conformance-lab        · conformance-lab (`rebuild/conformance-lab/`) also fires hook scripts against payloads via bash stdin; label-checker runs manifest-declared probes for map-honesty; conformance-lab runs adversarial bake-off suites for enforcement-tournament selection; neither reads the other's ground-truth file; neither subsumes the other
 
-## build-plan-plane · /autoplan + /build   [PARTIAL (honor)]   → system/organism/elements/build-plan-plane.md
+## build-plan-plane · /autoplan + /build   [PARTIAL (honor)]
 The planning + execution contract — /autoplan structures the plan and /build executes it autonomously; together they enforce Phase → Feature → Task discipline with verified ✅ on every task. Primary behavioral contracts (continuation check, No-Silent-Demotion, Execute→Verify→✅, gear selection, honest close) are [honor]-only skill prose; plan-shape hooks are LIVE but enforce structure only at ExitPlanMode, not execution time.
 
 INTEROP:
@@ -842,7 +797,7 @@ INTEROP:
   COMPLEMENTS checkin            · /checkin re-arms plan_flag.sh via plan_flag.sh set <path> so a resumed window shows its plan
   COMPLEMENTS read               · /read arms plan_flag.sh on resume (same set call as /checkin)
 
-## plan-integrity-cluster · ExitPlanMode/Stop/UserPromptSubmit   [PARTIAL [provisional]]   → system/organism/elements/plan-integrity-cluster.md
+## plan-integrity-cluster · ExitPlanMode/Stop/UserPromptSubmit   [PARTIAL [provisional]]
 Hook/enforcement layer that keeps every plan structurally correct, visible, backed up, and anchored to a durable flag — plans never vanish, fork silently, or miss Phase→Feature→Task shape before the user sees them. Fork prevention is honor-system only since guard_plan_fork.sh was retired 2026-07-15.
 
 INTEROP:
@@ -855,7 +810,7 @@ INTEROP:
   TRIGGERS    inject_sop_before_build.sh · fires before any build of a hook, skill, desk, sheet, dashboard, cron, or ingest pipeline — six domains whose SOPs live in canon/ and system/sops/; NOT triggered before plan-content work
   KEYS-OFF    pm_persist.sh            · pm_persist.sh (project-manager element) refreshes plan_flag.sh's armed_at every turn so the plan flag never TTL-expires mid-session
 
-## research-web-plane · /research / /websearch   [PARTIAL [provisional]]   → system/organism/elements/research-web-plane.md
+## research-web-plane · /research / /websearch   [PARTIAL [provisional]]
 The sanitized web-research stack — two skills (/research, /websearch) that route all external web access through safe_search_api.sh / safe_fetch.py, with blind isolated subagents (the web-searcher agent type) STRUCTURALLY forced through the safe stack by tool restriction, so web content reaches context only after L0 + heuristic sanitization. Bias-control disciplines (blindness, isolation, distilled-verdict-only) are honor-system.
 
 INTEROP:
@@ -865,9 +820,9 @@ INTEROP:
   WRITES->     save                 · /research Step 7 writes an autonomous tier:dated-record research record to records/research/; /save's Step 4 dedup and Step 8 canon pipeline apply to it; complementary (research captures the map immediately; /save handles canon at session close)
   SYNCS        web-searcher         · /research Step 3 prompt skeleton, effort-tier rules, and tool constraints are tightly coupled to agents/web-searcher.md; the agent's tools:Bash,Read restriction is what makes the structural safe-stack claim true; must stay in sync
   COMPLEMENTS  security-ingest-gate · security-ingest-gate handles inbound external content (email, files); research-web-plane handles outbound-then-inbound web content; both feed into safe_input.py / sanitize.py shared primitives
-  READS        CLAUDE.md            · the brief's "Sending work to a sub-agent" section picks a model by tier, not one model for all; /research SKILL.md follows it
+  READS        helpers-and-model-routing-sop  · /research dispatches web-searcher, whose own agent file pins its model (`.claude/skills/research/SKILL.md`: "do not override"); `canon/helpers-and-model-routing-sop.md` ("Choosing the model") carries the pin rule, and `system/tools/test_agent_pins.py` checks it
 
-## strategic-navigation-cluster · /first-principles + /telos + /throughline   [PARTIAL [provisional]]   → system/organism/elements/strategic-navigation-cluster.md
+## strategic-navigation-cluster · /first-principles + /telos + /throughline   [PARTIAL [provisional]]
 Three orienting skills — diagnose → year-anchor → tension-surface — none of which writes code or executes work, two of which are structurally read-only. /checkin is homed in memory-read, not this cluster.
 
 INTEROP:
@@ -878,7 +833,7 @@ INTEROP:
   CHAINS       safe-reader-plane · /telos Life Map free-text is reader-actor isolated; /telos chains through safe_tasks.py (structured fields) → ingest-reader subagent (free-text) before consuming task notes
   GUARDED-BY   guard_throughline_write_scope   · PreToolUse Write|Edit: fires only while throughline_flag.sh is armed; hard-blocks any write outside the scratchpad dir during a /throughline run
 
-## statusline-hud · every-turn   [LIVE·gap [provisional]]   → system/organism/elements/statusline-hud.md
+## statusline-hud · every-turn   [LIVE·gap [provisional]]
 Always-on terminal status bar rendering model, context usage, session cost, active desk, armed project, active plan, and scratch state on every Claude Code turn. ·gap because the plan crosswire (mtime fallback picks wrong plan in multi-window sessions) is unresolved and the command-text guard cannot mechanically distinguish all Bash write patterns.
 
 INTEROP:
@@ -894,7 +849,7 @@ INTEROP:
   COMPLEMENTS  save                       · /save reads pm_flag.sh status for project routing (Step 0); statusline reads for display only
   GUARDED-BY   guard_statusline_lock.sh · statusline-truth-test.sh   · the walls that fire here
 
-## council-engine · /advisory-council + /council   [LIVE·gap]   → system/organism/elements/council-engine.md
+## council-engine · /advisory-council + /council   [LIVE·gap]
 Two skills sharing one blind-diverge → argue → converge protocol — /advisory-council runs a swappable roster cartridge (any subject, any desk) with advisors on the top tier, which the person decides when to run (canon); /council runs the five named desk lenses (cross-life decisions only) on the middle tier. The engine is fixed; the advisors are the cartridge. No hooks registered for either skill — entire behavioral surface is honor-system.
 
 INTEROP:
@@ -905,7 +860,7 @@ INTEROP:
   READS       (desk canon)       · each /council subagent loads ONLY its own desks/{desk}/canon/*.md + the desk's diary; independence is structural, signal quality depends on canon maintenance
   READS       councils/registry.md · front-door registry lookup on every /advisory-council invoke; Builder writes registry entries on create/edit
 
-## translator-cluster · /simplify · /explain · /summarize   [PARTIAL [provisional]]   → system/organism/elements/translator-cluster.md
+## translator-cluster · /simplify · /explain · /summarize   [PARTIAL [provisional]]
 Three-skill cluster + two hooks that continuously re-assert a shared voice contract, keeping every reply readable on first pass for a low-recall reader juggling windows. Neither hook is in this system: simplify_anchor_inject.sh was deleted 2026-08-05 and translator_gate.sh was not ported; the rubric is work in progress.
 
 INTEROP:
@@ -913,7 +868,7 @@ INTEROP:
   KEYS-OFF    ~~system/translator-rubric.md~~ ~~`system/sops/translator-rubric.md`~~ ⛔ *(RETIRED 2026-11-27: moved to `archive/translator-rubric-retired-2026-11-27/`; how replies are shaped now lives in "How to write to them" in `CLAUDE.md`)* *(2026-10-30: moved)* · all five cluster components (3 skills + 2 hooks) key off this file as the authority on translator voice; rubric edit must propagate to all five — propagation is honor-system ⚠ 2026-10-31: the rubric is work in progress, disconnected until picked up again and validated.
   COMPLEMENTS distill                   · /summarize explicitly routes full-thread or multi-turn distillations to /distill; complementary non-redundant tools for different scopes
 
-## red-team · /red-team   [LIVE [provisional]]   → system/organism/elements/red-team.md
+## red-team · /red-team   [LIVE [provisional]]
 Surface the glaring errors in a plan before they get expensive — no nitpicking, no perfection loops — ranked worst-first, with suggested fixes, then stop. Fully honor-system by design; a stateless one-shot needs no state, no hooks, no stores.
 
 INTEROP:
@@ -923,7 +878,7 @@ INTEROP:
 
 ---
 
-## alarms · job-run.sh texts + notify-send.sh + health_line.py   [LIVE]   → system/organism/elements/alarms.md
+## alarms · job-run.sh texts + notify-send.sh + health_line.py   [LIVE]
 Makes a job that broke impossible to not-see. When a failing job's last success is two periods old, ONE text goes out;
 when it next passes, ONE recovery text. Quiet hours hold texts until morning; a cap stops floods. The session-start line
 is the backup. No central error log: each job keeps its own errors in its own folder.
@@ -941,7 +896,7 @@ INTEROP:
 > They are `## <slug>` narratives in the same format as every entry above; they are simply not part of the
 > donor's numbered list.
 
-## planning · planning daily · planning weekly   [PARTIAL·gap [provisional] (honor)]   → system/organism/elements/planning.md
+## planning · planning daily · planning weekly   [PARTIAL·gap [provisional] (honor)]
 Two interrogative cadence skills — a daily trust-fall and a weekly helmsman — that mine the reader for the judgment a machine cannot pull from data, batch every write to a ledger, and flush it only behind a gate the reader confirms by hand. It is the ONE place this system asks instead of reasoning over material that already exists: a day does not exist yet. **Not the donor's calendar-desk file** — that described one person's calendar desk; this describes the generic capability that shipped. Two real hook guards wall the write path; the interrogative discipline itself is prose.
 
 INTEROP:
@@ -959,7 +914,7 @@ INTEROP:
   COMPLEMENTS  build-plan-plane      · a different sense of "plan": that element structures and executes PROJECT plans (Phase/Feature/Task); this one plans a DAY and a WEEK. No shared code, no shared store — named so nobody merges them
   PROPOSES     backlog-authority     · the weekly's ranked output and the daily's open-loop pass surface work the reader then decides on; neither writes a backlog itself
 
-## where-things-live · a new skill/agent/hook/file needs a home   [PARTIAL·gap (honor)]   → system/organism/elements/where-things-live.md
+## where-things-live · a new skill/agent/hook/file needs a home   [PARTIAL·gap (honor)]
 Answers "where does this go" for anything a person builds or writes themselves — sorted by ONE question they already know the answer to, who is this for. For me: outside this repo: in `~/.claude/<kind>/<name>/` if the harness must discover it (personal skills by default in `~/.claude/skills/<name>/`), or in my one personal code folder if something merely calls it by path (canon). For everyone: inside this repo, on a branch, offered back as a PR — ordinary open source. For a whole separate system: copy it out and run it as a fork, which will not receive Harness updates. `~/.claude/` is not backed up unless the person links it to a Drive copy, a recommended option (canon).
 
 INTEROP:

@@ -137,6 +137,7 @@ history: "canon/skill-building-sop.history.md"
 - Build on the scaffold: the skill template `system/templates/skill-template/` and the spec sheet
   `system/templates/producer-spec-template.md` (canon: the products of the harness). Its conformance check is
   the checklist in Build, step 2.
+- A new skill is designed on the shared spec-then-component document, a good practice rather than a requirement: its spec is written first, in the form of `system/templates/component-page-template.md`, and it becomes the skill's component page in `canon/components/` once the skill is built and its checks have been seen passing. Why: one document carries the design and then the as-built record, so the two do not drift into separate copies.
 - Use the shared layer first: common tools live once in `shared/`, listed in `system/register/toolbox.md`, and
   pre-built parts live once in `system/parts/` (canon: the platform).
 - Know which stages talk with the person and which run alone; the design differs (Build, steps 8 and 12).

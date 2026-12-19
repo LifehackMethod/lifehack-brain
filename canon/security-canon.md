@@ -8,6 +8,8 @@ updated_at: 2026-11-02
 status: active
 authority: system
 loaded_by: root mode, sentinel, any session involving security decisions
+purpose: "The system's security principles: what is trusted, what is untrusted, and how guards are weighed."
+read_when: "In root mode and the sentinel desk, in any session involving security decisions, and before reading outside content."
 ---
 
 # personal-code Security Canon

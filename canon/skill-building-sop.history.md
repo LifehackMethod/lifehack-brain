@@ -506,3 +506,9 @@ purpose: "Build a skill that keeps doing its job in a real, filling window, by l
 ~~~~
 - **[BUILD AND TEST]** If a step reads inputs → code prints an inputs line on screen at the step's start and pauses on any empty or missing input until the person types `/back` or `/next` (✅ the shared mover hook `system/hooks/run_step_hook.sh`). The pause is code's guarantee; an AI that only shows the line, without also telling the person in its own words, is not a failed build. → SOP Build 10
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, skill-building-sop: misplaced duplicate of the new bullet (landed one line too low; the same text is kept one line higher), removed during landing
+
+~~~~
+- A new skill is designed on the shared spec-then-component document, a good practice rather than a requirement: its spec is written first, in the form of `system/templates/component-page-template.md`, and it becomes the skill's component page in `canon/components/` once the skill is built and its checks have been seen passing. Why: one document carries the design and then the as-built record, so the two do not drift into separate copies.
+~~~~

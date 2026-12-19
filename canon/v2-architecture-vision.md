@@ -1,3 +1,8 @@
+---
+purpose: "The highest-altitude statement of the intended V2 architecture; other V2 documents hang from it."
+read_when: "When a design question needs the intended whole, or before building something that touches the architecture."
+---
+
 # V2 Architecture Vision
 
 > **Lives in V2 canon from 2026-11-22 (Enver's ruling); remove or rework before the merge to main.** Moved from the private ClaudeOps repo (`canon/v2-architecture-vision.md`).
@@ -182,7 +187,7 @@ owners, the way a car platform ships to many drivers. There is no shared buildin
 there is one factory and one car per owner. The car is all four layers together, so one owner's whole setup
 is one car. Every student subscribes to the Harness's GitHub repo, by pulling it
 down or installing the plugin. The system works fully without a GitHub account or a repo of their own, and nothing
-is built around one. A student who wants their own repo can add it; the door is open, but it's an optional extra
+is built around one. Git lives only on the operator's machine: students receive plain files or the plugin (the plugin is the student default), no student needs git, and "pulling it down" means receiving those files, never running git ("can't depend on git"). A student who wants their own repo can add it; the door is open, but it's an optional extra
 almost no one will use. **Headless at the client**, where the client is genuinely
 somebody else's product.
 
@@ -290,6 +295,8 @@ artifact, so nothing is stored twice:
 - **Evidence** → `records/` — topic-named, never expires.
 - **Story** → `diary/YYYY/MM/DD.md` — dated, append-only.
 - **Glance** → `status/<producer>.json`, at the brain folder's root — producer-named, overwritten.
+
+*Scope:* "nothing is stored twice" is about one run's three writes not being the same file. A diary entry and a record about the same event may overlap by design, because one runs along the dated axis and the other along the topic axis.
 
 The naming rule follows from the artifacts: diary pages are dated; tiles are named for their producer. The
 tile's folder is central (`status/`, at the brain folder's root), not in the desk folder. And the seam rule for the contract:
@@ -934,6 +941,7 @@ the rulings that have applied it; full meaning accretes in the applications.
 - **Case records / ADRs** — the rulings: one decision per entry, his words verbatim, never edited, only
   superseded; COMPASS is the seedling that retires.
   *(LOCKED 19 B5, revised 2026-11-10; rounds 9–10.)*
+- **Principle (not rule)** — the form every document a model reads is written in: a reasoned, conditional statement that carries its reason and where it stops applying, because a model fuzzy-matches and takes a bare always/never literally; a line that must hold every time lives in code, not in prose. *(Canonical principles §0.4; Enver, 2026-11-25.)*
 - **Skill** — an LLM-language capability built on the scaffold; the unit of construction. *(Rulings
   2026-11-08.)*
 - **Scaffold** — the skill template (`system/templates/skill-template/`) plus the per-skill spec sheet

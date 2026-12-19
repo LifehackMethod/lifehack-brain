@@ -89,3 +89,9 @@ administrator-key machinery (P-90 and its 2026-11-10 note).
   left on the counter. Why: a de-prompted guard that answers "yes", or waits out a timeout, turns the absence of a person into permission. Fine china protections A and B are denied with a sign and parked for the morning, and
   the run carries on; protection C's sign is logged and the mass delete waits for the morning; hard blocks
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, TB-C1-readme: git sentence added to README line
+
+~~~~
+is built around one. A student who wants their own repo can add it; the door is open, but it's an optional extra
+~~~~

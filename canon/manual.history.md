@@ -699,3 +699,315 @@ manual and `elements/` through the plugin's own root, the same way the session h
 ~~~~
   READS       hook-plane         · announce_plan_write.sh calls pm_flag.sh status unconditionally each turn; save_routing_hint.sh calls it only when prompt matches a save-request phrase; scratch_sweep_nudge.sh calls it only when scratch_flag is not armed [hook]
 ~~~~
+## THE RANKED ELEMENT LIST — the index (each links DOWN to its encyclopedia entry)
+
+> The load-bearing components in rank order. Each: **slug** *(scope)* — its label (earned by a dated check; see THE LABELS) → its base file. A `↓ #slug` means a full middle-altitude entry exists below; trivial parts get this index line only (per `map-format-specs.md §8.5`). Slug = map box = manual header = filename stem (2 gloss exceptions: `save`→save.md, `memory-read`→read.md).
+
+> **⛔ ONE DONOR PART LISTED HERE DID NOT MIGRATE — read this before following a pointer** (migration note, 2026-08-15; updated 2026-11-14).
+> This index began as the donor's list of 51. On 2026-11-14, parts that never shipped here, or that the system no
+> longer has, were taken out of this manual; the numbers below keep the donor's numbering, so a gap marks a part
+> taken out. **One listed part does not ship here, and its `elements/<slug>.md` file is absent by decision, not by
+> accident:**
+>
+> - `elements/overmyshoulder.md` — ⛔ excluded from the migration: **browser-bound.** It reads a live Chrome
+> tab, and the whole Chrome path was ruled out of this system (the two corrections that recorded it are in manual.history.md).
+>
+> Every other numbered line below resolved when `elements/` existed; none resolves now that it is archived (2026-11-22).
+
+> ⭐ **ADDENDUM — TWO ELEMENTS WERE AUTHORED HERE AND TAKE NO NUMBER.** The numbered list above keeps the
+> **donor's** numbering, and no new number is added to it; a 52nd line would make it impossible to tell which
+> entries were inherited and which were written here. So these two sit outside the numbering rather than
+> extending it. **Both files exist on disk and both ship.**
+>
+> `elements/` held 49 element files plus one history file (`where-things-live.history.md`) until it was archived 2026-11-22. Besides the
+> numbered and authored-here entries, it held code-root, health-line, job-run, shared-layer and the-door, which
+> take no index line (re-counted at landing).
+>
+> - **planning** *[GLOBAL]* — PARTIAL·gap [provisional] (honor) → `system/organism/elements/planning.md` · ↓ `#planning` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+>   The daily + weekly cadence layer. It is **not** a rename of the donor's calendar-desk file (which
+>   stayed private) — that file described one person's own calendar desk; this one describes the generic
+>   capability that shipped. Do not reconcile the two.
+> - **brain** *[GLOBAL]* — PARTIAL [provisional] (honor) → `system/organism/elements/brain.md` · ⏳ no `## brain` entry
+>   below yet. The system's self-description layer — this manual, the map above it, and the element
+>   corpus below it. The base file is complete.
+
+1. **ingest-gate** *[GLOBAL]* — LIVE·gap → `system/organism/elements/ingest-gate.md`  · ↓ `#ingest-gate` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+2. **security-ingest-gate** *[GLOBAL]* — LIVE → `system/organism/elements/security-ingest-gate.md`  · ↓ `#security-ingest-gate` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+3. **egress-allowlist-wall** *[GLOBAL]* — LIVE·gap → `system/organism/elements/egress-allowlist-wall.md`  · ↓ `#egress-allowlist-wall` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+4. **hook-plane** *[GLOBAL]* — PARTIAL → `system/organism/elements/hook-plane.md`  · ↓ `#hook-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+5. **canon** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/canon.md`  · ↓ `#canon` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+6. **save** *[GLOBAL]* — PARTIAL → `system/organism/elements/save.md`  · ↓ `#save` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+7. **memory-read** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/read.md`  · ↓ `#memory-read` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+8. **journal** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/journal.md`  · ↓ `#journal` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+9. **claude-md-pyramid** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/claude-md-pyramid.md`  · ↓ `#claude-md-pyramid` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+10. **pm-flag** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/pm-flag.md`  · ↓ `#pm-flag` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+11. **gws-plane** *[GLOBAL]* — LIVE·gap → `system/organism/elements/gws-plane.md`  · ↓ `#gws-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+12. **cron** *[GLOBAL]* — LIVE → `system/organism/elements/cron.md`  · ↓ `#cron` (Linux and Windows: `pulse.sh` + cron; see CRON AND ALARMS) ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+13. **grand-central** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/grand-central.md`  · ↓ `#grand-central` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+14. **safe-reader-plane** *[GLOBAL]* — LIVE·gap → `system/organism/elements/safe-reader-plane.md`  · ↓ `#safe-reader-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+15. **sentinel** *[GLOBAL]* — LIVE·gap → `system/organism/elements/sentinel.md`  · ↓ `#sentinel` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+16. **email-service** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/email-service.md`  · ↓ `#email-service` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+17. **item-store** *[GLOBAL]* — LIVE·gap → `system/organism/elements/item-store.md`  · ↓ `#item-store` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+18. **skill-system** *[GLOBAL]* — PARTIAL → `system/organism/elements/skill-system.md`  · ↓ `#skill-system` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+19. **project-manager** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/project-manager.md`  · ↓ `#project-manager` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+20. **scratch-capture-gate** *[GLOBAL]* — LIVE·gap → `system/organism/elements/scratch-capture-gate.md`  · ↓ `#scratch-capture-gate` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+22. **health-invariants** *[GLOBAL]* — DORMANT → `system/organism/elements/health-invariants.md`  · ↓ `#health-invariants` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+23. **archivist** *[GLOBAL]* — PARTIAL·gap → `system/organism/elements/archivist.md`  · ↓ `#archivist` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+25. **notify-plane** *[GLOBAL]* — LIVE [provisional] → `system/organism/elements/notify-plane.md`  · ↓ `#notify-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+26. **backlog-authority** *[GLOBAL]* — PARTIAL → `system/organism/elements/backlog-authority.md`  · ↓ `#backlog-authority` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+27. **label-checker** *[GLOBAL]* — LIVE·gap → `system/organism/elements/label-checker.md`  · ↓ `#label-checker` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+28. **build-plan-plane** *[GLOBAL]* — PARTIAL (honor) → `system/organism/elements/build-plan-plane.md`  · ↓ `#build-plan-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+29. **plan-integrity-cluster** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/plan-integrity-cluster.md`  · ↓ `#plan-integrity-cluster` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+30. **research-web-plane** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/research-web-plane.md`  · ↓ `#research-web-plane` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+31. **ingest-run-lib** *[SHARED: ingest desks/cron]* — PARTIAL (unproven until stamped) → `system/organism/elements/ingest-run-lib.md`  *(index line only)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+33. **strategic-navigation-cluster** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/strategic-navigation-cluster.md`  · ↓ `#strategic-navigation-cluster` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+34. **statusline-hud** *[GLOBAL]* — LIVE·gap [provisional] → `system/organism/elements/statusline-hud.md`  · ↓ `#statusline-hud` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+35. **council-engine** *[GLOBAL]* — LIVE·gap → `system/organism/elements/council-engine.md`  · ↓ `#council-engine` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+36. **translator-cluster** *[GLOBAL]* — PARTIAL [provisional] → `system/organism/elements/translator-cluster.md`  · ↓ `#translator-cluster` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+37. **red-team** *[GLOBAL]* — LIVE [provisional] → `system/organism/elements/red-team.md`  · ↓ `#red-team` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+38. **topic-vocab-lint** *[GLOBAL]* — DORMANT → `system/organism/elements/topic-vocab-lint.md`  *(index only — dormant)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+39. **compute-mechanically-gate** *[SHARED: finance desks]* — not labelled yet (to be set by a check) → `system/organism/elements/compute-mechanically-gate.md` (its hook `inject_compute_mechanically.sh` is a row in `system/register/register.jsonl`, generated into `hooks/hooks.json`) ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+46. **world-model-ingestion** *[GLOBAL]* — LIVE → `system/organism/elements/world-model-ingestion.md`  *(index line only)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+47. **overmyshoulder** *[GLOBAL·optional]* — DORMANT → `elements/overmyshoulder.md`  *(index only — dormant)*
+48. **calculate** *[SHARED: finance desks/manual]* — DORMANT → `system/organism/elements/calculate.md`  *(index only — dormant)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+49. **google-sheet** *[GLOBAL·optional]* — DORMANT → `system/organism/elements/google-sheet.md`  *(index only — dormant)* ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+50. **alarms** *[GLOBAL]* — LIVE → `system/organism/elements/alarms.md`  · ↓ `#alarms` (the name "hospital" retired 2026-10-29) ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
+
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-4.8-dup: two stale-wrapped intro lines merged into one
+
+~~~~
+> A **manual**: a medium-density, ~5,000-ft description of how the whole Lifehack system works and
+> operates **together** — how the parts combine into outcomes. It is DESCRIPTIVE, not a dumb index and
+> not the weeds. It does **NOT** get into how each individual part works step-by-step — that lives one
+> level down.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, 5a: Three musts (1) line gains the plugin-default carve-out
+
+~~~~
+loser is archived, not deleted. (2) Harness paths are resolved from the plugin root. (3) The harness must not
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, HM-b-manual-868: READS line repointed to helpers-and-model-routing-sop
+
+~~~~
+  READS        CLAUDE.md            · the brief's "Sending work to a sub-agent" section picks a model by tier, not one model for all; /research SKILL.md follows it
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, 15h: notify-plane entry header and first line rewritten with ntfy.sh sentence
+
+~~~~
+## notify-plane · any component calling notify-send.sh   [LIVE [provisional]]   → system/organism/elements/notify-plane.md
+The single, governor-gated outbound push channel — every Lifehack alarm that reaches the user's phone passes through here and nowhere else. No hooks; structural enforcement by convention (all callers call the script; governor is called unconditionally inside it).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## ingest-gate · every safe_* tool call   [LIVE·gap]   → system/organism/elements/ingest-gate.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## security-ingest-gate · ingest_gate_enforce.sh   [LIVE]   → system/organism/elements/security-ingest-gate.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## egress-allowlist-wall · always-on   [LIVE·gap]   → system/organism/elements/egress-allowlist-wall.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## hook-plane · system/hooks/ + system/register/register.jsonl   [PARTIAL]   → system/organism/elements/hook-plane.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## canon · canon/   [PARTIAL·gap]   → system/organism/elements/canon.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## save · /save   [PARTIAL]   → system/organism/elements/save.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## memory-read · /read | /checkin | /project-manager invocation   [PARTIAL (honor)]   → system/organism/elements/read.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## journal · system/journal.md   [PARTIAL (honor)]   → system/organism/elements/journal.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## claude-md-pyramid · session-init   [PARTIAL·gap]   → system/organism/elements/claude-md-pyramid.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## pm-flag · pm_flag.sh arm/status/clear   [PARTIAL·gap]   → system/organism/elements/pm-flag.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## gws-plane · gws   [LIVE·gap]   → system/organism/elements/gws-plane.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## cron · launchd + job-run.sh, one agent per enabled row   [LIVE]   → system/organism/elements/cron.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## grand-central · scheduled email/tasks/cal writers   [PARTIAL·gap]   → system/organism/elements/grand-central.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## safe-reader-plane · safe_*/email_convert cluster   [LIVE·gap]   → system/organism/elements/safe-reader-plane.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## sentinel · ingest-path   [LIVE·gap]   → system/organism/elements/sentinel.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## email-service · email_service_read.py / read_thread()   [PARTIAL [provisional]]   → system/organism/elements/email-service.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## item-store · item-store   [LIVE·gap]   → system/organism/elements/item-store.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## skill-system · new-skill.sh / SKILL.md write   [PARTIAL·gap]   → system/organism/elements/skill-system.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## project-manager · /project-manager | "track this" | build invocation   [PARTIAL (honor)]   → system/organism/elements/project-manager.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## scratch-capture-gate · scratch_capture_gate.sh   [LIVE·gap]   → system/organism/elements/scratch-capture-gate.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## health-invariants · health_invariants.py   [DORMANT]   → system/organism/elements/health-invariants.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## archivist · /archivist-*   [PARTIAL·gap]   → system/organism/elements/archivist.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## backlog-authority · backlog_groom.py + backlog-health.py   [PARTIAL]   → system/organism/elements/backlog-authority.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## label-checker · manual CLI   [LIVE·gap]   → system/organism/elements/label-checker.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## build-plan-plane · /autoplan + /build   [PARTIAL (honor)]   → system/organism/elements/build-plan-plane.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## plan-integrity-cluster · ExitPlanMode/Stop/UserPromptSubmit   [PARTIAL [provisional]]   → system/organism/elements/plan-integrity-cluster.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## research-web-plane · /research / /websearch   [PARTIAL [provisional]]   → system/organism/elements/research-web-plane.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## strategic-navigation-cluster · /first-principles + /telos + /throughline   [PARTIAL [provisional]]   → system/organism/elements/strategic-navigation-cluster.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## statusline-hud · every-turn   [LIVE·gap [provisional]]   → system/organism/elements/statusline-hud.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## council-engine · /advisory-council + /council   [LIVE·gap]   → system/organism/elements/council-engine.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## translator-cluster · /simplify · /explain · /summarize   [PARTIAL [provisional]]   → system/organism/elements/translator-cluster.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## red-team · /red-team   [LIVE [provisional]]   → system/organism/elements/red-team.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## alarms · job-run.sh texts + notify-send.sh + health_line.py   [LIVE]   → system/organism/elements/alarms.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## planning · planning daily · planning weekly   [PARTIAL·gap [provisional] (honor)]   → system/organism/elements/planning.md
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-element-headers: archived elements arrow stripped from header
+
+~~~~
+## where-things-live · a new skill/agent/hook/file needs a home   [PARTIAL·gap (honor)]   → system/organism/elements/where-things-live.md
+~~~~

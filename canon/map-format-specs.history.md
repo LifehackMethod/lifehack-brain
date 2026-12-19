@@ -152,3 +152,39 @@ encyclopedia points down to the running code, which is the ground truth.
 points cleanly DOWN. Higher levels **point down, never copy** — the stability gradient: churn-prone
 specifics live only at the base.
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, P1-pyramid: four zoom levels reworded to three levels
+
+~~~~
+Four zoom levels, in the C4 style (Context, Containers, Components, Code): each stands alone at its own depth and points DOWN to the next, so a reader stops as soon as they have what they need.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, P1-pyramid: ground row clarified
+
+~~~~
+| 4 (ground), Code | **The artifact itself** | the live executable | the actual skill / hook / tool | — | — |
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, P1-nine-wrong: element path points to canon/components
+
+~~~~
+**One file per load-bearing element at `system/organism/elements/<slug>.md`.**
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, P1-nine-wrong: element path points to canon/components
+
+~~~~
+`system/organism/elements/<slug>.md` file that actually explains it.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, P1-nine-wrong: element path points to canon/components
+
+~~~~
+- **`system/organism/elements/<slug>.md` DEFINES.** Exhaustive, source-traced (§1).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, P1-nine-wrong: element path points to canon/components
+
+~~~~
+**Prerequisite: the element file exists first.** `system/organism/elements/<slug>.md` is authored and
+~~~~

@@ -1,3 +1,8 @@
+---
+purpose: "The mechanics of building a hook: the required LLM context block, input and output rules, registration, and how to prove it fires."
+read_when: "Before writing or changing any hook, after hook-sop.md has decided a hook is the right tool."
+---
+
 # Hook Contract
 
 Canonical reference for hook creation. Read this before writing any hook. The DECISION layer —
