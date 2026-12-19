@@ -650,3 +650,52 @@ approval; drafts are fine (approved by Enver, 2026-11-13). A Sheet the person ha
 ~~~~
   FEEDS       email-fallback-events.jsonl · every store miss that routes to raw fallback appended to state/status/email-fallback-events.jsonl via _log_fallback()
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+> LADDER: MANUAL (how it works together). up → the map ; full mechanics → `elements/<slug>.md`
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+> - **BASE = an ENCYCLOPEDIA** — `system/organism/elements/<name>.md`, one deep entry per load-bearing element (the in-the-weeds detail + every interaction/overlap). On-disk, on-demand. New pages are component pages in `canon/components/`, one per part: a spec is written first, as the same document, and flips to its component page once the part is built and hooked in, only when every "to prove" item has a real check (`canon/v2-architecture-vision.md`, "Component page"; Enver, 2026-11-21).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+> INTEROP SEAMS; `elements/` holds 49 element files plus one history file (re-counted at landing). The map (tip) is a
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+in `canon/map-format-specs.md`; each entry lives at `system/organism/elements/<name>.md`.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+> `elements/` holds 49 element files plus one history file (`where-things-live.history.md`). Besides the
+> numbered and authored-here entries, it holds code-root, health-line, job-run, shared-layer and the-door, which
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+| **the Lifehack Harness** | the plugin's own root (the maintainer's build copy: `~/lifehack-v2`, branch V2) | the shared machinery: Cron, Alarms, the door, the shared readers, this manual, the map, `elements/` | everyone who installs the plugin |
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+manual and `elements/` through the plugin's own root, the same way the session hook finds `CLAUDE.md`.
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, M-ladder/M-4.x/RC-manual-614: bite one, run 20261130T105800-f6de
+
+~~~~
+  READS       hook-plane         · announce_plan_write.sh calls pm_flag.sh status unconditionally each turn; save_routing_hint.sh calls it only when prompt matches a save-request phrase; scratch_sweep_nudge.sh calls it only when scratch_flag is not armed [hook]
+~~~~

@@ -11,7 +11,7 @@ authority: user
 
 # Lifehack Manual — the middle-altitude how-to guide
 
-> LADDER: MANUAL (how it works together). up → the map ; full mechanics → `elements/<slug>.md`
+> LADDER: MANUAL (how it works together). up → the map ; full mechanics → the component pages in `canon/components/`
 
 > **What this is (the MIDDLE altitude of the self-schematic — renamed from `flow-registry.md` 2026-07-22).**
 > A **manual**: a medium-density, ~5,000-ft description of how the whole Lifehack system works and
@@ -22,14 +22,14 @@ authority: user
 > **The three altitudes (the operator, locked 2026-07-22):**
 > - **TIP = a MAP** — a bare schematic (boxes · arrows · pointers) that sits whole inside the harness brief, the plugin's root `CLAUDE.md`, delivered at session start by the plugin's SessionStart hook. There are no per-desk copies. Loads every session.
 > - **MIDDLE = this MANUAL** — how the system works together at 5,000 ft. One medium file. On-disk, on-demand.
-> - **BASE = an ENCYCLOPEDIA** — `system/organism/elements/<name>.md`, one deep entry per load-bearing element (the in-the-weeds detail + every interaction/overlap). On-disk, on-demand. New pages are component pages in `canon/components/`, one per part: a spec is written first, as the same document, and flips to its component page once the part is built and hooked in, only when every "to prove" item has a real check (`canon/v2-architecture-vision.md`, "Component page"; Enver, 2026-11-21).
+> - **BASE = an ENCYCLOPEDIA** — the old per-element files, one deep entry per load-bearing element, archived 2026-11-22 to `archive/organism-elements-v1-2026-11-22/` and no longer maintained. New pages are component pages in `canon/components/`, one per part: a spec is written first, as the same document, and flips to its component page once the part is built and hooked in, only when every "to prove" item has a real check (`canon/v2-architecture-vision.md`, "Component page"; Enver, 2026-11-21).
 >
 > **Scope = the WHOLE architecture** (the operator 2026-07-19): skills · hooks · tools · system files · memory ·
 > desks · Cron and Alarms (scheduled jobs) · the security plane — and how they combine. Not a skill-map; skills are one slice.
 >
 > **★ AUTHORED 2026-07-24 (N5):** the middle "how it all works together" layer is now filled — a ranked
 > index of the parts + a typed INTEROP SEAM entry per non-trivial element, derived from each element's own
-> INTEROP SEAMS; `elements/` holds 49 element files plus one history file (re-counted at landing). The map (tip) is a
+> INTEROP SEAMS; The 49 element files (plus one history file) were archived 2026-11-22 to `archive/organism-elements-v1-2026-11-22/`. The map (tip) is a
 > regenerated slice of this manual + the element STORES tables (N6).
 
 ## How this manual + the encyclopedia are maintained (the human/machine split — LOCKED)
@@ -48,7 +48,7 @@ Kept live by **detect-and-nudge**, redundant channels (split by blast radius): t
 nudge (Feature 1.4) · the Archivist weekly drift-check (Feature 2.1) · the skill `flow:` frontmatter field (Feature 2.3).
 
 **Format:** the base encyclopedia-entry format (the `## AUTHORED` / `## AUTO-COMPUTED` skeleton) is locked
-in `canon/map-format-specs.md`; each entry lives at `system/organism/elements/<name>.md`.
+in `canon/map-format-specs.md`; each entry lives in this manual's ELEMENT ENTRIES section; the old per-element files were archived 2026-11-22.
 ✅ `canon/map-format-specs.md` is here — verified on disk 2026-08-15. It landed alongside the manual
 and the element entries it governs, so the format lock above is checkable, not just asserted.
 
@@ -87,7 +87,7 @@ smaller, honest move.
 drags the element down rather than being outvoted by healthy siblings — the conservative direction,
 because this map exists to prevent false greens. Implemented in `write-labels`.
 
-**All 49 elements were normalised to this grammar on 2026-07-28** (4 were malformed: a trailing `#`
+**All 49 element pages were normalised to this grammar on 2026-07-28 (those pages are now archived in `archive/organism-elements-v1-2026-11-22/`)** (4 were malformed: a trailing `#`
 comment, a `[TO BE COMPUTED]` placeholder, a `PENDING`, and a leading double-space). Anything the
 writer cannot govern is REPORTED, never silently skipped.
 
@@ -192,15 +192,15 @@ The CODE/LLM SEAM chapter (2026-08-09, provisional) was retired on 2026-11-07; i
 > - `elements/overmyshoulder.md` — ⛔ excluded from the migration: **browser-bound.** It reads a live Chrome
 > tab, and the whole Chrome path was ruled out of this system (the two corrections that recorded it are in manual.history.md).
 >
-> Every other numbered line below resolves.
+> Every other numbered line below resolved when `elements/` existed; none resolves now that it is archived (2026-11-22).
 
 > ⭐ **ADDENDUM — TWO ELEMENTS WERE AUTHORED HERE AND TAKE NO NUMBER.** The numbered list above keeps the
 > **donor's** numbering, and no new number is added to it; a 52nd line would make it impossible to tell which
 > entries were inherited and which were written here. So these two sit outside the numbering rather than
 > extending it. **Both files exist on disk and both ship.**
 >
-> `elements/` holds 49 element files plus one history file (`where-things-live.history.md`). Besides the
-> numbered and authored-here entries, it holds code-root, health-line, job-run, shared-layer and the-door, which
+> `elements/` held 49 element files plus one history file (`where-things-live.history.md`) until it was archived 2026-11-22. Besides the
+> numbered and authored-here entries, it held code-root, health-line, job-run, shared-layer and the-door, which
 > take no index line (re-counted at landing).
 >
 > - **planning** *[GLOBAL]* — PARTIAL·gap [provisional] (honor) → `system/organism/elements/planning.md` · ↓ `#planning` ⛔ archived 2026-11-22 (V1 element page, now in archive/organism-elements-v1-2026-11-22/; look for its V2 replacement)
@@ -262,7 +262,7 @@ path relative to whatever folder a window happens to be working in.
 
 | home | where | what lives there | who sees it |
 |---|---|---|---|
-| **the Lifehack Harness** | the plugin's own root (the maintainer's build copy: `~/lifehack-v2`, branch V2) | the shared machinery: Cron, Alarms, the door, the shared readers, this manual, the map, `elements/` | everyone who installs the plugin |
+| **the Lifehack Harness** | the plugin's own root (the maintainer's build copy: `~/lifehack-v2`, branch V2) | the shared machinery: Cron, Alarms, the door, the shared readers, this manual, the map, the component pages | everyone who installs the plugin |
 | **personal code** | the owner's personal repo (for the maintainer: `<personal-code>`) | the owner's own desks, their runners and prompts, their own job list and tool list (`jobs.md`, `register.jsonl`, read alongside the plugin's), and a separate DESKS manual | the owner only |
 | **the brain folder** | the notes folder (`python3 shared/brain_root.py --quiet`) | plans, briefs, records, journals, the owner's desk list (`desks/desk-registry.yaml`): content, not code | the owner; shared by the old and the new system |
 
@@ -270,7 +270,7 @@ Beside them, a fourth local folder that is not synced holds live databases and s
 
 **Why it matters.** A window's working folder can be the PRIVATE repo while it runs the HARNESS plugin. A
 window in a private repo is in that repo's own DESKS manual, not this one. So harness prose points at this
-manual and `elements/` through the plugin's own root, the same way the session hook finds `CLAUDE.md`.
+manual and `canon/components/` through the plugin's own root, the same way the session hook finds `CLAUDE.md`.
 
 **Three musts (approved by Enver, 2026-10-29).** (1) One file, one folder: no file exists in two folders; a duplicate is resolved to one, and the
 loser is archived, not deleted. (2) Harness paths are resolved from the plugin root. (3) The harness must not
@@ -611,7 +611,7 @@ INTEROP:
   TRIGGERS    design-lifehack   · /design-lifehack discovery SOP references pm_flag.sh arm for project activation [honor]
   READS       save               · /save Step 0 calls pm_flag.sh status to route the write; Step 0.4 calls pm_flag_recover.py to recover a dropped flag from arm-events.log; re-arms on success to refresh TTL [honor]
   READS       scratch-capture-gate · scratch_capture_gate.sh calls pm_flag.sh status as fallback pad resolver when no scratch_flag is armed; pm brief becomes Stop-gate scratchpad target [hook]
-  READS       hook-plane         · announce_plan_write.sh calls pm_flag.sh status unconditionally each turn; save_routing_hint.sh calls it only when prompt matches a save-request phrase; scratch_sweep_nudge.sh calls it only when scratch_flag is not armed [hook]
+  READS       hook-plane         · announce_plan_write.sh calls pm_flag.sh status unconditionally each turn; save_routing_hint.sh calls it only when prompt matches a save-request phrase [hook]
   SYNCS       plan-flag          · pm_persist.sh refreshes plan-<KEY>.flag armed_at every turn via _refresh_armed_at; /advisory-council reads plan_flag.sh path alongside pm_flag.sh status to build the settled-ground card [honor]
   SYNCS       scratch-flag       · pm_persist.sh refreshes scratch-<KEY>.flag armed_at every turn via _refresh_armed_at [hook]
   READS       huddle-flag        · pm_persist.sh reads huddle-<KEY>.flag each turn to inject BUILD CLOSE-OUT nudge for active huddle sessions; huddle TTL applied is PM_TTL_HOURS [hook]

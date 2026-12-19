@@ -147,7 +147,7 @@ Every helper runs on a named tier chosen for its job; no spawn inherits the wind
 
 ### Choosing the model
 
-**The chart for choosing a helper** (approved by Enver 2026-11-19; landed 2026-11-20). The hook `system/hooks/inject_helper_chart.sh` prints it from between these markers at a session's first helper launch; it holds no copy.
+**The chart for choosing a helper** (approved by Enver 2026-11-19; landed 2026-11-20). The hook `system/hooks/inject_helper_chart.sh`, which used to print it from between these markers at a session's first helper launch, was retired 2026-11-29 (banner and `exit 0`, unregistered); the chart now lives only here, and the check-in in `system/hooks/inject_work_altitude.sh` carries a short tree of its own.
 
 <!-- helper-chart:start -->
 
@@ -197,7 +197,7 @@ flowchart TD
    - **Expect:** the conformance friction on this choice is light by design: the every-turn delegation line (a sign) reminds the session to pin a model, the launcher default catches a spawn without one, and `system/tools/test_agent_pins.py` (a test, run on the shipped agent files) fails when an agent file loses its model or tool line. No hook checks the model on each spawn.
    - **Check:** `python3 system/tools/test_agent_pins.py` passes.
 4. **Do:** if an operator wants a different routing policy for their own machine, put it in the override file the delegation hook reads (`$LIFEHACK_DELEGATION_OVERRIDE`, by default `$HOME/.config/lifehack/delegation-override.txt`).
-   - **Expect:** a non-empty file's text replaces the whole default line every turn, the pin-a-model sentence included, so restate anything you still want; an empty or missing file leaves the default (`system/hooks/inject_delegation_standing.sh:63-74`).
+   - **Expect:** a non-empty file's text replaces the whole default line every turn, the one-sentence default included (helpers are user-requested and standing; name a model on every spawn), so restate anything you still want; an empty or missing file leaves the default (`system/hooks/inject_delegation_standing.sh:68-81`).
    - **Check:** `bash system/hooks/tests/test_delegation_override.sh` passes.
 
 ### Briefing a helper
@@ -260,7 +260,7 @@ Where the concepts above meet the code. Work in progress: entries are added as t
 - `CLAUDE.md`, section "Sending work to a sub-agent" — the harness brief's first-match routing order for interactive helpers.
 - `.claude/agents/*.md` — the shipped helper agents; each file's `tools:` line is its wall and its `model:` line its pin.
 - `system/tools/test_agent_pins.py` — test: every shipped agent declares a tool list and pins a model; the untrusted-content readers hold Read only.
-- `system/hooks/inject_delegation_standing.sh` — every-turn sign: helpers are standing-authorized, pin a model, which tier for which job; for a whole document someone will rely on, the reading tool, otherwise the chart.
+- `system/hooks/inject_delegation_standing.sh` — every-turn sign: one permission sentence (helpers are user-requested and standing; name a model on every spawn); the tier-by-job tree and the reading-tool pointer now ride in the check-in, `system/hooks/inject_work_altitude.sh`.
 - `$LIFEHACK_DELEGATION_OVERRIDE` (default `$HOME/.config/lifehack/delegation-override.txt`) — operator file whose text replaces the delegation line whole.
 - `system/hooks/tests/test_delegation_override.sh` — test: the override file replaces the default line, and an empty or missing file leaves it.
 - `system/register/register.jsonl` — the hook register; its row keeps the delegation line wired for every session.

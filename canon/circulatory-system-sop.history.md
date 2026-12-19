@@ -41,3 +41,15 @@ Every real thing this SOP points at, with what it is and does. Paths are relativ
 ~~~~
 6. **Do:** for the harness's own `canon/` folders, route the change through a full canon-files run instead of `/save`.
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, LN-circ/RC-circ-335: bite one, run 20261130T105800-f6de
+
+~~~~
+- **An edge held only by the model's compliance is a gap, not a guarantee.** Why: `/read` skipping canon already loaded at session start (what loads is `canon/context-injection-sop.md`'s), `/read` and the canon conflict scan walking the same scope, and plan-fork prevention since its guard was retired on 2026-07-15 rest on compliance (`canon/manual.md:530`, `canon/manual.md:566`, `canon/manual.md:846`). Change if: a mechanism is built for one of them, or one is shown holding across blind runs. Evidence: OBSERVED — `canon/manual.md:846` (2026-07-15).
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, LN-circ/RC-circ-335: bite one, run 20261130T105800-f6de
+
+~~~~
+- `system/hooks/scratch_sweep_nudge.sh` — the token signal the capture gate reuses (owned by `canon/context-injection-sop.md`).
+~~~~

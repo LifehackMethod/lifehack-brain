@@ -15,3 +15,9 @@ Text cut or moved out of the SOP, copied verbatim first. Append-only.
 ~~~~
 - **not built yet:** a reader that marks a tile stale from `last_run` and `stale_after_s`. Serves: "Green means ran + fresh + produced the expected output" (`canon/canonical-principles-sop.md:578-579`).
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, LN-status-emission-125: bite one, run 20261130T105800-f6de
+
+~~~~
+- **A central log of individual check findings** — retired on 2026-10-29 because nothing read it; a real problem reaches the person through a job's own check failing. Proof: `canon/manual.md:367-368`.
+~~~~

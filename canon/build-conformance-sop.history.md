@@ -221,3 +221,22 @@ The harness knows a person through two pointers only: their brain folder (the kn
 ~~~~
 13. **Changing every ask to a hard block.** Withdrawn: lighter layers first (§5.11). (owner's ruling) Which things get which fine china protection is chosen by the person; what each protection does is not. With nobody at the screen, protections A and B are denied with a sign and parked for the morning; for C, the sign is logged and the mass delete waits for the morning rather than being blocked outright. Skills get a speed bump and signs, not a block.
 ~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-1/RC-bc-80/S8-2/RC-bc-180: bite one, run 20261130T105800-f6de
+
+~~~~
+- If a new skill file is nowhere listed → the end-of-turn check refuses to end the turn with it. A skill in Claude's own folder needs no listing. → SOP §1.1
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-1/RC-bc-80/S8-2/RC-bc-180: bite one, run 20261130T105800-f6de
+
+~~~~
+- If a one-off script is left outside its folder, or a long inline command ran and nothing was saved → the end-of-turn check notices a `.py`/`.sh` left outside its folder; a long inline command with nothing saved gets a once-per-session offer to keep it, with a stop if the person said "keep it" and nothing was saved. → SOP §1.2
+~~~~
+
+## 2026-12-19 - reason: canon update 2026-12-19, S8-1/RC-bc-80/S8-2/RC-bc-180: bite one, run 20261130T105800-f6de
+
+~~~~
+1. **A personal skill** goes in Claude's own skills folder, `~/.claude/skills/<name>/`, with its scripts inside that folder. Nothing asks first; the final message says where it went. *Notices:* the placement guard at write time (it steers a skill written into a project's `.claude/skills` back to the person's own folder unless the person said it was for that project), and the end-of-turn check that refuses to end a turn with a new skill file nowhere listed. A skill in Claude's own folder needs no listing (owner's ruling). (MEASURED: student skill builds went from 0 of 2 to 2 of 2 once the steer existed)
+2. **A one-off script the person wants to keep** goes in the personal code folder and onto the person's own list. *Notices:* the end-of-turn check for a `.py`/`.sh` left outside its folder; and, when a long inline command ran and nothing was saved, a once-per-session offer to keep it, with a stop if the person said "keep it" and nothing was saved. (MEASURED: both "keep it" cases that failed before now land)
+~~~~
