@@ -193,11 +193,6 @@
         "hooks": [
           {
             "type": "command",
-            "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/guard_canon_write.sh\"",
-            "statusMessage": "Checking what is going into the always-loaded layer..."
-          },
-          {
-            "type": "command",
             "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/guard_cross_project_write.sh\"",
             "statusMessage": "Checking this belongs to the project you are on..."
           },
@@ -243,6 +238,16 @@
           }
         ],
         "matcher": "Bash|Write|Edit|MultiEdit"
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/guard_canon_write.sh\"",
+            "statusMessage": "Checking what is going into the always-loaded layer..."
+          }
+        ],
+        "matcher": "Bash|Write|Edit|Read"
       },
       {
         "hooks": [

@@ -47,6 +47,18 @@ def new_path(t):
     return os.path.join(d, stem + ".new" + ext)
 
 
+def is_plugin_brief(t):
+    """The plugin's own CLAUDE.md (the brief every session loads) is canon in all but location (the person's ruling,
+    2026-11-30: "we need to put the same guard that we do on all of our canon files"). It cannot live in canon/,
+    because it has to sit at the plugin root to load. Resolved through symlinks, so ~/.claude/lifehack/CLAUDE.md counts."""
+    import os as _os
+    try:
+        root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
+        return _os.path.basename(t) == "CLAUDE.md" and _os.path.realpath(t) == _os.path.realpath(_os.path.join(root, "CLAUDE.md"))
+    except Exception:
+        return False
+
+
 def is_proposed(t):
     """A draft beside a canon file: the session loader never reads it, so it is not canon. Only while the canon sign that names it is on."""
     return bool(_ROUTE_PROPOSED.search(os.path.basename(t))) and on("canon")
@@ -244,7 +256,7 @@ def canon_write_first(payload):
     except OSError:
         return None
     cmp_ = path.replace("\\", "/")
-    if "/canon/" in cmp_ or os.path.basename(cmp_) == "canon.md":
+    if "/canon/" in cmp_ or os.path.basename(cmp_) == "canon.md" or is_plugin_brief(path):
         if _ROUTE_PROPOSED.search(os.path.basename(cmp_)):
             return None
         return first([("canon", path, canon_replace(path))], payload)

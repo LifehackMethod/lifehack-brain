@@ -372,6 +372,18 @@ def outside_homes_target(t, code, notes):
 OVERWRITE_VERBS = {">", "dd", "tee", "cp", "mv", "install", "rsync", "sed-inplace", "truncate-inplace"}
 
 
+def is_plugin_brief(t):
+    """The plugin's own CLAUDE.md (the brief every session loads) is canon in all but location (the person's ruling,
+    2026-11-30: "we need to put the same guard that we do on all of our canon files"). It cannot live in canon/,
+    because it has to sit at the plugin root to load. Resolved through symlinks, so ~/.claude/lifehack/CLAUDE.md counts."""
+    import os as _os
+    try:
+        root = _os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.dirname(_os.path.abspath(__file__)))))
+        return _os.path.basename(t) == "CLAUDE.md" and _os.path.realpath(t) == _os.path.realpath(_os.path.join(root, "CLAUDE.md"))
+    except Exception:
+        return False
+
+
 def protected_doc(t, code):
     """-> 'sop' | 'canon' | '' for a target path. The SAME two sets the Write/Edit guards govern: an SOP is a file in a
     rulebook folder named by system/hooks/build_mode_sops.conf (guard_harness_write protects the whole harness tree, SOPs included);
@@ -386,7 +398,7 @@ def protected_doc(t, code):
         pass
     if t.endswith(".md") and any(under(t, d) for d in dirs):
         return "sop"
-    if "/canon/" in t or os.path.basename(t) == "canon.md":
+    if "/canon/" in t or os.path.basename(t) == "canon.md" or is_plugin_brief(t):
         import fc_sign
         return "" if fc_sign.is_proposed(t) else "canon"   # the canon sign's own route: a draft beside canon, never loaded
     return ""

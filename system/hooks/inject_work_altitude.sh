@@ -29,6 +29,7 @@ trap 'lhb_journal_fire "$?" "inject_work_altitude.sh" "UserPromptSubmit" "" 2>/d
 #      every fire, even when nothing changed; a rung with no frame says so plainly, never invented;
 #      the old four-word closed set is retired, 2026-11-29). Change the rule THERE, never by editing this
 #      hook.
+# UPDATED: 2026-11-30 (the case-law paragraph after the altitude lines, every fire; the person's approval)
 # UPDATED: 2026-08-11 (ported; the shasum shim added, and the two sibling-hook paths now resolve
 #      from this script's own location instead of a clone name that does not exist here)
 #      2026-11-29 (decision-trees step 7, approved by the V2 coordinator): THE CHECK-IN. This hook is now the ONE
@@ -196,6 +197,12 @@ A rung with no frame says so plainly ("5,000 — none written"), never invented.
 fi
 
 printf '%s\n' "$MSG"
+
+# The case-law paragraph (decision-trees plan phase 2, the person's approval 2026-11-30): an echo, at every fire, of
+# CLAUDE.md bias 2. Plain stdout, exit 0 (channel law).
+cat <<'CASELAW_EOF'
+Reason like case law, not like code. Your lazy shortcut is to turn a judgment into a rule ("always", "never", "the newer one wins"), the way deterministic systems reason. A rule ends the thinking and breaks at the first case nobody foresaw. Case law reasons instead: it asks what a principle is for, weighs past decisions without being bound by them, and holds two principles in tension when both are true. Use that nuance; it's what you're built for.
+CASELAW_EOF
 
 # The rest of the check-in: the helper tree (wording as tested on Haiku 2026-11-29), then the owner's
 # sentence on EVERY fire, then (past ~600k only) the fresh-session line. Plain stdout, exit 0 (channel law).

@@ -1,7 +1,7 @@
 #!/bin/bash
 # LHB fire-journal (B4.1): observes only; never alters this hook's decision/exit/stdout/stderr.
 _lhb_src="${BASH_SOURCE[0]}"; case "$_lhb_src" in */*) _lhb_dir="${_lhb_src%/*}" ;; *) _lhb_dir=. ;; esac; . "$_lhb_dir/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
-trap 'lhb_journal_fire "$?" "guard_canon_write.sh" "PreToolUse" "Bash|Write|Edit" 2>/dev/null || true' EXIT
+trap 'lhb_journal_fire "$?" "guard_canon_write.sh" "PreToolUse" "Bash|Write|Edit|Read" 2>/dev/null || true' EXIT
 . "$_lhb_dir/lib/watch_gate.sh" 2>/dev/null && watch_gate guard_canon_write.sh  # Round D B.5: watch-only mode (no-op unless mode=watch / LIFEHACK_WATCH=1)
 # ── LLM CONTEXT ──────────────────────────────────────────────────────────────
 # WHY: canon is the one thing that is loaded into every conversation before anything else. That is
@@ -38,6 +38,7 @@ trap 'lhb_journal_fire "$?" "guard_canon_write.sh" "PreToolUse" "Bash|Write|Edit
 # WHO-COULD-THIS-BREAK: a session or generator that rewrites a whole canon/SOP file from scratch (a /save that
 #      regenerates canon, a build that re-emits an SOP). WAY-THROUGH: make the change with the Edit tool (targeted)
 #      or append; for a true rewrite, show the person what changes and press yes on the prompt.
+# UPDATED: 2026-11-30 (case-law line: the READ door, first canon read per session, and the same line on both allowed-edit notices; one wording file, lib/case_law_line.txt)
 # UPDATED: 2026-11-14 (repo-canon branch for the canon-folder move: notes rails skipped for <git-root>/canon/, approval rails kept)
 # UPDATED: 2026-08-15 (T9.5d — added the ALLOW-path speed bump: an allowed canon write now emits
 #      hookSpecificOutput.additionalContext, a loud non-blocking notice at the moment of write. See
@@ -83,9 +84,20 @@ trap 'lhb_journal_fire "$?" "guard_canon_write.sh" "PreToolUse" "Bash|Write|Edit
 # block in the python below. Do not restore it without also fixing what /save writes, or the
 # product breaks again in exactly the way measured above.
 # ─────────────────────────────────────────────────────────────────────────────
-# guard_canon_write.sh — PreToolUse hook (matcher: Bash|Write|Edit)
+# guard_canon_write.sh — PreToolUse hook (matcher: Bash|Write|Edit|Read; Read = the case-law read door only)
 
 INPUT=$(cat)
+
+# CASE-LAW READ DOOR (2026-11-30, decision-trees plan phase 2, the person's approval): a Read of a canon file shows the
+# one shared line in lib/case_law_line.txt, the FIRST time in a session only (lib/case_law_read.py; silent otherwise,
+# never blocks, fail-open). Fast path: a Read whose payload never mentions canon exits before any python runs.
+case "$INPUT" in
+  *'"tool_name":"Read"'*|*'"tool_name": "Read"'*)
+    case "$INPUT" in
+      */canon/*|*canon.md*) printf '%s' "$INPUT" | python3 "$(cd "$(dirname "$0")" 2>/dev/null && pwd)/lib/case_law_read.py" 2>/dev/null ;;
+    esac
+    exit 0 ;;
+esac
 
 # fc_archive_before_cut (Round C 4, switch in system/hooks/roundB.conf, OFF = unchanged): an Edit/Write that REMOVES 40+ characters from an
 # SOP or canon file is refused unless the removed text is already in <name>.history.md beside it (dated, with a reason). The deny names
@@ -173,6 +185,13 @@ if [ "$(printf '%s' "$_CANON_TOOL" | sed -n '1p')" = "Bash" ]; then
         case "$_CANON_CMD" in
           *cp*"$_cc"*.proposed.md*) { . "$_CW_DIR/lib/roundb.sh" && roundb_on fc_sign_canon; } 2>/dev/null && continue ;;
         esac
+        # The plugin brief (the plugin root CLAUDE.md) is canon in all but location: its shell door is closed too (2026-11-30).
+        _pb_root="$(cd "$_CW_DIR/../.." 2>/dev/null && pwd -P)"
+        _pb_t="$(cd "$(dirname "$_cc")" 2>/dev/null && pwd -P)/$(basename "$_cc")"
+        if [ "$(basename "$_cc")" = CLAUDE.md ] && { [ "$_pb_t" = "$_pb_root/CLAUDE.md" ] || [ "$(readlink -f "$_cc" 2>/dev/null)" = "$_pb_root/CLAUDE.md" ]; }; then
+          printf '%s\n' "{\"decision\":\"block\",\"reason\":\"BLOCKED: this Bash command writes to the plugin brief (${_cc}), which is canon in all but location. WHY: a shell write skips the approval rails: the ask before a whole-file replace and the cut-log of text that leaves. REDIRECT: make the change with the Edit tool (targeted) so those rails run. RULE: canon/README.md, and this hook's header.\"}" >&2
+          exit 2
+        fi
         _ccd="${_cc%/*}"
         if [ "${_ccd##*/}" = canon ] && [ -e "${_ccd%/*}/.git" ]; then
           printf '%s\n' "{\"decision\":\"block\",\"reason\":\"BLOCKED: this Bash command writes to a repo canon file (${_cc}). WHY: canon/ holds the approved rulebooks, and a shell write skips the approval rails: the ask before a whole-file replace and the cut-log of text that leaves. REDIRECT: make the change with the Edit tool (targeted) so those rails run. To move a file in, use git mv on Enver's approval. RULE: canon/README.md, and this hook's header.\"}" >&2
@@ -229,6 +248,14 @@ if os.environ.get("CANON_PROPOSED") == "1" and path_cmp.lower().endswith(".propo
 # always-loaded file out of a guard whose entire argument is "always-loaded costs are paid forever"
 # would have shipped the guard with its main target missing.
 in_canon_dir = "/canon/" in path_cmp
+# The plugin brief (its root CLAUDE.md) is canon in all but location (the person's ruling, 2026-11-30): repo-canon rails.
+def _is_plugin_brief(pp):
+    try:
+        _root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(_lib)))))
+        return os.path.basename(pp) == "CLAUDE.md" and os.path.realpath(pp) == os.path.realpath(os.path.join(_root, "CLAUDE.md"))
+    except Exception:
+        return False
+is_plugin_brief = _is_plugin_brief(path)
 # fc_canon_replace: a whole-file Write over something that already exists (canon, or an SOP .md) asks the person.
 _tool = (d.get("tool_name") or "")
 _whole = _tool in ("Write", "NotebookEdit") and os.environ.get("CANON_REPLACE") == "1"
@@ -242,6 +269,10 @@ def _exists_nonempty(pp):
 # MSYS build, whose posixpath.basename does not recognise "\\" at all and would return the whole
 # path unchanged, so is_root_canon would never fire on a backslash-native path either.
 is_root_canon = path_cmp.rsplit("/", 1)[-1] == "canon.md"
+if is_plugin_brief:
+    if _whole and _exists_nonempty(path):
+        print("ASK_REPLACE|canon|" + path); sys.exit()
+    print("ALLOW_REPO_CANON|" + path + "|" + str(len(content))); sys.exit()
 if not (in_canon_dir or is_root_canon):
     if _whole and _is_sop and _exists_nonempty(path):
         print("ASK_REPLACE|SOP|" + path)
@@ -349,9 +380,11 @@ except Exception:
     # harness, not a bash pipe (hook-sop.md §4 — "a hook you haven't watched fire in a live
     # attempt is not a control").
     _T="${RESULT#ALLOW_CANON|}"; CPATH="${_T%%|*}"; CLEN="${_T##*|}"
-    CANON_PATH="$CPATH" CANON_LEN="$CLEN" python3 -c "
+    CASE_LAW_LINE="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/lib/case_law_line.txt" CANON_PATH="$CPATH" CANON_LEN="$CLEN" python3 -c "
 import json, os
 path = os.environ.get('CANON_PATH', '')
+try: _cl = ' ' + open(os.environ.get('CASE_LAW_LINE', ''), encoding='utf-8').read().strip()
+except Exception: _cl = ''
 clen = os.environ.get('CANON_LEN', '')
 msg = (f'CANON WRITE ALLOWED -- {path} ({clen} chars) is about to be loaded into EVERY future '
        f'session start, forever, whether or not that session has anything to do with this '
@@ -361,7 +394,7 @@ msg = (f'CANON WRITE ALLOWED -- {path} ({clen} chars) is about to be loaded into
        f'in: (1) will this still be true in six months with no expiry attached? (2) can a fresh '
        f'session with zero other context read this line ALONE and act on it correctly? If '
        f'either answer is no, this belongs in records/, dated, not here. '
-       f'RULE: canon/knowledge-altitude.md.')
+       f'RULE: canon/knowledge-altitude.md.' + _cl)
 print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse',
                                           'permissionDecision': 'allow',
                                           'additionalContext': msg}}))
@@ -370,12 +403,14 @@ print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse',
   ALLOW_REPO_CANON*)
     # Repo canon: an approved rulebook. Same speed-bump channel as ALLOW_CANON (allow + additionalContext), true words.
     _T="${RESULT#ALLOW_REPO_CANON|}"; CPATH="${_T%%|*}"
-    CANON_PATH="$CPATH" python3 -c "
+    CASE_LAW_LINE="$(cd "$(dirname "$0")" 2>/dev/null && pwd)/lib/case_law_line.txt" CANON_PATH="$CPATH" python3 -c "
 import json, os
 path = os.environ.get('CANON_PATH', '')
-msg = (f'REPO CANON EDIT ALLOWED -- {path} is an approved rulebook: being in canon/ is the proof the maintainer approved it. '
+try: _cl = ' ' + open(os.environ.get('CASE_LAW_LINE', ''), encoding='utf-8').read().strip()
+except Exception: _cl = ''
+msg = (f'REPO CANON EDIT ALLOWED -- {path} is an approved rulebook: being canon is the proof the maintainer approved it. '
        f'A change here needs the maintainer\'s approval, and text that leaves goes to the history beside it first (the cut-log). '
-       f'If that approval is not in hand, stop and ask. RULE: canon/README.md.')
+       f'If that approval is not in hand, stop and ask. RULE: canon/README.md.' + _cl)
 print(json.dumps({'hookSpecificOutput': {'hookEventName': 'PreToolUse',
                                           'permissionDecision': 'allow',
                                           'additionalContext': msg}}))
