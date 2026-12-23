@@ -10,9 +10,11 @@ read_when: "Before changing or adding a canon file, or when unsure whether a doc
 - **Approval = landing here.** Nothing enters `canon/` without the maintainer's approval, and each move in is its own commit.
 - **Each document's approval date is in its history**, the `<name>.history.md` file that sits beside it. History
   files hold dated, verbatim text that left the document, and the shipped source of each ruling. They are a record and are never read in normal use.
+- **Documents carry dates so a session can lean toward the recent.** Written text shows no age of its own, so the date on a document (and on a skill) is how a session that cannot otherwise tell what is new from what is old weighs recent text above older (Enver, 2026-11-03).
 - **Changing a document here:** make targeted edits with the Edit tool, on the maintainer's approval. Text that leaves goes
   to the history beside the document first (`system/tools/save/pad_archive.py cutlog`). Replacing a whole file asks
   first, and shell writes into this folder are refused (`system/hooks/guard_canon_write.sh`, repo-canon branch).
+- A factual fix that changes no meaning (a wrong path, a retired name, a typo) needs no per-item approval, but is still cut to the history and listed in the landing report; a change of meaning goes to the maintainer one at a time. Why: a wrong path or a typo leaves no judgment for him to make, while a change of meaning is what his approval protects.
 - Every other SOP and doc stays where it is until it is approved in.
 
 ## What is in it
@@ -38,12 +40,12 @@ read_when: "Before changing or adding a canon file, or when unsure whether a doc
 | `status-health-proof-sop.md` | working | proof, receipts and labels for a part that works |
 | `sop-template.md` | working | the shape every SOP starts from |
 | `google-sheet-sop.md` | working | the rules for building any Google Sheet |
-| `manual.md` | working | how the whole system works together |
+| `manual.md` | lower | how the whole system works together |
 | `map-format-specs.md` | working | the format contract for the organism map |
 | `recovery-runbook.md` | working | getting your personal code and notes back after a failure |
 | `v2-architecture-vision.md` | high | the intended architecture of V2, the highest-altitude document in V2 |
-| `components/` | working | a folder of component pages, one per component of the system |
+| `components/` | lower | a folder of component pages, one per component of the system |
 
 Each has its `.history.md` beside it.
 
-**Altitude** says how hard a change of meaning is (canon as gravity, `canonical-principles-sop.md` §0.5).
+**Altitude** says how hard a change of meaning is (canon as gravity, `canonical-principles-sop.md` §0.5); lower documents describe how the system actually is, so they change more easily.

@@ -81,3 +81,21 @@ Text cut or moved out of canon/README.md, copied verbatim first. Append-only.
 ~~~~
 | `status-health-proof-sop.md` | proof, receipts and labels for a part that works |
 ~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-C2: manual.md altitude working to lower
+
+~~~~
+| `manual.md` | working | how the whole system works together |
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-C2: components altitude working to lower
+
+~~~~
+| `components/` | working | a folder of component pages, one per component of the system |
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-C2: altitude clause lower documents change more easily
+
+~~~~
+**Altitude** says how hard a change of meaning is (canon as gravity, `canonical-principles-sop.md` §0.5).
+~~~~

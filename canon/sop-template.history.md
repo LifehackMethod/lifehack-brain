@@ -26,3 +26,15 @@ The two bracketed phrases replace a private window name and a private plan refer
 ~~~~
 - A section marked *[optional]* that has nothing to say is **left out entirely** — not left empty.
 ~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-12: scope point-dont-paste to injected content
+
+~~~~
+    on its own (every must traces to his approval); no outranking (tensions stay visible); point, don't paste;
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-12: duplication scoped to one document
+
+~~~~
+  fine; restating it in the same words is not. Why: two phrasings of one point can drift apart, and a reader then has to
+~~~~

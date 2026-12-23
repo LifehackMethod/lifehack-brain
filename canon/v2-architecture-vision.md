@@ -161,6 +161,7 @@ matching an unconstrained frontier model on the same task.
   with their reason").
 - **Audience constraint (LOCKED 4):** one document, both audiences — future-Enver-in-six-months and the blind
   LLM. Dummy primers stay as sections.
+- **The any-system aim (his words, 2026-10-30):** it does not have to work on any system; it ideally would, rather than being locked to one setup. An aim, not a requirement. Why: students run different setups, and he uses the terminal while most use the app, so a harmless feature (the status bar) stays even if not every student sees it.
 
 ---
 

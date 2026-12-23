@@ -258,3 +258,33 @@ The harness knows a person through two pointers only: their brain folder (the kn
 ~~~~
 2. **Interviewing a person who asked for a skill.** It stopped the build. The skill is archived, closed for renovation; a plain request gets a normal build. (MEASURED)
 ~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-118, P-72, P-29: pop-up and reason-gate clauses added to 5.11 line
+
+~~~~
+11. **Layers go lightest first,** as friction levels chosen by the person: a sign, a speed bump, a reason gate (the session can proceed only by stating why), a door, a pop-up (a box the person has to answer, used sparingly because it can hang an unattended session for hours), then a hard block (refused every time, kept for a few particular things). Add the next only where the lighter one fails. Fine china protection C (§2) sits at the speed-bump level, with a sign: never a pop-up or a hard block. (owner's ruling; the sign MEASURED, the reason gate and popup not) A change in a place something else depends on carries the warning that something downstream will probably break, and gets extra protection; a change to settings meets a one-time stop with a sign, and can be changed back. (owner's rulings, 2026-11-03)
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-121: 6.4 final passing result is the definitive evidence, line restated
+
+~~~~
+4. **One frozen version, nothing landing mid-run, every result tied to the commit.** A run on a mixed tree gave a muddled result nobody could use. Results don't combine across commits either, because a fix elsewhere can change them (§5.13). (SEEN, MEASURED)
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-56, P-57: 6.6 cheaper-test question and trust-first, line restated
+
+~~~~
+6. **Match the instrument to the question.** Direct hook runs are cheap and exact for "does this guard fire on this shape", but they do not find route-arounds nobody listed, and both of the worst real holes were found live. Live runs fit builds and false alarms. Only real use shows a person answering a real ask. (MEASURED, REASONED)
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-178: 6.8 test questions live only in rig case files, line restated
+
+~~~~
+8. **Student results count only from a clean setup.** Everything before the isolation fix loaded the operator's personal skills and hooks; those results are void. A student run now refuses to start if any personal path loads, and a planted control file has to appear. (MEASURED)
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-120: 6.10 rig Pareto point sentence, line restated
+
+~~~~
+10. **The test setup can quietly become the project.** Every fence was justified, and rig work still ran about one to one with product work. Ask of each new piece whether it buys a measurement of the outcome. When a rig problem shows up, ask whether it would change the answer to the real question. Some did: a sandbox faking command failures, and sessions seeing other runs. Others don't: a fence that missed 9 of 94 shapes was left, because the layers behind it held. The lowest altitude always has another flaw, and fixing it feels responsible. (MEASURED by audit; owner's ruling: don't test the tester)
+~~~~

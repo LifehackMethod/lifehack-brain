@@ -1754,3 +1754,9 @@ handoffs, and
 ~~~~
 > **v2 (orchestrator-v2, 2026-10-28):** **§5.20 / §4.6 'a hook is the scarce circle' stands unchanged.** Hooks stop one action but cannot force order. The step-runner (§0.2) is a separate layer beside them, not above or instead of them; layers combine, and each still fails. CANDIDATE as a layer.
 ~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-172: 0.4 item 5 confidence test clause, line restated
+
+~~~~
+5. Filters for what earns a place as a rule at the top (a confidence test, not a rule): hard to undo; no "unless"; can be transformed into code (visible, held by conformance friction in code, not making him the checkpoint every time); few; his dated yes.
+~~~~

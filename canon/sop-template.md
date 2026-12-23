@@ -23,8 +23,9 @@ Required sections apply to every SOP; the sections marked [optional] apply only 
     revision history.
   - The step format of AI-agent SOPs (AWS Strands Agent SOP): each step carries its own must / should / may lines.
   - What an SOP holds: a desired outcome, principles, and how-to; only a high-altitude document also holds musts.
+    - **An SOP is self-contained for the build it serves:** it carries the desired outcome, principles and how-to that build needs, so a step another SOP also holds may be repeated here. Why: a session building one thing should not have to read the whole map, and a missed step costs more than a repeated one. The copies must agree with ground truth; drift is caught by checking and cleaning (a periodic audit), not by removing the duplicates. Pointers, not payloads, still governs what is injected into every session.
   - Enver's doctrines: every significant choice carries its why and its change condition; an SOP does not create a must
-    on its own (every must traces to his approval); no outranking (tensions stay visible); point, don't paste;
+    on its own (every must traces to his approval); no outranking (tensions stay visible); point, don't paste (for what is injected every session; across SOPs see the self-contained principle);
     superseded text goes to an archive; no unexplained shorthand.
 - **Family names shared across canon:** Read This First, Pointers, History.
 - **Different from an architecture document on purpose:** an SOP is applied practice — action first, steps with
@@ -38,6 +39,7 @@ Required sections apply to every SOP; the sections marked [optional] apply only 
 - A section marked *[optional]* that has nothing to say gets one line, "doesn't apply, because…" — never left empty and never filled in.
 - Lean: a procedure is "action and only action." Every why, change condition and pointer is one line.
 - No banners, no ⭐ or ⛔ markers, no struck-through text, no copied rulings, no inline counts (point to them).
+- An unfinished or paused SOP says so in its status field, the top of the file, with a value such as `paused`, and not in a banner. Why: the status field is the one place both a reader and a scan look, so the SOP is not mistaken for a finished one.
 - Numbered lists for steps; short bullets elsewhere.
 - should / may appear only inside a step's should / may line; must appears only in a high-altitude document's Musts section; each follows "How we write canon" below.
 
@@ -49,6 +51,7 @@ Every line here is a principle with its reason, except the three marked **must**
 - **Location makes canon.** A document in a repo's `canon/` folder is approved; being there is the proof. Inside
   canon a reader leans toward trust, outside it toward doubt. Why: a stateless reader treats every sentence as equally
   true unless told where trust lives.
+- **An SOP serves a real use case in this system today.** Its being there is not evidence it matters; if no real job sends a session to it, retire it as stale, or keep it as a research document. Why: many SOPs were written for use cases that no longer exist.
 - **Present tense, as the finished system — must** (approved by Enver, 2026-11-13). Every gap between the text and
   today's code goes on the root debt ledger (`<notes>/debt-ledger.md`), not into the wording. Why: a document
   written as a to-do list goes stale the day the work lands.
@@ -95,7 +98,11 @@ Every line here is a principle with its reason, except the three marked **must**
   false claim.
 - **State the intent; don't prohibit.** No invented limits, no fake precision ("90%", "100%"), no line-count targets.
   Why: limits nobody chose become musts nobody approved.
+- **An edit to a document removes, corrects or moves text; it does not add new guidance.** Anything new goes to Enver as a question. Why: helpers once slipped in sentences nobody approved.
 - **Concise means high value, not short:** the most information in the fewest characters, readable straight through.
+- **To slim an SOP, move old stories and evidence to its history file and leave the rest as is;** splitting principles out is a last resort. Why: an SOP too long to load whole is not read whole.
+- **When unsure whether a line earns its place, keep it, and generalise it so a student could use it.** Why: a kept line can later move to the history file, a cut one is usually lost, and a wrongly cut line costs more than a long one. Trim by moving old stories and evidence to history.
+- **One tool's details go to that tool's own page or history file,** not into an SOP about the general practice. Why: an SOP teaches what holds across tools, and one tool's details bury it.
 - **Write for someone new to the project.** Every term is defined or pointed to.
 
 **Writing for a model reader** (applies to an SOP's steps, a checklist, a skill, any text a model will act on)
@@ -112,7 +119,7 @@ Every line here is a principle with its reason, except the three marked **must**
   thins as instructions pile up, and a caution written for an older model keeps being followed rigidly after the
   problem it guarded against has gone.
 - **Check whether the point is already covered before adding it.** Repeating a point from a genuinely new angle is
-  fine; restating it in the same words is not. Why: two phrasings of one point can drift apart, and a reader then has to
+  fine; restating it in the same words within one document is not. Why: two phrasings of one point can drift apart, and a reader then has to
   guess which one wins.
 - **Back what matters with code, not wording.** Where a failure is costly, point to the check or guard that holds it.
   Why: written principles are applied unevenly even by capable models, so a line that has to hold is better held

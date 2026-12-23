@@ -53,3 +53,21 @@ Every real thing this SOP points at, with what it is and does. Paths are relativ
 ~~~~
 - `system/hooks/scratch_sweep_nudge.sh` — the token signal the capture gate reuses (owned by `canon/context-injection-sop.md`).
 ~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-103: appended desired-outcome-alone sentence
+
+~~~~
+- If a project is born mid-session through `/save` → its frame is written as best guesses marked `INFERRED`, the frame marked unconfirmed, and the slots put to the person in one round, not written as settled fact. → SOP Procedure, Start 1
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-99: handoff is useful, not vital
+
+~~~~
+- **Hand the next session current state as files, not history; full context still applies to merged work.** Why: a pickup reads the brief and plan in its first action, so the handoff carries only what they cannot hold (`.claude/skills/save/phases/standard-steps.md:384-397`); canon keeps full context as the safe default for a helper and asks for judgment (`canon/canonical-principles-sop.md:687-688`). Change if: a history-style handoff is measured carrying a pickup better than state files. Evidence: CANDIDATE — `canon/canonical-principles-sop.md:696` (2026-10-28).
+~~~~
+
+## 2026-12-23 - reason: canon update 2026-12-23, COMPASS-P-103: appended desired-outcome-alone sentence
+
+~~~~
+   - **Expect:** `/project-manager` confirms the frame with the person before the brief counts as authoritative (`.claude/skills/project-manager/SKILL.md:139-146`); a pickup reads the brief's status block and the plan's current phase, then stops and reports. A project can also be born mid-session through `/save`: its frame is then written as best guesses marked `INFERRED`, the frame marked unconfirmed, and the slots put to the person in one round, not written as settled fact (`.claude/skills/save/phases/standard-steps.md:293-300`).
+~~~~

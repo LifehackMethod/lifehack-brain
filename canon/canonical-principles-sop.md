@@ -36,16 +36,16 @@ route:
   - ["§5.20", 824, "compliance is the center of the Venn diagram, not a choice"]
   - ["§6", 842, "learning, refutation, choosing not to build, secrets"]
   - ["§7", 870, "what a cold reader can and cannot trust: citations, saved work, recency, discriminators, tests, backlogs"]
-  - ["§8", 966, "one-line practices"]
-  - ["§9", 1017, "Enver's rulings, including the GitHub and shipping rulings"]
-  - ["§10", 1068, "claims retracted; do not carry forward"]
-  - ["§10a", 1102, "approaches proven not to work, with receipts"]
-  - ["§11", 1143, "corrections to earlier answers"]
-  - ["§12", 1153, "unresolved or resolved tensions, kept visible"]
-  - ["§14", 1224, "where the evidence lives"]
-  - ["§15", 1230, "research candidates, held, bind nothing"]
-  - ["§16", 1393, "the failure-mode census: 23 recurring failures, ranked, with tiers"]
-  - ["§17", 1523, "experiments: proposed and run, with dated ground results"]
+  - ["§8", 968, "one-line practices"]
+  - ["§9", 1019, "Enver's rulings, including the GitHub and shipping rulings"]
+  - ["§10", 1070, "claims retracted; do not carry forward"]
+  - ["§10a", 1104, "approaches proven not to work, with receipts"]
+  - ["§11", 1145, "corrections to earlier answers"]
+  - ["§12", 1155, "unresolved or resolved tensions, kept visible"]
+  - ["§14", 1226, "where the evidence lives"]
+  - ["§15", 1232, "research candidates, held, bind nothing"]
+  - ["§16", 1395, "the failure-mode census: 23 recurring failures, ranked, with tiers"]
+  - ["§17", 1525, "experiments: proposed and run, with dated ground results"]
 ---
 
 **Before you build, these are the ten things most likely to go wrong.** They are the ways builds actually went wrong in the V2 era (2026-10-23 to 2026-11-25), ranked by how often, skipping kinds that code already fully stops. Each is a principle with its reason, not a rule. Counts are floors from one reading of the records. Evidence: two checked real instances per entry, with file and line, are kept in the maintainer's build-list evidence file, and the V2-era failure count is in the owner's notes; the full failure-mode text is in section 16.
@@ -323,7 +323,7 @@ This picture illustrates friction; it does not replace it.
 2. Going down, a rule is transformed, not carried: at medium and low altitude there are only code and the friction it creates.
 3. A low-altitude document never holds a rule; it explains the friction.
 4. Status belongs to the code, never the rule; a high-level rule with no code yet is architecture not yet built, and the missing code goes to the debt ledger.
-5. Filters for what earns a place as a rule at the top (a confidence test, not a rule): hard to undo; no "unless"; can be transformed into code (visible, held by conformance friction in code, not making him the checkpoint every time); few; his dated yes.
+5. Filters for what earns a place as a rule at the top (a confidence test, not a rule; it reports each candidate as high, medium or low confidence that it should be a rule, and he still reviews every one): hard to undo; no "unless"; can be transformed into code (visible, held by conformance friction in code, not making him the checkpoint every time); few; his dated yes.
 
 One line: rules exist only as architecture; implementation has no rules, only code.
 
@@ -893,6 +893,8 @@ virtue is needed and its vice is harmless: flexibility where the world varies (j
 trust where failure is expensive (boundaries, validation, state changes). The durability ladder follows:
 **prose > structured data > code** — store the permanent in the permanent; keep the rottable (code) in one
 rebuildable place, never load-bearing for truth. AUTHORITATIVE → Enver, 2026-11-07; extends §7.0.
+
+**7.0c A long document opens with front matter that says what it is for, when to read it, and a short machine-readable route to its sections, so a session reads only the part it needs.** The route is a handle for helpers and code (a helper jumps to a section by `grep -n` on its heading text), kept short and not a human table of contents; it is machine-readable so that every read spends the fewest tokens. Why: a future session should read only the part it needs, and a long table of contents written for a person would cost tokens on every read for a reader who is not there. The route's line numbers go stale when the document is edited, and no tool regenerates them today: whoever edits the document re-points the route by hand, last. *(His words, from the principles on long documents and on front matter; extends §7.0b.)*
 
 **7.1 The system holds more than any one reader can retrieve — and it doesn't care that the reader is a
 machine.** A session said this about itself after `/audit` refuted three of its four rulings using this

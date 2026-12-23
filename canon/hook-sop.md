@@ -12,13 +12,13 @@ reader_note: "The DECISION layer for hooks (WHEN + WHICH kind). Mechanics live i
 history: "canon/hook-sop.history.md (retired and moved text; never read in normal use)"
 route_format: "[section, line_in_this_file, purpose]; find a section by grep -n on its heading text; generated last, regenerate after any edit"
 route:
-  - ["§1", 109, "when a hook is worth building at all: the two reasons, the smallest tool, what not to hook"]
-  - ["§2", 116, "which of the three kinds: BLOCK, INJECT, OBSERVE"]
-  - ["§3", 122, "the three build principles the mechanics doc omits: the channel, fail-closed, lean injection"]
-  - ["§3.2", 124, "fail postures: closed, degrade-safe, or open with its reason"]
-  - ["§4", 127, "prove it fires: read the message, test through the registered entry point, deploy and restart"]
-  - ["DO NOT BUILD", 154, "what was tried and failed, grouped by the failure it teaches (read by deadend_check.py)"]
-  - ["§5", 276, "the front door: pointers to the mechanics and the other files"]
+  - ["§1", 110, "when a hook is worth building at all: the two reasons, the smallest tool, what not to hook"]
+  - ["§2", 117, "which of the three kinds: BLOCK, INJECT, OBSERVE"]
+  - ["§3", 123, "the three build principles the mechanics doc omits: the channel, fail-closed, lean injection"]
+  - ["§3.2", 125, "fail postures: closed, degrade-safe, or open with its reason"]
+  - ["§4", 128, "prove it fires: read the message, test through the registered entry point, deploy and restart"]
+  - ["DO NOT BUILD", 155, "what was tried and failed, grouped by the failure it teaches (read by deadend_check.py)"]
+  - ["§5", 277, "the front door: pointers to the mechanics and the other files"]
 ---
 
 # Hook SOP — when & how to reach for a hook
@@ -95,6 +95,7 @@ route:
 ## 3. Good practice
 
 - Use the smallest tool that gets compliance — an instruction in CLAUDE.md, a gate inside a skill, the user-turn boundary, or a hook; don't open with the heaviest. → hook-sop §1
+- Before adding a hook, check the register for one that nearly fits and extend it; share the smallest code for the most value. Why: duplicate hooks pile up friction nobody can read. → hook-sop §1
 - A preference forced into a hook becomes wallpaper; style, tone and "usually do X" live in CLAUDE.md or a skill. → hook-sop §1
 - A guard that reads a shell command as text is a speed bump; the controls that held were on typed tools (measured 2026-08-14). → hook-sop §1
 - Before trusting a hook is working, look for the shape under every failure: something reported success while producing nothing observable. → hook-sop DO NOT BUILD

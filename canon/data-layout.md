@@ -70,6 +70,8 @@ open air. `system/tools/bootstrap.py` makes exactly those and refuses to make mo
 written at the top of that file: which subjects your life divides into is yours to discover, and a
 starter folder is a guess that teaches itself as the answer.
 
+A student's own rulebook side gets a suggested starter shape, a manual, SOPs and canon, offered as an option in a Harness doc and never created by bootstrap. Students need a head start, not a mandate; the shape stays theirs, so it is suggested, not prescribed.
+
 ## A project
 
 A project is a **folder**, and the folder's name is the project's slug. A project started from inside a
