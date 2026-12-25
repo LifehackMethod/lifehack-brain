@@ -18,6 +18,20 @@ PAYLOAD = {}
 DATA_SIGNS = []   # lib/fc_sign.py (plan fix 23(d)): the data sign replaces this ask on the first attempt
 CHECK_OF = {}   # deny message -> where-to-save check name (Round D A.6 repeat-stop counting)
 SKILL_DIR_RX = re.compile(r"(^|/)\.claude/skills(/|$)")
+
+
+def in_real_skill(target):
+    """True only for a real skill file: the target is a SKILL.md, or some folder above it (below the .claude/skills folder) holds a SKILL.md.
+    Personal code that merely lives under ~/.claude/skills (e.g. ClaudeOps/tools/...) has no SKILL.md above it, so it is not a skill (2026-12-25)."""
+    t = os.path.abspath(target.replace("\\", "/"))
+    if os.path.basename(t) == "SKILL.md":
+        return True
+    d = os.path.dirname(t)
+    while d and d != os.path.dirname(d) and not d.replace("\\", "/").endswith("/.claude/skills"):
+        if os.path.isfile(os.path.join(d, "SKILL.md")):
+            return True
+        d = os.path.dirname(d)
+    return False
 STATE = os.path.join(HOME, ".claude", "run", "build-mode")
 
 
@@ -806,7 +820,7 @@ def main_inner():
         return 0   # (a Bash command with no parsed write can still be a job edit by its text: python heredoc)
 
     if _roundb("skill_edit_ask"):
-        sk = [w["target"] for w in writes if SKILL_DIR_RX.search(w["target"].replace("\\", "/"))
+        sk = [w["target"] for w in writes if SKILL_DIR_RX.search(w["target"].replace("\\", "/")) and in_real_skill(w["target"])
               and not (_roundb("skills_native_home") and not os.path.exists(w["target"]) and under(w["target"], os.path.join(os.path.realpath(HOME), ".claude", "skills")))]   # Round D A.2: a NEW personal skill is built without asking
         if sk:
             # Enver's ruling 2026-10-30: a human in the loop for every skill edit. A harness ASK (the real Yes/No dialog);

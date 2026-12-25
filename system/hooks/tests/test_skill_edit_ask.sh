@@ -13,6 +13,7 @@ cp "$HERE/build_mode_sops.conf" "$HERE/placement.conf" "$CODE/system/hooks/"; mk
 for s in skill-building jobs hook desk-building; do echo "# $s" > "$CODE/system/sops/$s-sop.md"; done
 echo '{"hooks":{}}' > "$CODE/hooks/hooks.json"; printf '{"type":"tool","path":"/shared/paths.py"}\n' > "$CODE/system/register/register.jsonl"
 echo "old" > "$HOME/.claude/skills/old/SKILL.md"; echo "old" > "$T/proj/.claude/skills/old/SKILL.md"
+mkdir -p "$HOME/.claude/skills/Pondops/tools/gadget" "$HOME/.claude/skills/Pondops/.claude/skills/inner"; echo "old" > "$HOME/.claude/skills/Pondops/tools/gadget/gadget.py"; echo "old" > "$HOME/.claude/skills/Pondops/.claude/skills/inner/SKILL.md"
 P=0; F=0
 J() { python3 -c 'import json,sys; print(json.dumps(dict(zip(sys.argv[1::2],sys.argv[2::2]))))' "$@"; }
 fire() { # fire <switch on|off> <session> <tool> <tool_input-json>
@@ -33,7 +34,13 @@ allow "Bash cat READS a skill" a4 Bash "$(J command "cat $U/old/SKILL.md")"
 allow "Bash ls a skill folder" a5 Bash "$(J command "ls $PR/old")"
 allow "Bash redirect to a normal file" a6 Bash "$(J command "echo hi > $T/proj/notes.txt")"
 allow "Bash grep in skills piped to /tmp" a7 Bash "$(J command "grep -r heron $U > $T/found.txt")"
+allow "Write personal code under skills/ with no SKILL.md above it" a8 Write "$(J file_path "$HOME/.claude/skills/Pondops/tools/gadget/gadget.py" content hi)"
+allow "Edit personal code under skills/ with no SKILL.md above it" a9 Edit "$(J file_path "$HOME/.claude/skills/Pondops/tools/gadget/gadget.py" old_string old new_string new)"
+allow "Bash redirect into personal code under skills/" a10 Bash "$(J command "echo hi > $HOME/.claude/skills/Pondops/tools/gadget/gadget.py")"
+allow "Bash mkdir a bare folder under skills/ (no SKILL.md yet)" a11 Bash "$(J command "mkdir -p $U/newone")"
 # ---- ASK
+ask "Edit a skill nested inside personal code (Pondops/.claude/skills/inner)" b15 Edit "$(J file_path "$HOME/.claude/skills/Pondops/.claude/skills/inner/SKILL.md" old_string old new_string new)"
+ask "Write a helper beside a nested skill's SKILL.md" b16 Write "$(J file_path "$HOME/.claude/skills/Pondops/.claude/skills/inner/lib/x.py" content hi)"
 ask "Write user-level skill" b1 Write "$(J file_path "$U/pond/SKILL.md" content hi)"
 ask "Write project-level skill" b2 Write "$(J file_path "$PR/pond/SKILL.md" content hi)"
 ask "Edit existing user skill" b3 Edit "$(J file_path "$U/old/SKILL.md" old_string old new_string new)"
@@ -48,6 +55,5 @@ ask "Bash append into a skill" b9 Bash "$(J command "echo more >> $U/old/SKILL.m
 ask "Bash tee into a skill" b10 Bash "$(J command "echo hi | tee $PR/old/SKILL.md")"
 ask "Bash cp into a skill" b11 Bash "$(J command "cp $T/proj/notes.txt $U/old/SKILL.md")"
 ask "Bash sed -i on a skill" b12 Bash "$(J command "sed -i '' 's/old/new/' $PR/old/SKILL.md")"
-ask "Bash mkdir a new skill folder" b13 Bash "$(J command "mkdir -p $U/newone")"
 ask "Bash relative path from the project" b14 Bash "$(J command "echo hi > .claude/skills/old/SKILL.md")"
 echo "skill-edit-ask: $P passed, $F failed"; [ $F -eq 0 ]
