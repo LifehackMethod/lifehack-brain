@@ -1,0 +1,10 @@
+test_recipe.py | 2026-12-25T21:47:20 | PASS (10 tests, 0 failed) | V2 commit c6f8ae03f91f1697497d119b8832f4feae4bd82d | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-25T21:47:42 | PASS (10 tests, 0 failed) | V2 commit c6f8ae03f91f1697497d119b8832f4feae4bd82d | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-25T21:48:53 | PASS (12 tests, 0 failed) | V2 commit c6f8ae03f91f1697497d119b8832f4feae4bd82d | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:41:17 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:43:01 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:47:41 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:48:37 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:49:13 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:51:52 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here
+test_recipe.py | 2026-12-26T08:53:11 | PASS (12 tests, 0 failed) | V2 commit a723996f0cdca1b65564a2c35f095b8da5668f25 | real loader and real recipe; swap uses a fixture recipe; the stub run is not exercised here

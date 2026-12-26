@@ -1,0 +1,106 @@
+# id	origin	made_at	sender	file	used_at	receiver	what the receiver needs
+H1	SK1-conversation.md:78	SK1 1.1	the trigger and from the person	his-description	SK1 1.1	SK1 1.1	what he wants the family to do, in his own words
+H2	SK1-conversation.md:78	SK1 1.1	the trigger and from the person	said.md	SK1 1.1	SK1 1.1	his words, saved at once
+H3	SK1-conversation.md:78	SK1 1.1	the trigger and from the person	feedback.md	SK1 1.1	SK1 1.1	his words as entry 1, so every later reader and the hand-off carry them
+H4	SK1-conversation.md:87	SK1 1.7	the person	frame-answers	SK1 1.7	SK1 1.7	his answer to each guessed slot
+H5	SK1-conversation.md:87	SK1 1.7	the person	feedback.md	SK1 1.7	SK1 1.7	each answer in his words, before anything uses it
+H6	SK1-conversation.md:155	SK1 1.2+SK1 1.5+SK1 2.4+SK1 3.1+SK1 3.2+SK1 5.1+SK1 5.2+SK1 7.1+SK1 7.2+SK1 7.3+SK1 7.4	SK1+SK3	status	SK1 1.7	SK1 1.7	what is running now, with no time estimate / what is running now, for the status line
+H7	SK1-conversation.md:155	SK1 1.2+SK1 1.5+SK1 2.4+SK1 3.1+SK1 3.2+SK1 5.1+SK1 5.2+SK1 7.1+SK1 7.2+SK1 7.3+SK1 7.4	SK1+SK3	status	SK1 2.5	SK1 2.5	what is running now, with no time estimate / what is running now, for the status line
+H8	SK1-conversation.md:155	SK1 1.2+SK1 1.5+SK1 2.4+SK1 3.1+SK1 3.2+SK1 5.1+SK1 5.2+SK1 7.1+SK1 7.2+SK1 7.3+SK1 7.4	SK1+SK3	status	SK1 4.2	SK1 4.2	what is running now, with no time estimate / what is running now, for the status line
+H9	SK1-conversation.md:155	SK1 1.2+SK1 1.5+SK1 2.4+SK1 3.1+SK1 3.2+SK1 5.1+SK1 5.2+SK1 7.1+SK1 7.2+SK1 7.3+SK1 7.4	SK1+SK3	status	SK1 6.1	SK1 6.1	what is running now, with no time estimate / what is running now, for the status line
+H10	SK1-conversation.md:155	SK1 1.2+SK1 1.5+SK1 2.4+SK1 3.1+SK1 3.2+SK1 5.1+SK1 5.2+SK1 7.1+SK1 7.2+SK1 7.3+SK1 7.4	SK1+SK3	status	SK1 7.6	SK1 7.6	what is running now, with no time estimate
+H11	SK1-conversation.md:156	SK1 1.1	SK1	his-description	SK1 1.2	SK1 1.2	what he described, to search against and to draft the frame from
+H12	SK1-conversation.md:156	SK1 1.1	SK1	his-description	SK1 1.3	SK1 1.3	what he described, to search against and to draft the frame from
+H13	SK1-conversation.md:157	SK1 1.2+SK1 2.1	SK1	finds	SK1 1.3	SK1 1.3	existing skills and tools, each with a reuse, fix or new guess
+H14	SK1-conversation.md:157	SK1 1.2+SK1 2.1	SK1	finds	SK1 2.2	SK1 2.2	existing skills and tools, each with a reuse, fix or new guess
+H15	SK1-conversation.md:158, SK3-question-stage.md:68, SK3-question-stage.md:123	SK1 1.3+SK1 2.2	SK1	page-items	SK3 1.1	SK3 1.1	the page's guessed lines, standing in with his description where no frame exists yet / the page's guessed lines, so nothing open is lost on the way to him / the page's guessed lines
+H16	SK1-conversation.md:159	SK3 4.1+SK3 4.3	SK3	questions	SK1 1.4	SK1 1.4	ranked questions, two per round, each with the ids it settles and its labelled best guess / the written questions, and after a round the regenerated ones with CHANGED ones re-read
+H17	SK1-conversation.md:159	SK3 4.1+SK3 4.3	SK3	questions	SK1 2.3	SK1 2.3	ranked questions, two per round, each with the ids it settles and its labelled best guess / the written questions, and after a round the regenerated ones with CHANGED ones re-read
+H18	SK1-conversation.md:159	SK3 4.1+SK3 4.3	SK3	questions	SK1 3.2	SK1 3.2	ranked questions, two per round, each with the ids it settles and its labelled best guess / the written questions, and after a round the regenerated ones with CHANGED ones re-read
+H19	SK1-conversation.md:159	SK3 4.1+SK3 4.3	SK3	questions	SK1 4.4	SK1 4.4	the written questions, and after a round the regenerated ones with CHANGED ones re-read
+H20	SK1-conversation.md:159	SK3 4.1+SK3 4.3	SK3	questions	SK1 5.2	SK1 5.2	ranked questions, two per round, each with the ids it settles and its labelled best guess / the written questions, and after a round the regenerated ones with CHANGED ones re-read
+H21	SK1-conversation.md:159	SK3 4.1+SK3 4.3	SK3	questions	SK1 6.3	SK1 6.3	the written questions, and after a round the regenerated ones with CHANGED ones re-read
+H22	SK1-conversation.md:160, SK3-question-stage.md:83	SK3 2.4	SK3	decided.md	SK1 3.2	SK1 3.2	what was settled without him, by level / what was settled without him, by level, each with what settled it
+H23	SK1-conversation.md:160, SK3-question-stage.md:83	SK3 2.4	SK3	decided.md	SK1 5.2	SK1 5.2	what was settled without him, by level / what was settled without him, by level, each with what settled it
+H24	SK1-conversation.md:161	SK1 1.7+SK1 2.5+SK1 4.2+SK1 6.1	SK1	frame-answers, pieces-answers, checkin-answers	SK1 1.8	SK1 1.8	each answer in his words, marked as his words or as accepted with approve all, with the lines accepted
+H25	SK1-conversation.md:161	SK1 1.7+SK1 2.5+SK1 4.2+SK1 6.1	SK1	frame-answers, pieces-answers, checkin-answers	SK1 2.6	SK1 2.6	each answer in his words, marked as his words or as accepted with approve all, with the lines accepted
+H26	SK1-conversation.md:161	SK1 1.7+SK1 2.5+SK1 4.2+SK1 6.1	SK1	frame-answers, pieces-answers, checkin-answers	SK1 4.3	SK1 4.3	each answer in his words, marked as his words or as accepted with approve all, with the lines accepted
+H27	SK1-conversation.md:161	SK1 1.7+SK1 2.5+SK1 4.2+SK1 6.1	SK1	frame-answers, pieces-answers, checkin-answers	SK1 6.2	SK1 6.2	each answer in his words, marked as his words or as accepted with approve all, with the lines accepted
+H28	SK3-question-stage.md:68	SK2 1.1+SK2 1.2+SK2 4.3+SK2 8.3	SK2	open.md	SK3 1.1	SK3 1.1	every finding's fate, including late items, so the list is complete / every item marked TO-HIM
+H29	SK3-question-stage.md:70, SK3-question-stage.md:75, SK3-question-stage.md:117	SK3 1.1	SK3	open-lines	SK3 2.1	SK3 2.1	every open or guessed line at the levels filled so far, plus TO-HIM items, each with an id; each id is stable, kept in `id-ledger.tsv`
+H30	SK3-question-stage.md:80	SK3 2.2	SK3	filtered	SK3 3.1	SK3 3.1	for each item: whether it is his, and whether already ruled, with a checked quote
+H31	SK3-question-stage.md:94, SK3-question-stage.md:124	SK3 3.4+SK3 3.1	SK3	ranked	SK3 4.1	SK3 4.1	his open items in order of damage if wrong, each with a labelled best guess and counted blast radius / ranked items with revised, labelled guesses and blast radius
+H32	SK3-question-stage.md:99, SK3-question-stage.md:125	SK3 4.1+SK3 4.3	SK3	questions		SK1	`questions.md`
+H33	SK3-question-stage.md:116	SK3 1.1+SK3 2.1+SK3 2.2+SK3 3.2+SK3 3.3	SK3	status		SK1	
+H34	SK3-question-stage.md:118	SK3 2.1	SK3	filter-*.md	SK3 2.3	SK3 2.3	the two-question answer for each item, with the quote for every RULED one
+H35	SK3-question-stage.md:118	SK3 2.1	SK3	filter-*.md	SK3 2.4	SK3 2.4	the two-question answer for each item, with the quote for every RULED one
+H36	SK3-question-stage.md:118	SK3 2.1	SK3	filter-*.md	SK3 3.1	SK3 3.1	the two-question answer for each item, with the quote for every RULED one
+H37	SK3-question-stage.md:119	SK3 2.2	SK3	quotecheck.md	SK3 2.3	SK3 2.3	CONFIRM or REJECT for each already-ruled quote
+H38	SK3-question-stage.md:119	SK3 2.2	SK3	quotecheck.md	SK3 2.4	SK3 2.4	CONFIRM or REJECT for each already-ruled quote
+H39	SK3-question-stage.md:119	SK3 2.2	SK3	quotecheck.md	SK3 3.1	SK3 3.1	CONFIRM or REJECT for each already-ruled quote
+H40	SK3-question-stage.md:120	SK3 2.4	SK3	decided.md		SK1	
+H41	SK3-question-stage.md:121	SK3 4.3	SK3	redraft-list.md	SK1 7.2	SK1 7.2	question id, the guess, his answer, the lines resting on it
+H42	SK3-question-stage.md:121	SK3 4.3	SK3	redraft-list.md		SK2	
+H43	SK3-question-stage.md:122	SK3 2.3	SK3	ruled-lines.md	SK2 1.1	SK2 1.1	items found already ruled, so the one writer marks each spec line with its ruling
+H44	SK4-council.md:55	SK4 1.1+SK4 1.2+SK4 1.3	SK4	r1-*-goal / -fit / -fail	SK4 2.1	SK4 2.1	each seat's load-bearing CITE lines, written blind to the other two
+H45	SK4-council.md:56	SK4 2.1	SK4	r1-*-merge	SK4 2.2	SK4 2.2	one finding per problem, tagged; lowered ones marked disagree; what each seat alone found
+H46	SK4-council.md:56	SK4 2.1	SK4	r1-*-merge	SK2 7.2	SK2 7.2	one finding per problem, tagged; lowered ones marked disagree; what each seat alone found
+H47	SK4-council.md:56	SK4 2.1	SK4	r1-*-merge	SK2 8.3	SK6 1.1	one finding per problem, tagged; lowered ones marked disagree; what each seat alone found
+H48	SK4-council.md:56	SK4 2.1	SK4	r1-*-merge	SK1 3.2	SK1 3.2	one finding per problem, tagged; lowered ones marked disagree; what each seat alone found
+H49	SK5-shake.md:64	SK5 1.1+SK5 1.2+SK5 1.3+SK5 1.4	SK5	walk-*	SK5 2.1	SK5 2.1	each walker's FINDING and UNSETTLED lines and the steps walked
+H50	SK5-shake.md:64	SK5 1.1+SK5 1.2+SK5 1.3+SK5 1.4	SK5	walk-*	SK5 3.1	SK5 3.1	each walker's FINDING and UNSETTLED lines and the steps walked
+H51	SK5-shake.md:64	SK5 1.1+SK5 1.2+SK5 1.3+SK5 1.4	SK5	walk-*	SK5 4.1	SK5 4.1	each walker's FINDING and UNSETTLED lines and the steps walked
+H52	SK5-shake.md:65	SK5 2.1	SK5	research	SK5 3.1	SK5 3.1	SETTLED with its source, or OPEN, for each unsettled question
+H53	SK5-shake.md:65	SK5 2.1	SK5	research	SK5 4.1	SK5 4.1	SETTLED with its source, or OPEN, for each unsettled question
+H54	SK5-shake.md:66	SK5 3.1	SK5	proposed-checks	SK5 4.1	SK5 4.1	proposed code checks, which the lead adopts or lists
+H55	SK5-shake.md:66	SK5 3.1	SK5	proposed-checks	SK2 6.2	SK2 6.2	proposed code checks, which the lead adopts or lists
+H56	SK5-shake.md:67	SK5 4.1	SK5	shake (merged)	SK5 4.2	SK5 4.2	every finding once, for a fate by the fixed rule
+H57	SK5-shake.md:67	SK5 4.1	SK5	shake (merged)	SK2 6.2	SK2 6.2	every finding once, for a fate by the fixed rule
+H58	SK6-watcher.md:51	SK6 1.1	SK6	watch-*	SK6 1.2	SK6 1.2	a call in the closed set, with its reason
+H59	SK6-watcher.md:51	SK6 1.1	SK6	watch-*	SK2 1.5	SK2 1.4	a call in the closed set, with its reason
+H60	SK6-watcher.md:51	SK6 1.1	SK6	watch-*	SK2 4.2	SK2 4.2	a call in the closed set, with its reason
+H61	SK6-watcher.md:51	SK6 1.1	SK6	watch-*	SK2 8.3	SK2 8.3	a call in the closed set, with its reason
+H62	SK1-conversation.md:178	SK1 1.5	SK1	cold-*.md		SK1	
+H63	SK1-conversation.md:218	SK1 1.8	SK1	frame.md		SK1	the frame on every official slot, each present or marked dropped, so the frame step can be released
+H64	SK2-design-run.md:51	SK2 1.2+SK2 4.3+SK2 8.3	SK2	open.md		SK2	
+H65	SK2-design-run.md:54	SK3 4.2	SK3	to-him-ids.md	SK2 1.1	SK2 1.1	
+H66	SK2-design-run.md:54	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK2 1.1	SK2 1.1	his check-in answers in his words, to apply and to build the decision list from
+H67	SK2-design-run.md:55	SK3 4.3	SK3	redraft-list.md	SK2 1.2	SK2 1.2	question id, the guess, his answer, the lines resting on it
+H68	SK2-design-run.md:68	SK2 1.3	SK2	slice-tripwires.md	SK2 3.1	SK2 3.1	each tripwire with its written count rule
+H69	SK2-design-run.md:90	SK5 3.1	SK5	proposed-checks.md	SK2 6.2	SK2 6.2	each proposed code check, to adopt or list
+H70	SK2-design-run.md:90	SK2 3.2	SK2	checks/	SK2 6.2	SK2 6.2	
+H71	SK2-design-run.md:160	SK1 7.4	SK1	seed-copies.md		SK2	
+H72	SK2-design-run.md:167		SK2	slice-tripwires.md		SK2	
+H73	SK3-question-stage.md:75	SK1 1.8	SK1	frame.md	SK1 2.2	SK3 2.1	the frame, for the "his frame reserves" test
+H74	SK3-question-stage.md:82	SK2 1.2+SK2 4.3+SK2 8.3	SK2	open.md	SK3 2.4	SK3 2.4	
+H75	SK3-question-stage.md:185	SK2 1.2+SK2 4.3+SK2 8.3	SK2	open.md		SK3	
+H76	SK4-council.md:42	SK1 1.8	SK1	frame.md	SK4 1.3	SK4 1.3	the frame's outcome, done criteria and success criteria
+H77	SK4-council.md:42	SK2 1.3+SK2 1.4	SK2	run-plan.md	SK4 1.3	SK4 1.3	this run's done criteria
+H78	SK4-council.md:42	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK4 1.3	SK4 1.3	
+H79	SK4-council.md:42	SK1 2.6+SK1 4.3+SK1 6.2	SK1	bad-examples.md	SK4 1.3	SK4 1.3	
+H80	SK4-council.md:42	SK1 1.8	SK1	frame.md	SK4 1.1	SK4 1.1	the frame's outcome, done criteria and success criteria
+H81	SK4-council.md:42	SK1 1.8	SK1	frame.md	SK4 1.2	SK4 1.2	the frame's outcome, done criteria and success criteria
+H82	SK4-council.md:42	SK2 1.3+SK2 1.4	SK2	run-plan.md	SK4 1.1	SK4 1.1	this run's done criteria
+H83	SK4-council.md:42	SK2 1.3+SK2 1.4	SK2	run-plan.md	SK4 1.2	SK4 1.2	this run's done criteria
+H84	SK4-council.md:42	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK4 1.1	SK4 1.1	
+H85	SK4-council.md:42	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK4 1.2	SK4 1.2	
+H86	SK4-council.md:42	SK1 2.6+SK1 4.3+SK1 6.2	SK1	bad-examples.md	SK4 1.1	SK4 1.1	
+H87	SK4-council.md:42	SK1 2.6+SK1 4.3+SK1 6.2	SK1	bad-examples.md	SK4 1.2	SK4 1.2	
+H88	SK5-shake.md:39	SK1 1.8	SK1	frame.md	SK5 1.1	SK5 1.1	the frame, so a walk can name a frame break
+H89	SK5-shake.md:39	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK5 1.1	SK5 1.1	his words so far, which the walkers and the stakeholder lens judge by
+H90	SK5-shake.md:39	SK2 1.1	SK2	decisions.md	SK5 1.1	SK5 1.1	the K-numbered list, so a finding can name the decision it touches
+H91	SK5-shake.md:39	SK1 1.8	SK1	frame.md	SK5 1.2	SK5 1.2	the frame, so a walk can name a frame break
+H92	SK5-shake.md:39	SK1 1.8	SK1	frame.md	SK5 1.3	SK5 1.3	the frame, so a walk can name a frame break
+H93	SK5-shake.md:39	SK1 1.8	SK1	frame.md	SK5 1.4	SK5 1.4	the frame, so a walk can name a frame break
+H94	SK5-shake.md:39	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK5 1.2	SK5 1.2	his words so far, which the walkers and the stakeholder lens judge by
+H95	SK5-shake.md:39	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK5 1.3	SK5 1.3	his words so far, which the walkers and the stakeholder lens judge by
+H96	SK5-shake.md:39	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK5 1.4	SK5 1.4	his words so far, which the walkers and the stakeholder lens judge by
+H97	SK5-shake.md:39	SK2 1.1	SK2	decisions.md	SK5 1.2	SK5 1.2	the K-numbered list, so a finding can name the decision it touches
+H98	SK5-shake.md:39	SK2 1.1	SK2	decisions.md	SK5 1.3	SK5 1.3	the K-numbered list, so a finding can name the decision it touches
+H99	SK5-shake.md:39	SK2 1.1	SK2	decisions.md	SK5 1.4	SK5 1.4	the K-numbered list, so a finding can name the decision it touches
+H100	SK6-watcher.md:41	SK1 1.1+SK1 1.7+SK1 1.8+SK1 2.5+SK1 2.6+SK1 4.3+SK1 6.2	SK1	feedback.md	SK6 1.1	SK6 1.1	his words, so it judges value as he would
+H101	SK6-watcher.md:41	SK2 1.1	SK2	decisions.md	SK6 1.1	SK6 1.1	his rulings, so it judges value as he would
+H102	SK6-watcher.md:41	SK1 2.6+SK1 4.3+SK1 6.2	SK1	bad-examples.md	SK6 1.1	SK6 1.1	what he rejected, so it judges value as he would
+H103	SK6-watcher.md:41		SK2	figure.md	SK6 1.1	SK6 1.1	
+H104	SK6-watcher.md:41	SK1 6.2+SK6 1.2	SK1+SK2+SK6	run-log.md	SK6 1.1	SK6 1.1	the run log, read at each look
+H105	SK6-watcher.md:41	SK1 1.8	SK1	frame.md	SK6 1.1	SK6 1.1	the frame's outcome, to ask whether the run still heads for it

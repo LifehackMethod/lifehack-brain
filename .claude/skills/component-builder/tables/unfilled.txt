@@ -1,0 +1,30 @@
+# table	column	empty	rows (no spec states the value)
+joints.tsv	made_at	2 of 105 rows	H72, H103
+joints.tsv	used_at	10 of 105 rows	H32, H33, H40, H42, H62, H63, H64, H71, H72, H75
+joints.tsv	what the receiver needs	18 of 105 rows	H33, H40, H42, H62, H64, H65, H70, H71, H72, H74, H75, H78, H79, H84, H85, H86, H87, H103
+
+# order not checked: no spec states which end comes first (state a 'run order | step' table)
+cold-*.md: SK1 1.5 -> SK1 (SK1-conversation.md:178)
+decided.md: SK3 2.4 -> SK1 (SK3-question-stage.md:120)
+figure.md: SK2 -> SK6 1.1 (SK6-watcher.md:41)
+frame.md: SK1 1.8 -> SK1 (SK1-conversation.md:218)
+open.md: SK2+SK2 1.1+SK2 1.2+SK2 4.3+SK2 8.3 -> SK3 1.1 (SK3-question-stage.md:68)
+open.md: SK2+SK2 1.2+SK2 4.3+SK2 8.3 -> SK2 (SK2-design-run.md:51)
+open.md: SK2+SK2 1.2+SK2 4.3+SK2 8.3 -> SK3 (SK3-question-stage.md:185)
+open.md: SK2+SK2 1.2+SK2 4.3+SK2 8.3 -> SK3 2.4 (SK3-question-stage.md:82)
+questions: SK3 4.1+SK3 4.3 -> SK1 (SK3-question-stage.md:99, SK3-question-stage.md:125)
+redraft-list.md: SK3 4.3 -> SK2 (SK3-question-stage.md:121)
+run-log.md: SK1+SK1 6.2+SK2+SK6 1.2 -> SK6 1.1 (SK6-watcher.md:41)
+seed-copies.md: SK1 7.4 -> SK2 (SK2-design-run.md:160)
+slice-tripwires.md: SK2 -> SK2 (SK2-design-run.md:167)
+status: SK3 1.1+SK3 2.1+SK3 2.2+SK3 3.2+SK3 3.3 -> SK1 (SK3-question-stage.md:116)
+
+# owner not compared with writers: the owner is a role name, not a spec id or step
+checks.md: owner 'result checker (SK2 T4)' (CS-component.md:269)
+cost.md: owner 'cost counter (SK2 T8)' (CS-component.md:272)
+figure.md: owner 'SK2 T9' (CS-component.md:276)
+frame.md: owner 'the one writer (CS)' (CS-component.md:278)
+repeat.v2.tsv: owner 'CS (ships with the tables)' (CS-component.md:298)
+tables/joints.tsv: owner '`scripts/gen_tables.py`' (CS-component.md:310)
+tables/owners.tsv: owner '`scripts/gen_tables.py`' (CS-component.md:311)
+tables/steps.tsv: owner '`scripts/gen_tables.py`' (CS-component.md:312)

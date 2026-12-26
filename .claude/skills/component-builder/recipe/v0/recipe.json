@@ -1,0 +1,18 @@
+{
+  "version": "v0",
+  "roles": {
+    "reuse-searcher": {"tier": "medium", "agent_type": "lifehack-brain:worker"},
+    "claims-reader": {"tier": "medium", "agent_type": "Explore"},
+    "cold-reader": {"tier": "medium", "agent_type": "Explore"},
+    "recheck": {"tier": "medium", "agent_type": "Explore"},
+    "joints-meaning": {"tier": "medium", "agent_type": "Explore"},
+    "side-by-side": {"tier": "medium", "agent_type": "Explore"},
+    "decisions-check": {"tier": "medium", "agent_type": "Explore"},
+    "rulebook-check": {"tier": "medium", "agent_type": "Explore"},
+    "slice-check": {"tier": "medium", "agent_type": "Explore"},
+    "handover-note-reader": {"tier": "medium", "agent_type": "Explore"}
+  },
+  "retry_count": 1,
+  "slice_rereview": "none",
+  "haiku_pinned_types": ["lifehack-brain:worker", "lifehack-brain:ingest-reader", "lifehack-brain:ingest-tagger"]
+}
