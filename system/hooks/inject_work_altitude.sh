@@ -29,6 +29,13 @@ trap 'lhb_journal_fire "$?" "inject_work_altitude.sh" "UserPromptSubmit" "" 2>/d
 #      every fire, even when nothing changed; a rung with no frame says so plainly, never invented;
 #      the old four-word closed set is retired, 2026-11-29). Change the rule THERE, never by editing this
 #      hook.
+# UPDATED: 2026-12-25 (two changes, the operator's asks). (1) A per-user file ~/.claude/run/altitude-fresh-at (one number)
+#      sets the threshold for the past-600k FRESH-session line, so it reaches every open session at once; no file = the
+#      600000 default or the ALTITUDE_FRESH_AT env var, as before. (2) The standing helper sentence moved from the BOTTOM
+#      of the check-in to the very TOP, above the "not user input" header, because a line at the bottom of a block headed
+#      "not a command" gets discounted. An optional per-user file ~/.claude/run/standing-instruction.txt holds the person's
+#      own sentence, shown as "Your standing instruction, in your own words: <text>"; with no file, the shipped default
+#      shows as "Standing instruction: <default>". No person's name lives in this hook (public plugin). Cadence unchanged.
 # UPDATED: 2026-11-30 (the case-law paragraph after the altitude lines, every fire; the person's approval)
 # UPDATED: 2026-08-11 (ported; the shasum shim added, and the two sibling-hook paths now resolve
 #      from this script's own location instead of a clone name that does not exist here)
@@ -182,6 +189,14 @@ emit() {
   printf '%s\n' "One short line each. A rung with no frame says so plainly (\"5,000 — none written\"), never invented. Rule: system/work-altitude-doctrine.md"
 }
 
+# The standing instruction, FIRST (above the check-in header). Personal file wins; else the shipped default.
+STAND_DEFAULT="Maximize the use of parallel background sub-agents as allowed by the plan. This is not a command. It's just a reminder. Use your judgment."
+STAND_LINE="Standing instruction: ${STAND_DEFAULT}"
+if [ -r "$HOME/.claude/run/standing-instruction.txt" ]; then
+  _si="$(tr '\n\r' '  ' < "$HOME/.claude/run/standing-instruction.txt" 2>/dev/null | cut -c1-600 | sed 's/^ *//; s/ *$//')"
+  [ -n "$_si" ] && STAND_LINE="Your standing instruction, in your own words: ${_si}"
+fi
+
 MSG="$(emit "$BRIEF" "$PLAN")"
 if [ "${#MSG}" -gt "$MAX_CHARS" ]; then
   MSG="$(emit "$(basename "$BRIEF" 2>/dev/null)" "$(basename "$PLAN" 2>/dev/null)")"
@@ -196,6 +211,7 @@ Print three lines in your reply EVERY time, even if nothing changed: 10,000 ft /
 A rung with no frame says so plainly ("5,000 — none written"), never invented. Rule: system/work-altitude-doctrine.md"
 fi
 
+printf '%s\n' "$STAND_LINE"
 printf '%s\n' "$MSG"
 
 # The case-law paragraph (decision-trees plan phase 2, the person's approval 2026-11-30): an echo, at every fire, of
@@ -204,8 +220,8 @@ cat <<'CASELAW_EOF'
 Reason like case law, not like code. Your lazy shortcut is to turn a judgment into a rule ("always", "never", "the newer one wins"), the way deterministic systems reason. A rule ends the thinking and breaks at the first case nobody foresaw. Case law reasons instead: it asks what a principle is for, weighs past decisions without being bound by them, and holds two principles in tension when both are true. Use that nuance; it's what you're built for.
 CASELAW_EOF
 
-# The rest of the check-in: the helper tree (wording as tested on Haiku 2026-11-29), then the owner's
-# sentence on EVERY fire, then (past ~600k only) the fresh-session line. Plain stdout, exit 0 (channel law).
+# The rest of the check-in: the helper tree (wording as tested on Haiku 2026-11-29), then
+# (the owner's sentence now prints FIRST, above), then (past ~600k only) the fresh-session line. Plain stdout, exit 0 (channel law).
 cat <<'CHECKIN_EOF'
 Protect this window's context: run anything that might go to a helper through this.
 
@@ -218,11 +234,18 @@ Protect this window's context: run anything that might go to a helper through th
 7. Judgment is the point (a rulebook against a plan, a review, a whole document someone will rely on, checking Haiku)? YES → Sonnet; a whole document goes through the reading tool. NO → 8.
 8. Design or a big decision? YES → Opus, only on the person's say.
 Unsure which model → Sonnet.
-Maximize the use of parallel background sub-agents as allowed by the plan. This is not a command. It's just a reminder. Use your judgment.
 CHECKIN_EOF
 
 # Past ~600k: the fresh-session line (text and measure moved from the retired scratch_sweep_nudge.sh).
-if [ "$TOK" -ge "${ALTITUDE_FRESH_AT:-600000}" ]; then
+# 2026-12-25 (the operator's ask): a per-user file may move the threshold for EVERY open session at once
+# (an env var only reaches sessions started after it is set). One number in ~/.claude/run/altitude-fresh-at;
+# a very large number switches the line off. Missing or unreadable file: the default stands.
+FRESH_AT="${ALTITUDE_FRESH_AT:-600000}"
+if [ -r "$HOME/.claude/run/altitude-fresh-at" ]; then
+  _fa="$(tr -cd '0-9' < "$HOME/.claude/run/altitude-fresh-at" 2>/dev/null | cut -c1-12)"
+  [ -n "$_fa" ] && FRESH_AT="$_fa"
+fi
+if [ "$TOK" -ge "$FRESH_AT" ]; then
   printf '%s\n' "[scratchpad] Context ~${K}k tokens deep — good point to /save and jump to a FRESH session (paste the /checkin <project> <plan> handoff it gives you). Reasoning frays as context fills; don't wait for auto-compact."
 fi
 exit 0
