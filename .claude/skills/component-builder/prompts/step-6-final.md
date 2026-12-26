@@ -21,7 +21,10 @@ then the questions two at a time, each a short briefing from its whole history, 
 what rests on the answer. Every item always theirs is marked "answer in words"; "approve all" never covers one.
 
 ## 6.2 Each answer
-To `feedback.md` at once in their words, with its own line `<item id>: <their words>`; then `guess-ledger.tsv`;
+To `feedback.md` at once, with its own line `<question id>: <their words>` and one `<item id>: <their words>` line
+for EVERY id on the question's `settles:` line in `questions.md`. Mark each line: their own words are written as
+they said them; for each line accepted under an "approve all", the whole text after the colon is
+`accepted with approve all` (one line per id accepted, nothing added). Then `guess-ledger.tsv`;
 rejects to `bad-examples.md`. Write `<DESIGN>/answers-round.md` (`<question id>: <their words>` lines, the form the round regeneration reads) and run
 `python3 <SKILL>/scripts/tests/stubs/sk3_regen.py --design "<DESIGN>" --answers "<DESIGN>/answers-round.md"`
 

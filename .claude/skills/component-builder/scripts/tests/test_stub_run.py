@@ -6,6 +6,7 @@ stub, except the recipe loader and the two checks the fixtures are fed to.
 import datetime
 import json
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -220,6 +221,25 @@ class Parts(Base):
         redraft = text_of(self.design, "redraft-list.md")
         self.assertIn("ASK-1", redraft)
         self.assertNotIn("ASK-2", redraft)
+
+    def test_an_answer_settles_its_open_items_only_with_the_settles_lines(self):
+        questions = self.written("sk3_questions.py", "questions.md")
+        settles = dict(re.findall(r"^## (ASK-\d+) \|.*?^settles: ([^\n]+)$", questions, re.M | re.S))
+        asked = {q: ids.split(", ") for q, ids in settles.items() if ids != "none"}
+
+        def check(lines):
+            return call(os.path.join(SCRIPTS, "held_items.py"), "--open", os.path.join(FAMILY, "open.md"),
+                        "--answers", self.answers("\n".join(lines) + "\n"),
+                        "--pass", os.path.join(self.design, "held.pass"))
+
+        own = [f"{q}: no, keep it on this computer" for q in asked]
+        done = check(own)
+        self.assertEqual(done.returncode, 1, done.stdout)
+        self.assertIn("OPEN-1, OPEN-2", done.stdout)
+        done = check(own + [f"{i}: no, keep it on this computer" for ids in asked.values() for i in ids])
+        self.assertEqual(done.returncode, 0, done.stdout + done.stderr)
+        done = check(own + [f"{i}: accepted with approve all" for ids in asked.values() for i in ids])
+        self.assertEqual(done.returncode, 1, done.stdout)
 
     def test_round_regeneration_refuses_unreadable_answers(self):
         self.written("sk3_questions.py", "questions.md")

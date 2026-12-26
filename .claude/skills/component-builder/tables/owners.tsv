@@ -41,7 +41,7 @@ seed-copies.md	seed mover (SK1 T4, at SK1 7.4)	list of seed copies made	SK1 7.4
 shake.md	SK5 4.1	the merged shake findings	SK5
 slice-check.md	SK2 3.1	the slice check's verdict	SK2
 slice-tripwires.md	SK2 1.3	what would change the method	SK2
-tables/joints.tsv	`scripts/gen_tables.py`	the hand-over table	CS
+tables/joints.tsv	`scripts/gen_tables.py`	the hand-over table	CS+SK2
 tables/owners.tsv	`scripts/gen_tables.py`	the owner table	CS
 tables/steps.tsv	`scripts/gen_tables.py`	the step table	CS
 to-him-ids.md	SK3 4.2	ids each asked question settles	SK3 4.2

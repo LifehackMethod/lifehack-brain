@@ -33,7 +33,9 @@ one step per typing.
    `python3 <SKILL>/scripts/send_gate.py --page "<DESIGN>/page-pieces.md" --gate "<DESIGN>/gate.md" --pass "<OUT>/gate-2.pass"`
    Re-run it after EVERY later edit of the page.
 5. **2.5 (talk).** Show the list and the suspected bad examples; write each answer to `feedback.md` at once, in
-   their words or "accepted with approve all" with the lines accepted, with its own line `<question id>: <words>`.
+   their words or "accepted with approve all" with the lines accepted, with its own line `<question id>: <words>` and one
+   `<item id>: <words>` line for EVERY id on the question's `settles:` line in `questions.md` (under an "approve all"
+   the whole text after the colon is `accepted with approve all`).
    After a round, run `python3 <SKILL>/scripts/tests/stubs/sk3_regen.py --design "<DESIGN>" --answers "<DESIGN>/answers-round.md"`
    (that file holds `<question id>: <their words>` lines, the form the round regeneration reads); any question marked CHANGED is read again by both page
    readers before it is shown.

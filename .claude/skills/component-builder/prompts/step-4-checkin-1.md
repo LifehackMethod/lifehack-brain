@@ -23,8 +23,11 @@ judge of the shape. You lead with verdicts and guesses; they confirm or correct.
 3. **4.2.** They may talk as long as they want and ask their own questions. Show first the highlights of the run and
    its audit, then ask whether they are ready for the questions; then the main question ("is this the shape you
    want?") and two questions, each a short briefing rebuilt from its whole history, leaning to the recent.
-4. **4.3.** Write each answer to `feedback.md` at once, then `guess-ledger.tsv`, with its own line
-   `<question id>: <words>`; rejected things to `bad-examples.md`. Then write `<DESIGN>/answers-round.md`
+4. **4.3.** Write each answer to `feedback.md` at once, with its own line `<question id>: <words>` and one
+   `<item id>: <words>` line for EVERY id on the question's `settles:` line in `questions.md`. Mark each line: their
+   own words are written as they said them; for each line accepted under an "approve all", the whole text after the
+   colon is `accepted with approve all` (one line per id accepted, nothing added). "approve all" never answers an
+   item always theirs. Then `guess-ledger.tsv`; rejected things to `bad-examples.md`. Then write `<DESIGN>/answers-round.md`
    (`<question id>: <their words>` lines, the form the round regeneration reads) and run
    `python3 <SKILL>/scripts/tests/stubs/sk3_regen.py --design "<DESIGN>" --answers "<DESIGN>/answers-round.md"`
 5. **4.4.** Show the next two questions; answered ones drop out. A question marked CHANGED is re-read by both page
