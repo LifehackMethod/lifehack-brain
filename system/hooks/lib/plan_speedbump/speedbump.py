@@ -279,8 +279,8 @@ def stall_response(plan, path, after, cmd=None):
 STOP_LIST = ("Stops for the person exist only for: (1) a clash with the frame; (2) anything hard to undo or leaving the "
              "computer (a push, a delete, a send): prepare it, do not take it, and keep other work going; (3) a stall: two "
              "rounds in a row in which no done line closes; (4) a check-in Enver himself put in the frame or approved when "
-             "the plan was locked; (5) step back: the same check fails twice in a row with a new finding; also a standing "
-             "order of his (such as 'pause') or a limit held by code.")
+             "the plan was locked; (5) step back: the same check fails twice in a row with a new finding; (6) the small "
+             "and medium rounds both fail; also a standing order of his (such as 'pause') or a limit held by code.")
 
 
 def stop_item(sop):
