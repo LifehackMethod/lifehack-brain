@@ -37,9 +37,9 @@ def plan(name, body=""):
     return path
 
 
-def hook(tool, **ti):
+def hook(tool, call_id=None, /, **ti):
     """(permissionDecision or None, text)"""
-    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps({"tool_name": tool, "cwd": T, "tool_input": ti}),
+    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps({"tool_name": tool, "cwd": T, "tool_input": ti, "tool_use_id": call_id}),
                        capture_output=True, text=True, env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json"))
     assert r.returncode == 0, r.stderr
     o = json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else {}
@@ -120,6 +120,33 @@ check("Bash heredoc into another file is quiet", hook("Bash", command="cat '%s';
 x = plan("deny", "DATA (Phase 1): none")
 d, t = edit(x, "## Phase 2: go\nwait for him")
 check("a refused write gets no flag", d == "deny" and FLAG not in t)
+
+# records are not plan steps
+LIVE = ("- 2026-12-26 17:2x: on Enver's word in this window (...), pushed and read back from GitHub: ... "
+        "Not done: the settings cleanup (waits on his V2 window restart).")
+r = plan("rec")
+check("quiet: the live ledger line, appended with tee -a to two files",
+      hook("Bash", command='echo "%s" | tee -a \'%s\' >> %s/other.md' % (LIVE, r, T))[1] == "")
+check("quiet: the live ledger line (Edit)", edit(r, LIVE)[1] == "")
+for text in ("2026-12-26 wait for him", "* 2026-12-26: waits on his restart"):
+    check("quiet: dated line: %s" % text, edit(plan("rec"), text)[1] == "")
+for word in ("on Enver's word", "Enver\u2019s word", "on his word"):
+    check("quiet: approval: %s" % word, edit(plan("rec"), "Push waits for his go, %s." % word)[1] == "")
+for head in ("LEDGER", "The story", "Log", "RULINGS"):
+    check("quiet: under a %s heading (Edit)" % head, edit(plan("rec", "## %s\n\n### today\n" % head), "wait for him")[1] == "")
+    q = plan("rec", "## %s\n" % head)
+    check("quiet: appended under a %s heading (Bash)" % head, hook("Bash", command="echo 'wait for him' >> '%s'" % q)[1] == "")
+check("fires: after a record section ends", FLAG in edit(plan("rec", "## LEDGER\nx\n## Steps\n"), "wait for him")[1])
+check("fires: a phase whose title holds the word log", FLAG in edit(plan("rec", "## Phase 1: the log reader\n"), "wait for him")[1])
+STEP = "Phase 2 waits for his look after the small round."
+check("fires: a plain plan step", FLAG in edit(plan("rec"), STEP)[1])
+one, two = plan("one"), plan("two")
+t = hook("Bash", command="echo '%s' | tee -a '%s' >> '%s'" % (STEP, one, two))[1]
+check("one flag when the command writes two plans", t.count(FLAG) == 1)
+call = dict(command="echo '%s' >> '%s'" % (STEP, one))
+first, second = hook("Bash", "toolu_1", **call)[1], hook("Bash", "toolu_1", **call)[1]
+check("one flag per tool call when the hook runs twice on it", first.count(FLAG) == 1 and second == "")
+check("the next tool call is flagged again", FLAG in hook("Bash", "toolu_2", **call)[1])
 
 # (A) the new-phase check
 a = plan("a")

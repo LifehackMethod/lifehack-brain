@@ -321,10 +321,37 @@ SELF_STOP = re.compile(
 NEGATED = re.compile(r"(?:\b(?:no|not|never|without)\b|n['\u2019]t\b)[^.;:,\u2014]{0,30}$", re.I)
 # his approval shown on the line, his quoted words, or the line quoting this very message
 SHOWN = re.compile(
-    r"approved at the lock|\b(?:enver|he) approved\b|\bhis word\b|RULING \(Enver"
+    r"approved at the lock|\b(?:enver|he) approved\b|\b(?:his|enver['\u2019]s) word\b|RULING \(Enver"
     r"|\bEnver\b[,:]?\s*(?:\d{4}-\d\d-\d\d)?\s*(?:said|says|ruled|wrote)?\s*[:,]?\s*[\"\u201c]"
     r"|[\"\u201d]\s*[(\[\u2014\u2013-]+\s*Enver\b"
     r"|PLAN SPEED BUMP|this plan line adds a stop|it should not have stopped", re.I)
+
+
+# a ledger or record entry, not a plan step: a line that opens with a date, or sits under a record heading
+DATED = re.compile(r"^\s*(?:[-*]\s+)?\d{4}-\d\d-\d\d\b")
+ANY_HEADING = re.compile(r"^ {0,3}(#{1,6})[ \t]+(.*)$")
+RECORD = re.compile(r"\b(?:LEDGER|STORY|LOG|RULINGS)\b", re.I)
+PHASE_TITLE = re.compile(r"^[*_\[]*phase\b", re.I)   # "Phase 3: build the log reader" is a plan section
+
+
+def enter(stack, line):
+    """Keep `stack` as the [(level, is a record section)] of the headings the text is under after `line`."""
+    m = ANY_HEADING.match(line)
+    if m:
+        level = len(m.group(1))
+        stack[:] = [h for h in stack if h[0] < level]
+        stack.append((level, bool(RECORD.search(m.group(2))) and not PHASE_TITLE.match(m.group(2))))
+
+
+def open_sections(text):
+    """The headings the end of `text` is under: where an append lands."""
+    stack, fence = [], False
+    for line in (text or "").splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+        elif not fence:
+            enter(stack, line)
+    return stack
 
 
 def self_made_stop(lines):
@@ -335,15 +362,18 @@ def self_made_stop(lines):
     return None
 
 
-def added_lines(before, after):
-    """The lines of `after` that `before` does not hold, leaving out ``` fences and what is inside them."""
-    old, found, fence = collections.Counter(before.splitlines()), [], False
+def added_lines(before, after, under=()):
+    """The lines of `after` that `before` does not hold, leaving out ``` fences and what is inside them.
+    Dated lines and lines in a record section are left out too; `under` is the headings `after` starts under."""
+    old, found, fence, stack = collections.Counter(before.splitlines()), [], False, list(under)
     for line in after.splitlines():
         mark = line.lstrip().startswith(("```", "~~~"))
         fence ^= mark
+        if not fence and not mark:
+            enter(stack, line)
         if old[line]:
             old[line] -= 1
-        elif not fence and not mark:
+        elif not fence and not mark and not DATED.match(line) and not any(record for _, record in stack):
             found.append(line)
     return found
 
@@ -366,10 +396,32 @@ def bash_added(cmd, cwd):
         quoted = [a or b for a, b in re.findall(r"'([^']*)'|\"((?:\\.|[^\"\\])*)\"", m.group(1))]
         pieces.append((m.group(0) + rest, "\n".join(quoted).replace("\\n", "\n")))
     for name in names:
-        lines = [l for how, body in pieces if writes_to(assigns + how, name) for l in added_lines("", body)]
+        end = open_sections(current(os.path.join(PLANS, name)))
+        lines = [l for how, body in pieces if writes_to(assigns + how, name)
+                 for l in added_lines("", body, end if appends(how) else ())]
         if lines:
             return name, lines
     return None, []
+
+
+def appends(how):
+    return bool(re.search(r">>|\btee\b[^;&|\n]*[ \t](?:-[A-Za-z]*a|--append)", how))
+
+
+def first_flag(call_id):
+    """False when this tool call was already flagged: a hook registered twice runs twice on one call."""
+    if not call_id:
+        return True
+    try:
+        base = os.environ.get("SPEEDBUMP_LOG") or os.path.expanduser("~/.cache/plan-speedbump/fires.log")
+        folder = os.path.join(os.path.dirname(base) or ".", "flagged")
+        os.makedirs(folder, exist_ok=True)
+        os.close(os.open(os.path.join(folder, re.sub(r"\W", "_", str(call_id))[:120]), os.O_CREAT | os.O_EXCL))
+    except FileExistsError:
+        return False
+    except OSError as e:
+        log("selfmade", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return True
 
 
 SELF_MADE = ("PLAN SPEED BUMP: this plan line adds a stop for Enver that the plan wrote for itself: \u00ab{line}\u00bb. {stops} "
@@ -429,6 +481,8 @@ def main():
         else:
             plan = None
         flagged, stop_text = self_made_check(tool, ti, path, p.get("cwd"))
+        if stop_text and not first_flag(p.get("tool_use_id")):
+            stop_text = ""
         if plan:
             if tool != "Bash":
                 after = proposed(tool, ti, current(path))
