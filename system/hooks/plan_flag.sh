@@ -66,6 +66,8 @@ trap 'lhb_journal_fire "$?" "plan_flag.sh" "PreToolUse" "ExitPlanMode" 2>/dev/nu
 #   boundary with a store the agent cannot write as — is still deliberately deferred, not done.
 #   The second half above stands unstruck and is still the rule: this file must NOT grow its own
 #   private copy of that guard.
+# UPDATED: 2026-12-25 (warning-only check: a plan saying "10,000 ft" with no Delegation or Fan-out
+#           field gets a PLAN WARNING; exit code and lock unchanged)
 # UPDATED: 2026-08-15 (THE PLAN LOCK + THE HUMAN-WORD OVERRIDE — see GUARDS. The ruling has always
 #           had two halves, "this other project OR this other plan"; only the project half was
 #           built, so a plan could still be silently re-pointed mid-window. Built on the ONE channel
@@ -329,6 +331,31 @@ _write_lock(){   # $1=plan_file  $2=name
 # second lock_name= line and poisons the identity. Strip before ANY state is touched.
 _scrub(){ printf '%s' "$1" | LC_ALL=C tr -d '\000-\037\177' 2>/dev/null; }
 
+# ── method-plan fields check (WARNING ONLY) ─────────────────────────────────
+# A plan that follows the method (it says "10,000 ft") must carry a Delegation field and a Fan-out
+# field; the method: "A plan missing either is not ready" (plan's form; tree node P3b). This only
+# WARNS: it never changes the exit code or the lock. It sees that the field exists, not that it is
+# filled in well. Silent for any plan without "10,000 ft", so other users' plans stay quiet.
+# $1=plan file  $2=name  $3=mode: "json" (record: PreToolUse stdout is not shown to the model on
+# exit 0, so it goes out as hookSpecificOutput.additionalContext) | "plain" (set: a command the
+# model runs, so plain stdout reaches it).
+_method_fields(){
+  [ -n "$1" ] && [ -r "$1" ] || return 0
+  grep -q '10,000 ft' "$1" 2>/dev/null || return 0
+  _mw=""
+  grep -qiE '^[[:space:]>#*-]*Delegation' "$1" 2>/dev/null || _mw="${_mw}PLAN WARNING: $2 has no Delegation. The method: 'A plan missing either is not ready' (plan's form; tree node P3b).
+"
+  grep -qiE '^[[:space:]>#*-]*Fan-?out' "$1" 2>/dev/null || _mw="${_mw}PLAN WARNING: $2 has no Fan-out. The method: 'A plan missing either is not ready' (plan's form; tree node P3b).
+"
+  [ -n "$_mw" ] || return 0
+  if [ "$3" = "json" ]; then
+    printf '%s' "$_mw" | python3 -c 'import sys,json; print(json.dumps({"hookSpecificOutput":{"hookEventName":"PreToolUse","additionalContext":sys.stdin.read().rstrip()}}))' 2>/dev/null
+  else
+    printf '%s' "$_mw"
+  fi
+  return 0
+}
+
 case "$1" in
   record)
     INPUT=$(cat)
@@ -392,6 +419,7 @@ print((name or "") + "\t" + target)
       _gate plan "$PLAN_FILE" "$NAME" 2
       { echo "name=$NAME"; echo "plan_file=$PLAN_FILE"; echo "armed_at=$NOW"; echo "session=$CLAUDE_CODE_SESSION_ID"; } > "$FLAG"
       _write_lock "$PLAN_FILE" "$NAME"
+      _method_fields "$PLAN_FILE" "$NAME" json
     fi
     exit 0;;
   set)
@@ -423,6 +451,7 @@ print(name)
       { echo "name=$NAME"; echo "plan_file=$SRC"; echo "armed_at=$NOW"; echo "session=$CLAUDE_CODE_SESSION_ID"; } > "$FLAG"
       _write_lock "$SRC" "$NAME"
       echo "PLAN-SET: $NAME -> $SRC"
+      _method_fields "$SRC" "$NAME" plain
     else
       echo "set: could not derive a name from $SRC" >&2
     fi
