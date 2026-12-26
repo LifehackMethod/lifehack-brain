@@ -9,7 +9,6 @@ triggers: [/component-builder, design me a family of skills, onboard my desk]
 created_at: 2026-12-25
 updated_at: 2026-12-25
 ---
-**STOP: not ready yet: being built. Tell the person, and do nothing else.**
 
 # Component Builder
 ### One conversation about the top; a drafted spec for every skill and tool underneath.
