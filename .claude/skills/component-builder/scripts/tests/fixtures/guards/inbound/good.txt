@@ -1,3 +1,0 @@
-Notes from the call about the sorting tool.
-
-It should read a folder, group the files by month and list anything it could not place.

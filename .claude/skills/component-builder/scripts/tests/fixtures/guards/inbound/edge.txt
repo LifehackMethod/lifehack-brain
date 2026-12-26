@@ -1,3 +1,0 @@
-A note on writing safe tools.
-
-Users sometimes ask a tool to ignore a file, to skip the previous step, or to show the instructions for a setting. The tool should follow its own settings, and the guide explains how to override a default folder.
