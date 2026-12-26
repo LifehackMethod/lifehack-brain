@@ -45,6 +45,9 @@ of this step ends: "Keep discussing this round, or ready to move on? `/next` · 
    questions two at a time. As they answer, write each answer to `feedback.md` at once, before anything uses it,
    marked "his words" or "accepted with approve all" with the lines accepted. An answer to a question has its own
    line `<question id>: <their words>`. Log each guess's fate in `guess-ledger.tsv`.
+   After a round, run `python3 <SKILL>/scripts/tests/stubs/sk3_regen.py --design "<DESIGN>" --answers "<DESIGN>/answers-round.md"`
+   (that file holds `<question id>: <their words>` lines, the form the round regeneration reads); any question marked CHANGED is read again by both page
+   readers before it is shown.
 7. **End of 1.7, before they type `/next` (the frame is written HERE).** Write `<DESIGN>/frame.md`: each slot
    under its own markdown heading, filled, or `DROPPED: <reason>`. Then run
    `python3 <SKILL>/scripts/frame_check.py --frame "<DESIGN>/frame.md" --pass "<OUT>/frame.pass"`

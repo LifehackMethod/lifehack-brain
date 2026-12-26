@@ -22,16 +22,25 @@ nothing.
 2. `python3 <SKILL>/scripts/tests/stubs/sk3_questions.py --design "<DESIGN>"` writes all the final questions,
    every item always theirs included. Open faults reach the page only if they are theirs; a machine fault goes on
    the open list and to planning, never to them as a question.
-3. Write `<DESIGN>/page-final.md` in the shared page shape: highlights of the run and its audit; "is this the design
+3. Before writing the page, compare the seeds:
+   `python3 <SKILL>/scripts/seed_mover.py --component "<DESIGN>/component.md" --specs "<DESIGN>/specs" --list "<DESIGN>/seed-copies.md" --pass "<OUT>/seeds-meal.pass" --check`
+   (only with `--check`: nothing is copied here, whatever its FAIL line suggests). The page carries one item on this:
+   - PASS: "every seed matches".
+   - "not word for word: <parts>": under each named part whose spec already holds a `seed-copy:start` line, "seed
+     changed since it was copied: keep the spec's copy or take the new seed?". A named part with no such line has no
+     copy yet and is not asked; if no named part has one, "no seed has been copied into a spec yet: nothing to compare".
+   - any other FAIL: "the seeds could not be compared", and why in plain words.
+   Then write `<DESIGN>/page-final.md` in the shared page shape: highlights of the run and its audit; "is this the design
    you want?" with the eyes-only test (did they put eyes only on what needed a person?); one line on the guesses
    ("you took N of M as they were"); the most serious open faults each as a question with a proposed answer; every
    open item under its id; how to answer. Items always theirs are marked "answer in words". Stand-ins: say so.
-4. Both page readers read all of it, then `gate.md`, then
+4. Both page readers read all of it; write both readers' verdicts to `<DESIGN>/gate.md`.
+5. Only after both verdicts are written, release the page:
    `python3 <SKILL>/scripts/send_gate.py --page "<DESIGN>/page-final.md" --gate "<DESIGN>/gate.md" --pass "<OUT>/gate-meal.pass"` (a pass of its own: the final step must run the gate again itself to write the `gate-6.pass` its `/next` needs)
-5. Check every open item is on the page:
+6. Check every open item is on the page:
    `python3 <SKILL>/scripts/held_items.py --open "<DESIGN>/runs/<run>/open.md" --answers "<DESIGN>/feedback.md" --page "<DESIGN>/page-final.md" --pass "<OUT>/held-page.pass"`
-   On FAIL, fix what it names, release the page again (step 4) and re-run this.
-6. Status line `Component Builder · Step 4 of 5, Meal · your final page is ready` and the computer notice.
+   On FAIL, fix what it names, release the page again (steps 4 and 5) and re-run this.
+7. Status line `Component Builder · Step 4 of 5, Meal · your final page is ready` and the computer notice.
 
 ## Finish
 Write `{{OUT}}`: a line `## Meal record`, the outcome and run folder, and on its own line `Code word: {{CODE}}`.

@@ -31,6 +31,10 @@ rejects to `bad-examples.md`. Write `<DESIGN>/answers-round.md` (`<question id>:
 ## 6.3 Rounds
 As at check-in 1: next two; a CHANGED question is re-read by both page readers first.
 
+The page's seed item (each seed that no longer matches, or "every seed matches") is shown again with the page. A
+rewritten page gets it afresh: before writing it, run the seed comparison as the meal step's page item does
+(`seed_mover.py ... --check`).
+
 After ANY edit of the page, release it again (readers, `gate.md`, `send_gate.py`).
 
 ## The held-items check
