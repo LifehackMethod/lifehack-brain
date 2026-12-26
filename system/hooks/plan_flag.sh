@@ -66,7 +66,7 @@ trap 'lhb_journal_fire "$?" "plan_flag.sh" "PreToolUse" "ExitPlanMode" 2>/dev/nu
 #   boundary with a store the agent cannot write as — is still deliberately deferred, not done.
 #   The second half above stands unstruck and is still the rule: this file must NOT grow its own
 #   private copy of that guard.
-# UPDATED: 2026-12-25 (warning-only check: a plan saying "10,000 ft" with no Delegation or Fan-out
+# UPDATED: 2026-12-26 (also warns when no done line is tagged (real-world)); 2026-12-25 (warning-only check: a plan saying "10,000 ft" with no Delegation or Fan-out
 #           field gets a PLAN WARNING; exit code and lock unchanged)
 # UPDATED: 2026-08-15 (THE PLAN LOCK + THE HUMAN-WORD OVERRIDE — see GUARDS. The ruling has always
 #           had two halves, "this other project OR this other plan"; only the project half was
@@ -346,6 +346,8 @@ _method_fields(){
   grep -qiE '^[[:space:]>#*-]*Delegation' "$1" 2>/dev/null || _mw="${_mw}PLAN WARNING: $2 has no Delegation. The method: 'A plan missing either is not ready' (plan's form; tree node P3b).
 "
   grep -qiE '^[[:space:]>#*-]*Fan-?out' "$1" 2>/dev/null || _mw="${_mw}PLAN WARNING: $2 has no Fan-out. The method: 'A plan missing either is not ready' (plan's form; tree node P3b).
+"
+  grep -q '(real-world)' "$1" 2>/dev/null || _mw="${_mw}PLAN WARNING: $2 has no real-world done line. The method: reality is the finish line; tag one done line (real-world).
 "
   [ -n "$_mw" ] || return 0
   if [ "$3" = "json" ]; then
