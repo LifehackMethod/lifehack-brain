@@ -105,8 +105,7 @@ def _remember(seen):
 FRONT_HEAD = "## Front page (read in full every time)"
 FRONT_INTRO = ("THE METHOD'S FRONT PAGE. Plan this job by it: name the real thing, the mode, "
                "the rounds and what earns the next round.")
-FRONT_LINE = ("Front page check: does this phase produce the real thing itself, in a round that earned its spend? "
-              "(SOP front page: %s)")
+FRONT_LINE = "Front page check: does this phase produce the real thing itself, in a round that earned its spend? %s"
 FRONT_CAP = 700   # words
 
 
@@ -129,9 +128,10 @@ def front_section(sop):
     return "\n".join(out).strip()
 
 
-def front(headings, plan_path, sop):
+def front(headings, plan_path, sop, stops, item=""):
     """The method text for this write, given the phase headings it newly adds: the SOP front page the first time for a
-    plan file, then one line once per new phase. No method document named: nothing.
+    plan file, then one check once per new phase with the stop list written out (stops() returns it; item is the live
+    paragraph or '', added to a first page that the length cap cut before reaching it). No method document named: nothing.
     A named page that cannot be read gives a pointer line and is not recorded."""
     if not sop:
         return ""
@@ -143,11 +143,13 @@ def front(headings, plan_path, sop):
         if not page:
             return "\n\nThe method's front page could not be read; plan by it from the SOP: %s" % sop
         out, new = "\n\n" + FRONT_INTRO + "\n\n" + page, [plan] + keys
+        if item and item not in page:
+            out += "\n\n" + item
     else:
         new = [k for k in keys if k not in seen]
         if not new:
             return ""
-        out = "\n\n" + FRONT_LINE % sop
+        out = "\n\n" + FRONT_LINE % stops()
     _remember(seen.union(new))
     return out
 

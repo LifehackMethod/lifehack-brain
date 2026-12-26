@@ -4,7 +4,8 @@
 #      done line, and past build kinds kept repeating the same mistakes, because nothing spoke at the moment a
 #      new phase was written.
 # GUARDS: a Write/Edit/MultiEdit/Bash call that adds a phase heading to <notes>/plans/*.plan.md. It adds a short
-#      reminder (and, when set up, the method document's front page and a known-mistakes list), and refuses the
+#      reminder (and, when set up, the method document's front page and a known-mistakes list).
+#      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval. Refuses the
 #      write in two counted cases: two phase ends in a row that closed no done line with no stall brief, and a
 #      last DATA line that names no real result unless the new heading says DATA RUN.
 # REDIRECT: every refusal states its own way forward: write <plan>.STALL-<date>.md beside the plan, or put

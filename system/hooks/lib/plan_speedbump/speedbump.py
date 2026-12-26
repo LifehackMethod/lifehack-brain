@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
+Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
 Blocks on a counted stall (stall_check.py) with no stall brief, and on a new phase after a DATA line with no real result
 unless its heading says DATA RUN. Any error lets the write through."""
 import collections
@@ -274,6 +275,128 @@ def stall_response(plan, path, after, cmd=None):
     return out
 
 
+# the stop list: item 7 of the method's front page, read live; this copy only when it cannot be read
+STOP_LIST = ("Stops for the person exist only for: (1) a clash with the frame; (2) anything hard to undo or leaving the "
+             "computer (a push, a delete, a send): prepare it, do not take it, and keep other work going; (3) a stall: two "
+             "rounds in a row in which no done line closes; (4) a check-in Enver himself put in the frame or approved when "
+             "the plan was locked; (5) step back: the same check fails twice in a row with a new finding; also a standing "
+             "order of his (such as 'pause') or a limit held by code.")
+
+
+def stop_item(sop):
+    """The front page's paragraph that starts "**7.", or '' if it cannot be found."""
+    try:
+        import kinds
+        with open(sop, encoding="utf-8", errors="replace") as fh:
+            lines = [l.rstrip() for l in fh.read().splitlines()]
+        start = lines.index(kinds.FRONT_HEAD)
+    except (OSError, TypeError, ValueError, ImportError):
+        return ""
+    para = []
+    for line in lines[start + 1:]:
+        if line == "---" or (para and not line.strip()):
+            break
+        if para or line.startswith("**7."):
+            para.append(line)
+    return "\n".join(para).strip()
+
+
+def stop_list(sop):
+    item = stop_item(sop)
+    if not item:
+        log("stoplist", "fallback", "no **7. paragraph on the front page of %s" % (sop or "(no method document named)"))
+    return item or STOP_LIST
+
+
+# a plan line that makes the work stop, wait or look for the person. Narrow on purpose: a false alarm costs more than a miss
+SELF_STOP = re.compile(
+    r"\b(?:(?:his|enver['\u2019]s|the person['\u2019]s) look\b"
+    r"|for his (?:look|go|yes|answer|approval|review)\b"
+    r"|wait(?:s|ing)? (?:for|on) (?:him|enver|his)\b"
+    r"|hold(?:s|ing)? (?:for|until) (?:his|enver)\b"
+    r"|check-?in (?:with|for) (?:enver|him|the person)\b"
+    r"|(?:enver|he) (?:looks|reviews|approves) (?:after|before)\b"
+    r"|his call\b)", re.I)
+# "do not wait for him", in the same clause, is the opposite of a stop
+NEGATED = re.compile(r"(?:\b(?:no|not|never|without)\b|n['\u2019]t\b)[^.;:,\u2014]{0,30}$", re.I)
+# his approval shown on the line, his quoted words, or the line quoting this very message
+SHOWN = re.compile(
+    r"approved at the lock|\b(?:enver|he) approved\b|\bhis word\b|RULING \(Enver"
+    r"|\bEnver\b[,:]?\s*(?:\d{4}-\d\d-\d\d)?\s*(?:said|says|ruled|wrote)?\s*[:,]?\s*[\"\u201c]"
+    r"|[\"\u201d]\s*[(\[\u2014\u2013-]+\s*Enver\b"
+    r"|PLAN SPEED BUMP|this plan line adds a stop|it should not have stopped", re.I)
+
+
+def self_made_stop(lines):
+    """The first of these added lines that writes a stop for the person without showing his approval, or None."""
+    for line in lines:
+        if not SHOWN.search(line) and any(not NEGATED.search(line[:m.start()]) for m in SELF_STOP.finditer(line)):
+            return line.strip()
+    return None
+
+
+def added_lines(before, after):
+    """The lines of `after` that `before` does not hold, leaving out ``` fences and what is inside them."""
+    old, found, fence = collections.Counter(before.splitlines()), [], False
+    for line in after.splitlines():
+        mark = line.lstrip().startswith(("```", "~~~"))
+        fence ^= mark
+        if old[line]:
+            old[line] -= 1
+        elif not fence and not mark:
+            found.append(line)
+    return found
+
+
+HEREDOC = re.compile(r"^([^\n]*?<<-?[ \t]*([\"']?)(\w+)\2[^\n]*)\n(.*?)^[ \t]*\3[ \t]*$", re.M | re.S)
+PRINTED = re.compile(r"\b(?:echo|printf)\b((?:[ \t]+(?:'[^']*'|\"(?:\\.|[^\"\\])*\"|[^\s;&|<>'\"]+))+)")
+
+
+def bash_added(cmd, cwd):
+    """(plan name, lines) the command pours into a plan by heredoc, echo or printf. Other ways of writing are
+    left alone: a sed or python command also carries the OLD text, which this write does not add."""
+    names = named_plans(cmd, cwd)
+    if not names:
+        return None, []
+    assigns = "".join(a + "\n" for a in re.findall(r"\b[A-Za-z_]\w*=[\"']?[^\n;&|]*?\.plan\.md[\"']?", cmd))
+    shell = HEREDOC.sub(r"\1", cmd)
+    pieces = [(m.group(1), m.group(4)) for m in HEREDOC.finditer(cmd)]
+    for m in PRINTED.finditer(shell):
+        rest = re.split(r"[;&\n]", shell[m.end():])[0]
+        quoted = [a or b for a, b in re.findall(r"'([^']*)'|\"((?:\\.|[^\"\\])*)\"", m.group(1))]
+        pieces.append((m.group(0) + rest, "\n".join(quoted).replace("\\n", "\n")))
+    for name in names:
+        lines = [l for how, body in pieces if writes_to(assigns + how, name) for l in added_lines("", body)]
+        if lines:
+            return name, lines
+    return None, []
+
+
+SELF_MADE = ("PLAN SPEED BUMP: this plan line adds a stop for Enver that the plan wrote for itself: \u00ab{line}\u00bb. {stops} "
+             "If this line is none of these, remove it or make it a note: at the end of a round, check this list yourself; "
+             "if no stop applies, start the next round and send the report while it runs. If you are blocked, pause and ask "
+             "the coordinator, never Enver. (Enver, 2026-12-26: \"it should not have stopped ... the most it can do is "
+             "pause and ask the lead coord for help if it's blocked.\")")
+
+
+def self_made_check(tool, ti, path, cwd):
+    """(plan name, message) when this plan write adds a self-made stop, else (None, ''). Adds text only."""
+    try:
+        if tool == "Bash":
+            plan, lines = bash_added(ti.get("command") or "", cwd)
+        elif path:
+            before = current(path)
+            plan, lines = os.path.basename(path), added_lines(before, proposed(tool, ti, before))
+        else:
+            return None, ""
+        line = self_made_stop(lines)
+        if line:
+            return plan, SELF_MADE.replace("{stops}", stop_list(method_sop(N))).replace("{line}", line[:200])
+    except Exception as e:
+        log("selfmade", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return None, ""
+
+
 def log(tool, status, note=""):
     try:
         path = os.environ.get("SPEEDBUMP_LOG") or os.path.expanduser("~/.cache/plan-speedbump/fires.log")
@@ -305,6 +428,7 @@ def main():
             plan = os.path.basename(path) if path and file_tool_adds_phase(tool, ti, path) else None
         else:
             plan = None
+        flagged, stop_text = self_made_check(tool, ti, path, p.get("cwd"))
         if plan:
             if tool != "Bash":
                 after = proposed(tool, ti, current(path))
@@ -313,7 +437,9 @@ def main():
                 try:
                     import kinds
                     cmd = (ti.get("command") or "") if tool == "Bash" else None
-                    answer["additionalContext"] += kinds.front(new_phases(current(path), after, cmd), path, method_sop(N))
+                    sop = method_sop(N)
+                    answer["additionalContext"] += kinds.front(new_phases(current(path), after, cmd), path, sop,
+                                                             lambda: stop_list(sop), stop_item(sop))
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
             if "permissionDecision" not in answer:   # known-mistakes list for the build kind being planned (kinds.py)
@@ -327,8 +453,14 @@ def main():
                         log(tool, "kind", extra.split("(", 1)[1].split(")", 1)[0])
                 except Exception as e:
                     log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+            if stop_text and "permissionDecision" not in answer:   # a stop the plan wrote for itself
+                answer["additionalContext"] += "\n\n" + stop_text
+                log(tool, "selfmade", flagged)
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
+        elif stop_text:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": stop_text}}))
+            log(tool, "selfmade", flagged)
     except Exception as e:
         log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 
