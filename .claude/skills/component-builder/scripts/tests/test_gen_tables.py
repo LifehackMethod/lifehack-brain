@@ -211,6 +211,53 @@ class GenTables(unittest.TestCase):
         self.assertIn("each with an id", self.read(out, "joints.tsv"))
         self.assertIn("his words", self.read(out, "owners.tsv"))
 
+    def test_a_part_name_beside_a_record_word_is_kept(self):
+        _done, out = self.assert_passes(None, {"SK1-talk.md": ladder(
+            "writes `words.md`; his council (SK4) reviews each chunk",
+            "reads `words.md` (never stops the run: council F17): a gap (shake M1; late M2).")})
+        what = [r[3] for r in self.rows(out, "steps.tsv")]
+        self.assertIn("his council (SK4) reviews each chunk", what[0])
+        self.assertEqual(what[1], "reads `words.md` (never stops the run): a gap.")
+
+    def test_every_step_row_loses_only_labels_from_its_spec_line(self):
+        """Each steps.tsv row against its spec line: same words in the same order once the
+        [ruled ...] marks, ruling labels and record ids (written out again here, narrower than
+        the script's own pattern) are taken out, and no bracket left unpaired. Punctuation is not
+        compared. Runs on a spec of hard cases, and on the folder GEN_TABLES_SPECS names if set."""
+        hard = ladder(
+            "writes `words.md`; his council (SK4) reviews, the shake (SK5) too (council F1, F8)",
+            "reads `words.md` per F" "B 94 (late shake M5; C-2), the late sweep, shake 3 times "
+            "(F1-slice-12, must-land 4) [ruled: K" "65]",
+            "reads `words.md`, council (F13) and council F2, SK4 reviews (J53)")
+        folders = []
+        specs, out = self.temp(), self.temp()
+        with open(os.path.join(specs, "SK1-hard.md"), "w", encoding="utf-8") as fh:
+            fh.write(hard)
+        folders.append((specs, out))
+        if os.environ.get("GEN_TABLES_SPECS"):
+            folders.append((os.environ["GEN_TABLES_SPECS"], self.temp()))
+        removed = re.compile(
+            r"\[(?:ruled|canon|rests on|OPEN)\b[^\]]*\]"
+            r"|(?:\b(?:tracked )?per |\bruling )?\b(?:F" r"B[ -]?|[KRQE])\d+\b"
+            r"|\b(?:council|late shake|shake|late|must-land|smarter-way)\s+"
+            r"(?:\([MF]\d+(?:, *[MF]\d+)*\)|(?:M|F)\d+(?:, *[MF]\d+)*\b)"
+            r"|\bmust-land \d+\b|\b(?:F1-slice|FJ|FA|C2?)-\d+\b|\bJ\d+\b")
+        word = re.compile(r"\w+(?:[-']\w+)*")
+        for specs, out in folders:
+            subprocess.run([sys.executable, "-B", SCRIPT, "--specs", specs, "--out", out],
+                           capture_output=True, text=True, timeout=90)
+            rows = self.rows(out, "steps.tsv")
+            self.assertTrue(rows, specs)
+            for row in rows:
+                name, number = row[5].rsplit(":", 1)
+                with open(os.path.join(specs, name), encoding="utf-8") as fh:
+                    line = fh.read().split("\n")[int(number) - 1]
+                text = line.split("**%s**" % row[1].split()[1], 1)[1].strip()
+                text = re.sub(r"^(?:ALONE|TALK)\s*[\u2014-]*\s*", "", text)
+                self.assertEqual(word.findall(row[3]), word.findall(removed.sub(" ", text)), row[5])
+                if text.count("(") == text.count(")"):
+                    self.assertEqual(row[3].count("("), row[3].count(")"), row[5] + ": " + row[3])
+
     def test_lines_listed_in_a_file_read_it_and_is_listed_in_writes_it(self):
         _done, out = self.assert_passes(None, {"SK1-list.md": ladder(
             "each item is listed in `done.md`",

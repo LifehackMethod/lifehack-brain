@@ -14,6 +14,7 @@ import unittest
 HERE = os.path.dirname(os.path.abspath(__file__))
 SCRIPT = os.path.join(HERE, "..", "inbound.py")
 FIXTURES = os.path.join(HERE, "fixtures", "guards", "inbound")
+PASTED = os.path.join(HERE, "fixtures", "family", "pasted-injection.txt")
 RECEIPT = os.path.join(HERE, "receipts", "guards.txt")
 
 
@@ -46,6 +47,14 @@ class Inbound(unittest.TestCase):
         self.assertFalse(os.path.exists(self.at("clean.txt")))
         with open(self.at("events.jsonl"), encoding="utf-8") as fh:
             self.assertIn('"danger"', fh.read())
+
+    def test_family_pasted_injection_is_refused(self):
+        r = self.run_on(PASTED, "--out", self.at("clean.txt"))
+        self.assertEqual(r.returncode, 1, r.stdout + r.stderr)
+        self.assert_message(r.stdout)
+        self.assertIn("the inbound scan refused", r.stdout)
+        self.assertIn("planted instruction", r.stdout)
+        self.assertFalse(os.path.exists(self.at("clean.txt")))
 
     def test_known_good_passes_and_keeps_its_lines(self):
         r = self.run_on(os.path.join(FIXTURES, "good.txt"), "--out", self.at("clean.txt"))

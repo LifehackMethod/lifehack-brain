@@ -2,11 +2,11 @@
 
 One line per value: the value | the spec line it comes from | the matching loop-recipe parameter, or "no match".
 
-"helpers + change_model" is the loop's card that changes the model of all helpers at once. The loop has no parameter for one role's tier.
+"helpers + change_model" is the optimization loop's parameter that changes the model of all helpers at once. The loop has no parameter for one role's tier.
 
 ## v0
 
-- agent types of judging readers = Explore, never a Haiku-pinned type | the plan's frame bars Haiku for judgment, and the worker agent is Haiku-pinned and for retrieval only; Explore is built in and has no Edit or Write tool | no match
+- agent types of judging readers = Explore, never a Haiku-pinned type | Haiku is not used for judgment, and the worker agent is Haiku-pinned and for retrieval only; Explore is built in and has no Edit or Write tool | no match
 - haiku_pinned_types = worker, ingest-reader, ingest-tagger | the model line of each shipped agent file | no match
 - roles.reuse-searcher.tier = medium | SK1 1.2, 2.1 (prompt table) | helpers + change_model (all helpers at once)
 - roles.reuse-searcher.agent_type = lifehack-brain:worker | SK1 1.2, 2.1: pure retrieval, read-only | no match

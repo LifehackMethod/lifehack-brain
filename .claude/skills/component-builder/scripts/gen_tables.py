@@ -74,10 +74,13 @@ TAKE_VERB = re.compile(
     r"(?<!code )(?<!a )checks?|compares?|rebuilt from|built from|in front of|"
     r"(?<!is )(?<!are )listed in)\b|⟵", re.I)
 SHARED_INPUT = re.compile(r"\beach (?:seat|walker) takes in\b", re.I)
-# ids of the design record: council and shake findings, meeting and carry items
-RECORD_ID = (r"(?:(?:council|(?:late )?shake|late|must-land|smarter-way)\s+\(?[A-Z]{0,2}\d+"
-             r"(?:\s*,\s*[A-Z]{0,2}\d+)*\)?"
-             r"|\b(?:F1-slice|FJ|FA|C2?)-\d+\b|\bJ\d+\b)")
+# ids of the design record: council and shake findings, meeting and carry items. A part's name
+# (SK4, CS) is never one, and a bracket is taken only together with its partner.
+ONE_ID = r"(?!(?:SK|CS)\d)[A-Z]{1,2}\d+\b"
+ID_LIST = r"%s(?:\s*,\s*%s)*" % (ONE_ID, ONE_ID)
+RECORD_ID = (r"(?:(?:council|(?:late )?shake|late)\s+(?:\(%s\)|%s)"
+             r"|(?:must-land|smarter-way)\s+\d+\b"
+             r"|\b(?:F1-slice|FJ|FA|C2?)-\d+\b|\bJ\d+\b)" % (ID_LIST, ID_LIST))
 # a phrase that names the writer of the file just before it
 WRITTEN_BY = re.compile(r"\b(?:written by|from)\s+((?:(?:CS|SK\d+)\s+)?\d+\.\d+)")
 # another part named as the one doing the writing

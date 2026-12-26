@@ -26,7 +26,7 @@ TALLY = {"run": 0, "bad": 0}
 
 
 def tearDownModule():
-    head = subprocess.run(["git", "-C", os.path.expanduser("~/lifehack-v2"), "rev-parse", "HEAD"],
+    head = subprocess.run(["git", "-C", HERE, "rev-parse", "HEAD"],
                           capture_output=True, text=True, timeout=30).stdout.strip() or "unknown"
     os.makedirs(os.path.dirname(RECEIPT), exist_ok=True)
     result = "PASS" if TALLY["run"] and not TALLY["bad"] else "FAIL"
@@ -105,6 +105,22 @@ class Recipe(unittest.TestCase):
         sys.stderr.write("\n  planted break refused: " + message)
         self.assert_refused(self.edited(lambda d: d.pop("retry_count")), "missing value", "retry_count")
         self.assert_refused(self.edited(lambda d: d["roles"].pop("recheck")), "missing value", "recheck")
+
+    def test_planted_bad_or_missing_slice_rereview_refused(self):
+        self.assert_refused(self.edited(lambda d: d.pop("slice_rereview")),
+                            "missing value", "'slice_rereview'", "give 'slice_rereview' a value")
+        for value in ("sometimes", "None", False):
+            root = self.edited(lambda d: d.update(slice_rereview=value))
+            self.assert_refused(root, "slice_rereview", f"'{value}' is not a known choice",
+                                "write one of none, full")
+
+    def test_planted_bad_or_missing_retry_count_refused(self):
+        self.assert_refused(self.edited(lambda d: d.pop("retry_count")),
+                            "missing value", "'retry_count'", "give 'retry_count' a value")
+        for value in (-1, 1.5, "1", True):
+            root = self.edited(lambda d: d.update(retry_count=value))
+            self.assert_refused(root, f"retry_count '{value}' is not a whole number",
+                                "write a count such as 1")
 
     def test_planted_model_id_as_tier_refused(self):
         for word in ("opus", "claude-sonnet-x", "Medium"):
