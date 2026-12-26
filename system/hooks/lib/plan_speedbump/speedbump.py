@@ -1,0 +1,338 @@
+#!/usr/bin/env python3
+"""Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
+Blocks on a counted stall (stall_check.py) with no stall brief, and on a new phase after a DATA line with no real result
+unless its heading says DATA RUN. Any error lets the write through."""
+import collections
+import datetime
+import json
+import os
+import re
+import sys
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+PLUGIN = os.path.realpath(os.path.join(HERE, "..", "..", "..", ".."))
+POINTER = os.path.join("config", "method-sop.md")   # in the notes folder; optional
+
+
+def notes_root():
+    """The person's notes folder, asked of shared/brain_root.py; None if not set or not readable."""
+    sys.path.insert(0, os.path.join(PLUGIN, "shared"))
+    import brain_root
+    source, path = brain_root.resolve_brain_root()
+    return path if source and source != "permission-denied" else None
+
+
+def method_sop(notes):
+    """The method document the person named: the first line of <notes>/config/method-sop.md that is not blank
+    or a # comment, relative to the notes folder or absolute. None when they named none."""
+    try:
+        with open(os.path.join(notes, POINTER), encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if line and not line.startswith("#"):
+                    return os.path.join(notes, os.path.expanduser(line))
+    except OSError:
+        pass
+    return None
+
+
+N = PLANS = None   # set by main(): no notes folder, nothing to watch
+
+TEXT = ("SPEED BUMP ({plan}): New phase: data first \u2014 produce a real result before adding checks; checks scale to the stakes.\n"
+        "End each phase with `DATA (Phase N): <result file> | none` and `DONE LINES CLOSED (Phase N): <ids> | none`.")
+
+# the data rule: the phase-end line naming the real result file, and the heading words that answer "none"
+DATA_LINE = re.compile(r"^[ \t]*(?:- )?(DATA \(Phase ([^)\n]+)\):[ \t]*(\S[^\n]*?))[ \t]*$")
+DATA_RUN = re.compile(r"\bDATA RUN\b", re.I)
+LABEL = re.compile(r"^ {0,3}#{1,3}[ \t]+[*_\[]*phase[ \t]+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
+
+# a markdown heading line, #..###, containing PHASE or Phase
+HEADING = re.compile(r"^ {0,3}#{1,3}[ \t]+.*(?:PHASE|Phase).*$", re.M)
+
+# Bash: the same heading anywhere in the command text (a literal backslash-n ends it)
+IN_COMMAND = re.compile(r"(?:(?<![#\w{])|(?<=\\n))#{1,3}[ \t]+(?:(?!\\n)[^\n])*?(?:PHASE|Phase)")
+# a whole file name ending .plan.md (not x.plan.md.bak-...), with the folder written just before it, if any
+NAME = r"(?:([^/\s\"'=;&|<>()]*)/)?(?<![\w.\-])([\w\-][\w.\-]*\.plan\.md)(?![\w.\-])"
+
+
+def headings(text):
+    return collections.Counter(h.strip() for h in HEADING.findall(text or ""))
+
+
+def is_plan_name(name):
+    n = name.lower()
+    return n.endswith(".plan.md") and ".bak" not in n and ".plan.archive" not in n
+
+
+def in_plans(folder):
+    if os.path.realpath(folder) == os.path.realpath(PLANS):
+        return True
+    try:
+        return os.path.samefile(folder, PLANS)
+    except OSError:
+        return False
+
+
+def target_of(path, cwd):
+    """The real path of the plan this file_path names, or None."""
+    if not path:
+        return None
+    p = os.path.expanduser(path)
+    if not os.path.isabs(p):
+        p = os.path.join(cwd or os.getcwd(), p)
+    p = os.path.realpath(p)
+    return p if is_plan_name(os.path.basename(p)) and in_plans(os.path.dirname(p)) else None
+
+
+def current(path):
+    try:
+        with open(path, encoding="utf-8", errors="replace") as fh:
+            return fh.read()
+    except FileNotFoundError:
+        return ""
+
+
+def proposed(tool, ti, before):
+    """The plan's text after this file tool call, as far as it can be worked out."""
+    if tool == "Write":
+        return ti.get("content") or ""
+    after = before
+    for e in (ti.get("edits") if tool == "MultiEdit" else [ti]) or []:
+        old = e.get("old_string") or ""
+        if old and old in after:
+            after = after.replace(old, e.get("new_string") or "", -1 if e.get("replace_all") else 1)
+    return after
+
+
+def file_tool_adds_phase(tool, ti, path):
+    before = current(path)
+    if tool == "Write":
+        return bool(headings(ti.get("content")) - headings(before))
+    edits = ti.get("edits") if tool == "MultiEdit" else [ti]
+    after = before
+    for e in edits or []:
+        old, new = e.get("old_string") or "", e.get("new_string") or ""
+        if old and old in after:
+            after = after.replace(old, new) if e.get("replace_all") else after.replace(old, new, 1)
+        elif headings(new) - headings(old) - headings(before):
+            return True
+    return bool(headings(after) - headings(before))
+
+
+def named_plans(cmd, cwd):
+    """Plan names in a command that point at <notes>/plans. A folder other than plans/ rules a mention out."""
+    found = []
+    for folder, name in re.findall(NAME, cmd):
+        here = bool(cwd) and in_plans(cwd)
+        exists = os.path.isfile(os.path.join(PLANS, name))
+        if folder == "plans":
+            ok = True
+        elif folder in ("", ".") or folder.startswith("$"):
+            ok = here or exists
+        else:
+            ok = False
+        if ok and is_plan_name(name) and name not in found:
+            found.append(name)
+    return found
+
+
+# a heredoc poured into a stall brief: its body is the brief, not a plan write
+BRIEF_HEREDOC = re.compile(r"(\bcat[ \t]*>[ \t]*[\"']?[^\n\"';&|<>]*\.STALL-[\w\-]+\.md[\"']?[ \t]*<<-?[ \t]*([\"']?)(\w+)\2[ \t]*\n)"
+                           r".*?^[ \t]*\3[ \t]*$", re.M | re.S)
+
+
+def bash_writes_phase(cmd, cwd):
+    """The name of the plan the command writes a phase into, or None."""
+    cmd = BRIEF_HEREDOC.sub(r"\1\3", cmd)
+    if not IN_COMMAND.search(cmd):
+        return None
+    for name in named_plans(cmd, cwd):
+        if writes_to(cmd, name):
+            return name
+    return None
+
+
+def writes_to(cmd, name):
+    # the name, or a shell variable that was assigned a path ending in it
+    one = r"(?<![\w.\-])" + re.escape(name) + r"(?![\w.\-])"
+    ref = one
+    names = re.findall(r"\b([A-Za-z_]\w*)=[\"']?[^\n;&|]*?" + one, cmd)
+    if names:
+        ref = r"(?:%s|\$\{?(?:%s)\b\}?)" % (one, "|".join(map(re.escape, names)))
+    writes = (
+        r">>?\|?[ \t]*[\"']?[^|;&<>\n\"']*" + ref,                       # redirect onto it
+        r"\btee\b[^;&|\n]*" + ref,
+        r"\b(?:cp|mv)\b[^;&|\n]*" + ref + r"[\"']?[ \t]*(?=$|[;&|\n)<]|\d?>)",  # it is the destination
+    )
+    if any(re.search(w, cmd) for w in writes):
+        return True
+    if re.search(r"\b(?:sed|perl)\b[^\n;&|]*[ \t](?:-[A-Za-z]*i|--in-place)", cmd):
+        return True
+    # python counts only when the command also carries a write call
+    return bool(re.search(r"\bpython[\d.]*\b", cmd)
+                and re.search(r"write|\.dump\(|shutil\.|os\.(?:replace|rename)|fileinput"
+                              r"|open\([^\n)]*,\s*[\"'](?:[wax]|r\+)", cmd))
+
+
+def data_lines(text):
+    """[(line, phase, value)] for every filled DATA line outside ``` fences, in file order."""
+    found, fence = [], False
+    for line in (text or "").splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+            continue
+        m = None if fence else DATA_LINE.match(line)
+        if m and "<" not in m.group(3):
+            found.append((m.group(1), m.group(2).strip(), m.group(3)))
+    return found
+
+
+def result_file(value):
+    """(True if the DATA value names an existing file, where it was looked for)."""
+    quoted = re.search(r"`([^`]+)`", value) or re.search(r"\]\(<?([^)>]+)>?\)", value)
+    v = (quoted.group(1) if quoted else value).strip().strip("\"'")
+    # the whole value first (paths hold spaces and brackets), then without a trailing note
+    tries = [v, re.split(r"[ \t]+(?:\(|\u2014|\u2013|--|#)", v)[0].strip().rstrip(".,;")]
+    full = [os.path.join(N, os.path.expanduser(t)) for t in tries if t]
+    return any(os.path.isfile(f) for f in full), (full[-1] if full else N)
+
+
+def command_headings(cmd):
+    """The phase headings written out in a Bash command, each cut at its line end."""
+    cmd = BRIEF_HEREDOC.sub(r"\1\3", cmd)
+    return [re.split(r"\n|\\n", cmd[m.start():])[0].strip() for m in IN_COMMAND.finditer(cmd)]
+
+
+def new_phases(before, after, cmd):
+    """Headings this write adds for a phase the plan has no heading for yet, in order."""
+    if cmd is not None:
+        added = command_headings(cmd)
+    else:
+        extra = headings(after) - headings(before)
+        added = [h.strip() for h in HEADING.findall(after or "") if h.strip() in extra]
+    known = {m.group(1).lower() for h in headings(before) for m in [LABEL.match(h)] if m}
+    return [h for h in added if not (LABEL.match(h) and LABEL.match(h).group(1).lower() in known)]
+
+
+def data_check(plan, before, after, cmd):
+    """("deny", reason), ("warn", text) or None for the data rule."""
+    added = new_phases(before, after, cmd)
+    if not added:
+        return None
+    lines = data_lines(after) or data_lines(before)
+    if not lines:
+        return "warn", (" NO DATA LINE in this plan yet: at the end of each phase write, on its own line, "
+                        "`DATA (Phase N): <path to the real result file> | none`.")
+    line, phase, value = lines[-1]
+    if DATA_RUN.search(added[0]):
+        return None
+    if re.match(r"[`*_\"']*none\b", value, re.I):
+        why = "says none"
+    else:
+        exists, where = result_file(value)
+        if exists:
+            return None
+        why = "names a file that does not exist (looked for %s)" % where
+    return "deny", (
+        "DATA STOP: the last DATA line of %s %s: %s  The new phase is not written yet. Way forward, either one: "
+        "(1) make this phase a data run: repeat this write with DATA RUN in the new phase's heading (for example "
+        "`## Phase N: DATA RUN, <what it produces>`); or (2) if a real result file exists, FIRST, as its own edit, change that "
+        "line to `DATA (Phase %s): <path to the file, full or relative to %s>`, then repeat this write. "
+        "Editing a DATA line is never blocked." % (plan, why, line, phase, N))
+
+
+def stall_response(plan, path, after, cmd=None):
+    """The hook's answer for a phase write into this plan: the reminder, or a refusal (stall, then data)."""
+    out = {"hookEventName": "PreToolUse", "additionalContext": TEXT.replace("{plan}", plan)}
+    try:
+        import stall_check
+        found = stall_check.records(current(path))
+        if after is not None:
+            found.update(stall_check.records(after))
+        status, last = stall_check.verdict(found)
+        if status == "UNKNOWN":
+            out["additionalContext"] += (' STALL COUNT: fewer than two phase-end records in this plan. At the end of each phase write, '
+                                         'on its own line in the ledger: "' + stall_check.FORMAT + '" (lessons do not count).')
+        elif status == "STALLED" and not stall_check.brief_for(path, last[-1][1]):
+            brief = os.path.join(os.path.dirname(path), "%s.STALL-%s.md" % (stall_check.stem(path), datetime.date.today().isoformat()))
+            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": (
+                "STALL STOP: Phase %s and Phase %s of %s both closed no done line (%d phase-end records read). The new phase is "
+                "not written yet. Way forward: (1) with the Write tool, create %s saying what is stuck, what was tried and one "
+                "recommendation, and quoting this line exactly: %s  (2) send that brief to the coordinator. (3) Then repeat this "
+                "write; the block lifts once the brief exists. Writing the brief is never blocked."
+                % (last[0][0], last[1][0], plan, len(found), brief, last[-1][1]))}
+    except Exception as e:
+        log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    try:
+        data = data_check(plan, current(path), after, cmd)
+        if data and data[0] == "deny":
+            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": data[1]}
+        if data:
+            out["additionalContext"] += data[1]
+    except Exception as e:
+        log("data", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return out
+
+
+def log(tool, status, note=""):
+    try:
+        path = os.environ.get("SPEEDBUMP_LOG") or os.path.expanduser("~/.cache/plan-speedbump/fires.log")
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        with open(path, "a", encoding="utf-8") as fh:
+            fh.write("\t".join([now, tool, status] + ([note] if note else [])) + "\n")
+    except Exception:  # allow-silence: this is the logger itself; a log that cannot be written must not change the hook's answer
+        pass
+
+
+def main():
+    tool = "?"
+    try:
+        p = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
+        tool = str(p.get("tool_name") or "?")
+        ti = p.get("tool_input") or {}
+        global N, PLANS
+        N = notes_root()
+        if not N:
+            return
+        PLANS = os.path.join(N, "plans")
+        path = after = None
+        if tool == "Bash":
+            plan = bash_writes_phase(ti.get("command") or "", p.get("cwd"))
+            path = os.path.join(PLANS, plan) if plan else None
+        elif tool in ("Edit", "Write", "MultiEdit"):
+            path = target_of(ti.get("file_path"), p.get("cwd"))
+            plan = os.path.basename(path) if path and file_tool_adds_phase(tool, ti, path) else None
+        else:
+            plan = None
+        if plan:
+            if tool != "Bash":
+                after = proposed(tool, ti, current(path))
+            answer = stall_response(plan, path, after, (ti.get("command") or "") if tool == "Bash" else None)
+            if "permissionDecision" not in answer:   # the method's front page (kinds.py); adds text only
+                try:
+                    import kinds
+                    cmd = (ti.get("command") or "") if tool == "Bash" else None
+                    answer["additionalContext"] += kinds.front(new_phases(current(path), after, cmd), path, method_sop(N))
+                except Exception as e:
+                    log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+            if "permissionDecision" not in answer:   # known-mistakes list for the build kind being planned (kinds.py)
+                try:
+                    import kinds
+                    written = (ti.get("command") or ti.get("new_string") or ti.get("content") or
+                               "\n".join(e.get("new_string") or "" for e in ti.get("edits") or []))
+                    extra = kinds.block(written, current(path), plan)
+                    if extra:
+                        answer["additionalContext"] += extra
+                        log(tool, "kind", extra.split("(", 1)[1].split(")", 1)[0])
+                except Exception as e:
+                    log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+            print(json.dumps({"hookSpecificOutput": answer}))
+            log(tool, "blocked" if "permissionDecision" in answer else "fired")
+    except Exception as e:
+        log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+
+
+if __name__ == "__main__":
+    main()
+    sys.exit(0)

@@ -1,0 +1,34 @@
+#!/bin/bash
+# ── LLM CONTEXT ──────────────────────────────────────────────────────────────
+# WHY: plan phases were being added on top of earlier phases that had produced no real result and closed no
+#      done line, and past build kinds kept repeating the same mistakes, because nothing spoke at the moment a
+#      new phase was written.
+# GUARDS: a Write/Edit/MultiEdit/Bash call that adds a phase heading to <notes>/plans/*.plan.md. It adds a short
+#      reminder (and, when set up, the method document's front page and a known-mistakes list), and refuses the
+#      write in two counted cases: two phase ends in a row that closed no done line with no stall brief, and a
+#      last DATA line that names no real result unless the new heading says DATA RUN.
+# REDIRECT: every refusal states its own way forward: write <plan>.STALL-<date>.md beside the plan, or put
+#      DATA RUN in the new phase heading, or name an existing result file on the DATA line.
+# SIGNPOST: the logic is system/hooks/lib/plan_speedbump/ (speedbump.py, kinds.py, stall_check.py, lists/); the
+#      suites are system/hooks/tests/test_plan_speedbump_*.py. A change to a refusal goes to the person.
+#      The method document is the person's own: <notes>/config/method-sop.md names it (optional).
+# FAIL_POSTURE: open, because the matcher is broad: no notes folder set, or any error, lets the write through;
+#      errors are logged to ~/.cache/plan-speedbump/fires.log (override: SPEEDBUMP_LOG). Always exit 0; a
+#      refusal is the JSON deny.
+# UPDATED: 2026-12-26
+# ─────────────────────────────────────────────────────────────────────────────
+# LHB fire-journal (B4.1): observes only; never alters this hook's decision/exit/stdout/stderr.
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
+trap 'lhb_journal_fire "$?" "plan_speedbump.sh" "PreToolUse" "Write|Edit|MultiEdit|Bash" 2>/dev/null || true' EXIT
+# Cheap prefilter: python starts only if the payload names a .plan.md file, or is not a JSON object (so it gets logged).
+DIR="${BASH_SOURCE[0]%/*}"
+LOG="${SPEEDBUMP_LOG:-$HOME/.cache/plan-speedbump/fires.log}"
+IFS= read -r -d '' input
+shopt -s nocasematch
+if [[ "$input" != *.plan.md* ]]; then
+  [[ "$input" =~ ^[[:space:]]*\{.*\}[[:space:]]*$ ]] && exit 0
+fi
+[ -d "${LOG%/*}" ] || mkdir -p "${LOG%/*}" 2>/dev/null
+printf '%s' "$input" | SPEEDBUMP_LOG="$LOG" python3 "$DIR/lib/plan_speedbump/speedbump.py" 2>/dev/null ||
+  printf '%s\t?\terror\tpython did not run\n' "$(date -u +%Y-%m-%dT%H:%M:%SZ)" >> "$LOG" 2>/dev/null  # allow-silence: fail-open by design; nowhere left to report if the log itself cannot be written
+exit 0

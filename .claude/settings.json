@@ -331,6 +331,11 @@
             "type": "command",
             "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/guard_plans_truncation_floor.sh\"",
             "statusMessage": "Checking this doesn't shrink a plan file below the floor..."
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/plan_speedbump.sh\"",
+            "statusMessage": "Checking the new plan phase..."
           }
         ],
         "matcher": "Write|Edit|MultiEdit|Bash"
