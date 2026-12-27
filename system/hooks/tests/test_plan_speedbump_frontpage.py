@@ -170,6 +170,47 @@ check("DATA line there: not refused, gets the check", d is None and LINE in t)
 d, t, rc = add(s, "## Phase 3: more")
 check("a new Phase heading there is still refused, as before", d == "deny" and "STALL STOP" in t and PAGE not in t and LINE not in t)
 
+# edits made by Python or sed -i: the new text is inside the command (invented plans and text)
+OLD = "## LAB 1: kites\n\n- step one\nDONE LINES CLOSED (Lab 1): none\n"
+
+
+def code(cmd, body=OLD):
+    """Fire on a Bash command against a fresh plan; {P} is the plan's path."""
+    global n
+    n += 1
+    path = plan("code%d" % n, body)
+    return hook("Bash", command=cmd.replace("{P}", path))[1]
+
+
+def py(body):
+    return 'P="{P}"; python3 - "$P" <<\'E\'\nimport sys;p=sys.argv[1];s=open(p).read()\n' + body + "\nE"
+
+
+n = 0
+for name, cmd in (
+        ("appended heading after an anchor", py('a="- step one"\nb=a+("\\n\\n## LAB 2: balloons\\n\\ntext")\ns=s.replace(a,b); open(p,"w").write(s)')),
+        ("DATA line inside a literal", py('s=s.replace("- step one", "- step one\\nDATA (Lab 1): out/k.md"); open(p,"w").write(s)')),
+        ("literal that starts the line", py('add=("**x**\\n\\n"\n"DONE LINES CLOSED (Lab 2): 1")\nopen(p,"a").write(add)')),
+        ("triple-quoted block", py('s+="""\n## Round 4\n"""\nopen(p,"w").write(s)')),
+        ("write_text", 'python3 -c "import pathlib;pathlib.Path(\'{P}\').write_text(\'## Round 5\')"'),
+        ("sed replacement", "sed -i '' 's/- step one/DATA (Lab 1): out.md/' '{P}'"),
+        ("sed append", "sed -i '' '$a\\\n## LAB 7' '{P}'")):
+    t = code(cmd)
+    check("code edit fires: %s" % name, PAGE in t or LINE in t)
+for name, cmd in (
+        ("grep", "grep -n 'DATA (\\|## LAB' '{P}'"),
+        ("sed -n", "sed -n '/## LAB 9/,/DATA (/p' '{P}'"),
+        ("cat and echo", "cat '{P}'; echo '## LAB 9'"),
+        ("python that only reads", py('print(s.split("## LAB 9")[1]); sys.stdout.write("DATA (x): y")')),
+        ("search side of a replace", py('s=s.replace("DONE LINES CLOSED (Lab 9): none", "gone"); open(p,"w").write(s)')),
+        ("old line held by the plan", py('a="DONE LINES CLOSED (Lab 1): none"\ns=s.replace(a,a+" (kept)"); open(p,"w").write(s)')),
+        ("sed search side", "sed -i '' 's/DATA (Lab 9): none/gone/' '{P}'"),
+        ("fenced text in a literal", py('s+="```\\n## LAB 9\\n```"; open(p,"w").write(s)')),
+        ("heredoc to another file", py('open(p,"w").write(s)') + "\ncat > /tmp/o.md <<'E'\n\"## LAB 9\"\nE")):
+    check("code edit quiet: %s" % name, code(cmd) == "")
+d, t, rc = hook("Bash", command=py('s+="\\n## LAB 3"; open(p,"w").write(s)').replace("{P}", plan("codestuck", NONE)))
+check("code edit in a plan with two 'none' records: not refused", d is None and PAGE in t)
+
 os.remove(SOP)
 before = seen()
 q = plan("gone")

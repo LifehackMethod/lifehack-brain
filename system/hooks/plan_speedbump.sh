@@ -10,7 +10,8 @@
 #      cleanup-migration phase is still recognised by its words.
 #      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
-#      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else. Refuses the
+#      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
+#      or sed -i edit). Refuses the
 #      write in two counted cases: two phase ends in a row that closed no done line with no stall brief, and a
 #      last DATA line that names no real result unless the new heading says DATA RUN.
 # REDIRECT: every refusal states its own way forward: write <plan>.STALL-<date>.md beside the plan, or put

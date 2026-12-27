@@ -419,12 +419,63 @@ ROUND_HEADING = re.compile(r"^ {0,3}#{1,3}[ \t]+.*\b(?:LAB|LABORATORY|ROUND)\b",
 ROUND_END = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?(?:DATA|DONE LINES CLOSED) \((?![^\n]*:[*_]*[ \t]*<)")
 
 
+# a plan edited by Python or sed -i: the new text sits in string literals, so it is read from the command text
+LITERAL = re.compile(r'("""|\'\'\')(.*?)\1'                                   # triple quoted
+                     r'|"((?:\\.|[^"\\\n])*)"' + r"|'((?:\\.|[^'\\\n])*)'", re.S)
+SEARCHED = re.compile(r"\b(?:replace|index|rindex|find|rfind|count|split|rsplit|partition|startswith|endswith)\([ \t\n]*[rbfu]{0,2}$")
+PY_WRITE = re.compile(r"open\([^\n)]*,[ \t]*(?:mode=)?[\"'](?:[wax]|r\+)|\.write_text\(|(?<!stdout)(?<!stderr)\.write\(|\.dump\(")
+SED_EDIT = re.compile(r"\bsed\b[^\n;&|]*[ \t](?:-[A-Za-z]*i|--in-place)")
+SED_SWAP = re.compile(r"^[^s\n]{0,40}?\bs([/|#,@])(?:\\.|(?!\1).)*\1((?:\\.|(?!\1).)*)\1")
+SED_ADD = re.compile(r"^[\d$,]*(?:/(?:\\.|[^/])*/)?[ \t]*[aic]\\?[ \t\n]*")
+
+
+def literals(code, depth=0):
+    """The string literals of this code with \\n turned into line breaks, leaving out what is only searched for."""
+    for m in LITERAL.finditer(code):
+        if SEARCHED.search(code[max(0, m.start() - 40):m.start()]):
+            continue
+        body = next(g for g in m.groups()[1:] if g is not None)
+        text = body.replace("\\n", "\n").replace('\\"', '"').replace("\\'", "'")
+        yield text
+        if not depth and LITERAL.search(text):   # python -c "... 'text' ..."
+            yield from literals(body, 1)
+
+
+def code_edit(cmd, cwd):
+    """The plan a Python or sed -i edit puts a new lab or round heading or end-of-round line into, or None.
+    A line the plan already holds (the old side of a replace, carried-over text) does not count."""
+    names = named_plans(cmd, cwd)
+    sed = bool(SED_EDIT.search(cmd))
+    bodies = [m.group(4) for m in HEREDOC.finditer(cmd) if "python" in m.group(1)]
+    shell = HEREDOC.sub(r"\1", cmd)
+    python = bool(re.search(r"\bpython[\d.]*\b", shell)) and bool(PY_WRITE.search("\n".join(bodies + [shell])))
+    if not names or not (python or sed):
+        return None
+    texts = [t for code in ((bodies + [shell]) if python else [shell]) for t in literals(code)]
+    if sed:
+        swapped = []
+        for t in texts:
+            m = SED_SWAP.match(t)
+            swapped.append(m.group(2) if m else SED_ADD.sub("", t))
+        texts = swapped
+    path = os.path.join(PLANS, names[0])
+    held = current(path)
+    for text in texts:
+        for line in added_lines("", text, records=True):
+            if (ROUND_HEADING.match(line) or ROUND_END.match(line)) and line.strip() not in held:
+                return path
+    return None
+
+
 def round_plan(tool, ti, path, cwd):
     """The plan this write adds a lab or round heading, or an end-of-round line, to; else None. Adds text only."""
     try:
         if tool == "Bash":
-            name, lines = bash_added(ti.get("command") or "", cwd, records=True)
+            cmd = ti.get("command") or ""
+            name, lines = bash_added(cmd, cwd, records=True)
             path = os.path.join(PLANS, name) if name else None
+            if not any(ROUND_HEADING.match(l) or ROUND_END.match(l) for l in lines):
+                return code_edit(cmd, cwd)
         elif path:
             before = current(path)
             lines = added_lines(before, proposed(tool, ti, before), records=True)
