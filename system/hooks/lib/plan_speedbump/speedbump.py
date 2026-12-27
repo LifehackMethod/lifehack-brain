@@ -368,15 +368,16 @@ def added_lines(before, after, under=(), records=False):
     """The lines of `after` that `before` does not hold, leaving out ``` fences and what is inside them.
     Dated lines are left out too, and lines in a record section unless `records`; `under` is the headings `after`
     starts under."""
-    old, found, fence, stack = collections.Counter(before.splitlines()), [], False, list(under)
-    for line in after.splitlines():
-        mark = line.lstrip().startswith(("```", "~~~"))
-        fence ^= mark
-        if not fence and not mark:
+    import kinds
+    old, found, stack = collections.Counter(before.splitlines()), [], list(under)
+    lines = after.splitlines()
+    fenced = kinds.fenced_lines(lines) or set()   # a fence left open: every line counts
+    for i, line in enumerate(lines):
+        if i not in fenced:
             enter(stack, line)
         if old[line]:
             old[line] -= 1
-        elif not fence and not mark and not DATED.match(line) and (records or not any(record for _, record in stack)):
+        elif i not in fenced and not DATED.match(line) and (records or not any(record for _, record in stack)):
             found.append(line)
     return found
 

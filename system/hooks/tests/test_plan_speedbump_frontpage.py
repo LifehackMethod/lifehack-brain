@@ -211,6 +211,11 @@ for name, cmd in (
 d, t, rc = hook("Bash", command=py('s+="\\n## LAB 3"; open(p,"w").write(s)').replace("{P}", plan("codestuck", NONE)))
 check("code edit in a plan with two 'none' records: not refused", d is None and PAGE in t)
 
+for i, (name, body) in enumerate((("two bullet fences", "- ```\n  x\n  ```\n\nLAB\n\n- ```\n  y\n  ```\n"),
+                                  ("a lone indented fence", "    ```\n\nLAB\n"),
+                                  ("an unclosed fence", "```\nstray\n\nLAB\n"))):
+    check("lab heading seen with %s" % name, PAGE in put(plan("fence%d" % i), body.replace("LAB", "## LAB 1")))
+
 os.remove(SOP)
 before = seen()
 q = plan("gone")

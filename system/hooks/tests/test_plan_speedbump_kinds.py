@@ -331,6 +331,24 @@ for i, (name, junk) in enumerate((("numbers", "[1, 2]"), ("mixed", '["a", 3]'), 
     check("7: memory file holding %s is repaired; the late answer delivers" % name,
           (out, change(p, "Text.", "Kinds: alpha\nText.")), lambda o: ASKED in o[0] and got(o[1]) == ["alpha"])
 
+for i, (name, body) in enumerate((
+        ("a fence opened on a list bullet", "- ```\n  x\n  ```\n"),
+        ("a fence opened on a numbered item", "1. ```sh\n   x\n   ```\n"),
+        ("two bullet fences, the phase between them", "- ```\n  x\n  ```\n\nPHASE\n\n- ```\n  y\n  ```\n"),
+        ("a lone indented fence", "    ```\n"),
+        ("an unclosed fence before the end of the file", "```\nstray\n"))):
+    body = body if "PHASE" in body else body + "\nPHASE\n"
+    head, tail = body.split("PHASE")
+    for said, ok in (("Kinds: alpha", lambda o: got(o) == ["alpha"]), ("", lambda o: o and ASKED in o)):
+        p = plan_file("fence%d%d" % (i, bool(said)), "## Phase 1: start\n\n" + head)
+        check("fence: %s -> a later phase %s" % (name, "gets its list" if said else "is asked"),
+              hook("Edit", file_path=p, old_string="END", new_string=phase(said, "later", 2) + "\n" + tail + "END"), ok)
+check("fence: an example on a list bullet delivers nothing", edit(plan_file("fencex"), phase("\n- ````\n  ## Phase 9: example\n  Kinds: alpha\n  ````")),
+      lambda o: LIST not in o and ASKED in o)
+p = plan_file("fenceold", "```\n## Phase 9: example\nKinds: alpha\n```\n\n")
+check("fence: a write that leaves a fence open does not revive an old fenced example",
+      hook("Edit", file_path=p, old_string="END", new_string=phase("", "later", 2) + "\n```\nEND"), lambda o: o and LIST not in o)
+
 lists = lambda f: open(os.path.join(HERE, "lists", f), encoding="utf-8").read()
 check("6: the canon-change list names no tool students lack", lists("canon-change.md"), lambda o: "check_landing" not in o)
 check("6: the plan list assumes no gender", lists("spec-or-plan-doc.md"), lambda o: not re.search(r"\bhis\b", o))

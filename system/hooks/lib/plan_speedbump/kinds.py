@@ -65,32 +65,41 @@ def detect(text):
     return None
 
 
-FENCE = re.compile(r"(`{3,}|~{3,})(.*)$")
+# any indentation; an opener may sit on a list bullet, a closer may not
+FENCE = re.compile(r"[ \t]*((?:[-*+]|\d+[.)])[ \t]+)?(`{3,}|~{3,})(.*)$")
+
+
+def fenced_lines(lines):
+    """The indexes of the fence lines and the lines inside them. A fence closes only on its own character, at least as
+    long as it opened, with nothing after it. None when the text ends inside a fence: then fences cannot be trusted."""
+    found, fence = set(), ""
+    for i, line in enumerate(lines):
+        m = FENCE.match(line.rstrip("\r"))
+        if fence:
+            found.add(i)
+            if m and not m.group(1) and m.group(2).startswith(fence) and not m.group(3).strip():
+                fence = ""
+        elif m and not (m.group(2)[0] == "`" and "`" in m.group(3)):
+            fence = m.group(2)
+            found.add(i)
+    return None if fence else found
 
 
 def unfenced(text):
-    """`text` with every fence line and every line inside a fence blanked (same length, so positions still match).
-    A fence closes only on its own character, at least as long as it opened, with nothing after it."""
-    out, fence = [], ""
-    for line in (text or "").split("\n"):
-        m = FENCE.match(line.lstrip())
-        if fence:
-            if m and m.group(1).startswith(fence) and not m.group(2).strip():
-                fence = ""
-        elif m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
-            fence = m.group(1)
-        else:
-            out.append(line)
-            continue
-        out.append(" " * len(line))
-    return "\n".join(out)
+    """`text` with every fenced line blanked (same length, so positions still match); unchanged when a fence is left
+    open, so that a misread fence cannot silence the rest of a plan."""
+    lines = (text or "").split("\n")
+    skip = fenced_lines(lines) or ()
+    return "\n".join(" " * len(l) if i in skip else l for i, l in enumerate(lines))
 
 
 def new_sections(written, before):
     """[(heading, section text)] for each phase heading in `written` that is not already in `before`, fences left out."""
     written = written or ""
     bare = unfenced(written)
-    old = set(h.strip() for h in HEAD.findall(unfenced(before)))
+    if fenced_lines(written.split("\n")) is not None:   # fences ignored for this write: in `before` too
+        before = unfenced(before)
+    old = set(h.strip() for h in HEAD.findall(before or ""))
     out = []
     for m in HEAD.finditer(bare):
         h = m.group(0).strip()
