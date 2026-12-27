@@ -445,14 +445,12 @@ def literals(code, depth=0):
 def code_edit(cmd, cwd):
     """The plan a Python or sed -i edit puts a new lab or round heading or end-of-round line into, or None.
     A line the plan already holds (the old side of a replace, carried-over text) does not count."""
-    names = named_plans(cmd, cwd)
     sed = bool(SED_EDIT.search(cmd))
-    bodies = [m.group(4) for m in HEREDOC.finditer(cmd) if "python" in m.group(1)]
-    shell = HEREDOC.sub(r"\1", cmd)
-    python = bool(re.search(r"\bpython[\d.]*\b", shell)) and bool(PY_WRITE.search("\n".join(bodies + [shell])))
-    if not names or not (python or sed):
+    parts = script_parts(cmd, cwd)
+    if not parts:
         return None
-    texts = [t for code in ((bodies + [shell]) if python else [shell]) for t in literals(code)]
+    names, codes = parts[0], parts[1]
+    texts = [t for code in codes for t in literals(code)]
     if sed:
         swapped = []
         for t in texts:
@@ -466,6 +464,110 @@ def code_edit(cmd, cwd):
             if (ROUND_HEADING.match(line) or ROUND_END.match(line)) and line.strip() not in held:
                 return path
     return None
+
+
+def script_parts(cmd, cwd):
+    """(plan names, python bodies and shell text to read strings from, is sed) for a Python or sed -i edit of a plan;
+    None when the command is not one."""
+    names = named_plans(cmd, cwd)
+    sed = bool(SED_EDIT.search(cmd))
+    bodies = [m.group(4) for m in HEREDOC.finditer(cmd) if "python" in m.group(1)]
+    shell = HEREDOC.sub(r"\1", cmd)
+    python = bool(re.search(r"\bpython[\d.]*\b", shell)) and bool(PY_WRITE.search("\n".join(bodies + [shell])))
+    if not names or not (python or sed):
+        return None
+    return names, (bodies + [shell]) if python else [shell], sed and not python
+
+
+def script_strings(code, sed):
+    """[(text, only searched for)] for the string literals of this code, \\n read as a line break. Literals that sit
+    side by side (or joined by +) are one text, as the script would build it; a sed script gives what it puts in."""
+    found, end = [], None
+    for m in LITERAL.finditer(code):
+        body = next(g for g in m.groups()[1:] if g is not None)
+        if re.search(r"(?:^|\s)-c\s*$", code[:m.start()]):   # python -c "... 'text' ..."
+            found += script_strings(body.replace('\\"', '"'), False)
+            end = None
+            continue
+        if sed:
+            swap = SED_SWAP.match(body)
+            body = swap.group(2) if swap else SED_ADD.sub("", body)
+        text = body.replace("\\n", "\n").replace('\\"', '"').replace("\\'", "'")
+        if sed:
+            text = re.sub(r"(?m)\\+$", "", text)
+        searched = bool(SEARCHED.search(code[max(0, m.start() - 40):m.start()]))
+        if end is not None and re.fullmatch(r"[\s+\\]*", code[end:m.start()]) and searched == found[-1][1]:
+            found[-1] = (found[-1][0] + text, searched)
+        else:
+            found.append((text, searched))
+        end = m.end()
+    return found
+
+
+def anchored_phase(before, anchors, sections):
+    """The heading of the phase holding the first of these texts found once in the plan; "" when it is found outside
+    every phase; None when none is found."""
+    lines = before.split("\n")
+    for anchor in anchors:
+        anchor = anchor.strip()
+        if len(anchor) < 4:
+            continue
+        whole = [i for i, l in enumerate(lines) if l.strip() == anchor]
+        if len(whole) == 1:
+            at = sum(len(l) + 1 for l in lines[:whole[0]])
+        elif before.count(anchor) == 1:
+            at = before.index(anchor)
+        else:
+            continue
+        for heading, section in sections:
+            start = before.find(section)
+            if start <= at < start + len(section):
+                return heading
+        return ""
+    return None
+
+
+def script_change(before, parts, plan):
+    """(written, after) for a Python or sed edit: the text it puts in, where headings and Kinds lines are looked for, and
+    the plan with each Kinds line it adds to a phase already there (None when it adds none). The phase is the one
+    whose heading comes before the line in the same string, else the one holding another of the script's strings,
+    else the only phase still waiting for its answer."""
+    import kinds
+    codes, sed = parts[1], parts[2]
+    strings = [s for code in codes for s in script_strings(code, sed)]
+    new = [t for t, searched in strings if not searched and t.strip() and t.strip() not in before]
+    sections = kinds.new_sections(before, "")
+    held = {kinds.phase_key(plan, h): h for h, _ in sections}
+    adds = {}
+    for n, text in enumerate(new):
+        heading = None   # None: no heading above; "": under one that is not a phase
+        for line in kinds.unfenced(text).split("\n"):
+            if kinds.ANY_HEAD.match(line):
+                heading = line.strip() if kinds.HEAD.match(line) else ""
+                continue
+            if not kinds.DECLARED.match(line.rstrip("\r")):
+                continue
+            if heading:
+                target = held.get(kinds.phase_key(plan, heading))   # not held: a new phase, read from `written`
+            else:
+                others = [l for l in text.split("\n") if not kinds.DECLARED.match(l)]
+                others += [l for t, searched in strings if searched for l in t.split("\n")]
+                others += [l for t, searched in strings if not searched and t != text for l in t.split("\n")]
+                target = anchored_phase(before, others, sections)
+                if target is None:
+                    seen = kinds._seen()
+                    waiting = [h for k, h in held.items() if "ask::" + k in seen and "declared::" + k not in seen]
+                    target = waiting[0] if len(waiting) == 1 else None
+            if target:
+                adds.setdefault(target, []).append(line.strip())
+    after = before
+    for heading, section in sections:
+        if heading in adds:
+            top, _, rest = section.partition("\n")
+            kept = [l for l in rest.split("\n") if not kinds.DECLARED.match(l)]
+            after = after.replace(section, "\n".join([top] + adds[heading] + kept), 1)
+    # a line of its own keeps each string's headings and Kinds lines from running into the next string
+    return "\n# -\n".join(new), after if adds else None
 
 
 def round_plan(tool, ti, path, cwd):
@@ -545,18 +647,20 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id):
     changed on phases already there; '' on any error. Once per tool call, so a second registration adds nothing."""
     try:
         cmd = (ti.get("command") or "") if tool == "Bash" else ""
-        if not path and tool == "Bash" and "kinds" in cmd.lower() and appends(cmd):
-            name = bash_added(cmd, cwd)[0]
+        parts = script_parts(cmd, cwd) if tool == "Bash" else None
+        if not path and tool == "Bash" and "kinds" in cmd.lower() and (parts or appends(cmd)):
+            name = parts[0][0] if parts else bash_added(cmd, cwd)[0]
             path = os.path.join(PLANS, name) if name else None
         if not path or (call_id and not first_flag("kinds-%s" % call_id)):
             return ""
         before, after = current(path), None
         if tool == "Bash":
             written = cmd.replace("\\n", "\n") if phase_write else ""
-            if appends(cmd):
-                name, lines = bash_added(cmd, cwd)
-                if name == os.path.basename(path):
-                    after = before.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
+            name, lines = bash_added(cmd, cwd) if appends(cmd) else (None, [])
+            if name == os.path.basename(path):
+                after = before.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
+            elif parts and os.path.basename(path) in parts[0]:
+                written, after = script_change(before, parts, os.path.basename(path))
         else:
             after = proposed(tool, ti, before)
             written = after if phase_write else ""

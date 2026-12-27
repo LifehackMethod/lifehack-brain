@@ -349,6 +349,68 @@ p = plan_file("fenceold", "```\n## Phase 9: example\nKinds: alpha\n```\n\n")
 check("fence: a write that leaves a fence open does not revive an old fenced example",
       hook("Edit", file_path=p, old_string="END", new_string=phase("", "later", 2) + "\n```\nEND"), lambda o: o and LIST not in o)
 
+# ---- live fire 1: headings and Kinds lines inside a script's strings
+def py_insert(path, section, anchor="## LAB 3:"):
+    # adjacent strings in add=(...), put before an anchor
+    pieces = "\n".join('"%s"' % l.replace('"', '\\"').replace("\n", "\\n") for l in section.splitlines(True))
+    return ("P='%s'; python3 - \"$P\" <<'E'\nimport sys;p=sys.argv[1];s=open(p,encoding=\"utf-8\").read()\na=\"%s\"\n"
+            "assert s.count(a)==1\nadd=(%s)\ns=s.replace(a,add+a); open(p,\"w\",encoding=\"utf-8\").write(s)\nE\necho written"
+            % (path, anchor, pieces))
+
+
+def py_replace(path, old, new):
+    return ("python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\ns=open(p).read()\ns=s.replace(%r, %r)\nopen(p,'w').write(s)\nE"
+            % (path, old, new))
+
+
+LAB = "## LAB 3: vetting\n\nNotes.\n\n"
+SEC = "## PHASE 4: real use (done lines (b) and (d))\n\n**Real thing:** plans one real build and says whether it \"helped\".\n%s\n"
+p = plan_file("lf1", LAB)
+check("live fire 1: python strings, no Kinds line -> the ask with the full menu", hook("Bash", command=py_insert(p, SEC % "")),
+      lambda o: o and ASKED in o and "if none fits). Kinds: " in o)
+p = plan_file("lf2", LAB)
+check("python strings with a Kinds line inside -> that list", hook("Bash", command=py_insert(p, SEC % "Kinds: alpha\n")),
+      lambda o: o and got(o) == ["alpha"] and ASKED not in o)
+p = plan_file("lf2b", LAB)
+check("the same in one triple-quoted string", hook("Bash", command="python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\ns=open(p).read()\n"
+      "add='''## Phase 4: use\n\nKinds: beta\n'''\nopen(p,'w').write(s.replace('## LAB 3:', add + '## LAB 3:'))\nE" % p), lambda o: o and got(o) == ["beta"])
+
+
+def waiting(name, two=False):
+    path = plan_file(name)
+    apply(path, "## Phase 1: one\n\nAlpha text here.\n")
+    if two:
+        apply(path, "## Phase 2: two\n\nSecond text here.\n")
+    return path
+
+
+p = waiting("lf3", True)
+check("python adds only a Kinds line under a heading in the string -> its list",
+      hook("Bash", command=py_replace(p, "## Phase 2: two\n", "## Phase 2: two\nKinds: alpha\n")), lambda o: o and got(o) == ["alpha"])
+p = waiting("lf3b", True)
+check("...placed by a neighbouring line of the plan", hook("Bash", command=py_replace(p, "Second text here.", "Kinds: beta\nSecond text here.")),
+      lambda o: o and got(o) == ["beta"])
+p = waiting("lf3c")
+check("...no anchor, one phase waiting", hook("Bash", command="python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\nl=open(p).read().split('\\n')\n"
+      "l.insert(4, 'Kinds: gamma')\nopen(p,'w').write('\\n'.join(l))\nE" % p), lambda o: o and got(o) == ["gamma"])
+p = waiting("lf3d")
+apply(p, "## LEDGER\n\nA ledger line.\n")
+check("a Kinds line a script puts outside every phase delivers nothing",
+      hook("Bash", command=py_replace(p, "A ledger line.", "A ledger line.\nKinds: alpha")), lambda o: o is None or LIST not in o)
+p = plan_file("lf4", LAB)
+check("a sed edit adding a phase heading -> the ask", hook("Bash", command="sed -i '' 's/^## LAB 3: vetting/## Phase 4: use\\n\\n&/' '%s'" % p),
+      lambda o: o and ASKED in o)
+p = plan_file("lf4b", LAB)
+check("...with a Kinds line -> its list", hook("Bash", command="sed -i '' 's/^## LAB 3: vetting/## Phase 4: use\\nKinds: alpha\\n\\n&/' '%s'" % p),
+      lambda o: o and got(o) == ["alpha"])
+p = plan_file("lf5", LAB)
+check("a mention in a comment, the plan only read -> nothing", hook("Bash", command="cat '%s'  # next: ## Phase 9: later" % p), lambda o: o is None)
+check("an echo of a heading to another file -> nothing",
+      hook("Bash", command="cat '%s'; echo '## Phase 9: later' >> '%s/other.md'" % (p, NOTES)), lambda o: o is None)
+check("a comment inside a script that edits the plan -> no ask, no list",
+      hook("Bash", command="python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\n# ## Phase 9: later\nopen(p,'a').write('a note')\nE" % p),
+      lambda o: o is None or (ASKED not in o and LIST not in o))
+
 lists = lambda f: open(os.path.join(HERE, "lists", f), encoding="utf-8").read()
 check("6: the canon-change list names no tool students lack", lists("canon-change.md"), lambda o: "check_landing" not in o)
 check("6: the plan list assumes no gender", lists("spec-or-plan-doc.md"), lambda o: not re.search(r"\bhis\b", o))
