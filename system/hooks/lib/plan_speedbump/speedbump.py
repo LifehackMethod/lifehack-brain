@@ -449,6 +449,28 @@ def self_made_check(tool, ti, path, cwd):
     return None, ""
 
 
+def late_kinds(tool, ti, path, cwd):
+    """(plan name, text) when this write, adding no phase, names the kinds of a phase that was asked for them."""
+    try:
+        if tool == "Bash":
+            cmd = ti.get("command") or ""
+            plan, lines = bash_added(cmd, cwd) if "kinds" in cmd.lower() and appends(cmd) else (None, [])
+            if not plan:
+                return None, ""
+            before = current(os.path.join(PLANS, plan))
+            after = before.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
+        elif path:
+            plan, before = os.path.basename(path), current(path)
+            after = proposed(tool, ti, before)
+        else:
+            return None, ""
+        import kinds
+        return plan, kinds.late(before, after, plan)
+    except Exception as e:
+        log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return None, ""
+
+
 def log(tool, status, note=""):
     try:
         path = os.environ.get("SPEEDBUMP_LOG") or os.path.expanduser("~/.cache/plan-speedbump/fires.log")
@@ -504,7 +526,8 @@ def main():
                     extra = kinds.block(written, current(path), plan)
                     if extra:
                         answer["additionalContext"] += extra
-                        log(tool, "kind", extra.split("(", 1)[1].split(")", 1)[0])
+                        got = re.search(r"build kind \(([^)]*)\)", extra)
+                        log(tool, "kind", got.group(1) if got else "asked")
                 except Exception as e:
                     log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
             if stop_text and "permissionDecision" not in answer:   # a stop the plan wrote for itself
@@ -512,9 +535,15 @@ def main():
                 log(tool, "selfmade", flagged)
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
-        elif stop_text:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": stop_text}}))
-            log(tool, "selfmade", flagged)
+        else:
+            extra = late_kinds(tool, ti, path, p.get("cwd"))[1]
+            text = "\n\n".join(t for t in (stop_text, extra.strip()) if t)
+            if text:
+                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
+                if stop_text:
+                    log(tool, "selfmade", flagged)
+                if extra:
+                    log(tool, "kind", "late")
     except Exception as e:
         log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 

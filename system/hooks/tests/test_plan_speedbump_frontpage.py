@@ -85,6 +85,7 @@ t = hook("Write", file_path=plan("c"), content="# t\n\n## Phase 1: go\n")[1]
 check("SOP edits flow through (read live; Write tool)", "MARK-TWO" in t and "MARK-ONE" not in t)
 sop("## Front page (read in full every time)\n\n" + "\n".join(["word " * 50] * 50))
 t = add(plan("long"), "## Phase 1: go")[1]
+t = t.split("Name this phase's build kinds")[0]   # the kinds ask follows the page and is not part of it
 check("a long page is cut near 1400 words", "cut here" in t and 1350 < len(t.split()) < 1500)
 sop("## Something else\n\nnothing")
 m = plan("m")

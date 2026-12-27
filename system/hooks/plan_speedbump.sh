@@ -4,7 +4,10 @@
 #      done line, and past build kinds kept repeating the same mistakes, because nothing spoke at the moment a
 #      new phase was written.
 # GUARDS: a Write/Edit/MultiEdit/Bash call that adds a phase heading to <notes>/plans/*.plan.md. It adds a short
-#      reminder (and, when set up, the method document's front page and a known-mistakes list).
+#      reminder (and, when set up, the method document's front page). The new phase may name its build kinds on a
+#      "Kinds: a, b" line ("Kinds: none" for none): it gets those known-mistakes lists (lists/, at most 3, capped),
+#      also when the line is added after the ask. With no line it is asked once per phase (the whole menu once per plan), and a scheduled-job or
+#      cleanup-migration phase is still recognised by its words.
 #      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval. Refuses the
 #      write in two counted cases: two phase ends in a row that closed no done line with no stall brief, and a
 #      last DATA line that names no real result unless the new heading says DATA RUN.

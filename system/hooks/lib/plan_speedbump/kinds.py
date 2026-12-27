@@ -1,7 +1,11 @@
 #!/usr/bin/env python3
 """Text the plan speed bump adds: the known-mistakes list for a build kind, and the method document's front page.
 
-When the speed bump fires on a new plan phase, recognise the build kind from THAT NEW PHASE'S OWN SECTION and hand over
+A new phase may DECLARE its kinds on a line "Kinds: a, b" (names = the files in lists/): those lists are delivered (at
+most MAX_KINDS, under TOTAL_CAP words), and "Kinds: none" delivers nothing. With no such line the writer is asked once
+per phase to add one, and the automatic guess below still runs.
+
+The guess: when the speed bump fires on a new plan phase, recognise the build kind from THAT NEW PHASE'S OWN SECTION and hand over
 ONLY that kind's known-mistakes list (lists/<kind>.md), with one check-after instruction. At most once per phase of a
 plan (a retitle or a repeated edit does not attach it again).
 
@@ -154,21 +158,165 @@ def front(headings, plan_path, sop, stops, item=""):
     return out
 
 
+MAX_KINDS = 3
+LIST_CAP = 450    # words of traps from one list
+TOTAL_CAP = 900   # words of the whole declared block: intro, traps and notes
+NOTE_WORDS = 20   # held back per list for its "more traps in" note
+DECLARED = re.compile(r"^[ \t]*(?:[-*>][ \t]+)?[*_`]*kinds[*_`]*[ \t]*:(.*)$", re.I)
+ASK = ("Name this phase's build kinds on a line 'Kinds: a, b' and the speed bump hands you each kind's known mistakes "
+       "(up to %d; 'Kinds: none' if none fits). Kinds: %s")
+ASK_SHORT = ("Name this phase's build kinds on a line 'Kinds: a, b', or 'Kinds: none' if none fits. "
+             "The menu is in %s")
+
+
+def menu():
+    """The kind names: one per list file, so a new list appears with no code change."""
+    return sorted(f[:-3] for f in os.listdir(os.path.join(HERE, "lists")) if f.endswith(".md") and not f.startswith("."))
+
+
+def menu_text():
+    """The menu as shown: "kind (gloss); ..." in the row order of lists/menu.tsv (kind<TAB>gloss, # lines are comments).
+    A list with no row follows by name alone; a row with no list is not shown. No readable menu.tsv: names only."""
+    names, shown = menu(), {}
+    try:
+        with open(os.path.join(HERE, "lists", "menu.tsv"), encoding="utf-8") as fh:
+            for line in fh.read().splitlines():
+                kind, _, gloss = line.partition("\t")
+                kind, gloss = kind.strip(), " ".join(gloss.split()).replace("(", ", ").replace(")", "")
+                if not line.startswith("#") and kind in names and kind not in shown:
+                    shown[kind] = "%s (%s)" % (kind, gloss) if gloss else kind
+    except (OSError, UnicodeError):
+        shown = {}
+    return "; ".join(list(shown.values()) + [n for n in names if n not in shown])
+
+
+def declared(section):
+    """The names on the section's "Kinds:" lines in the order written, or None when it has no filled one.
+    Lines inside ``` fences are examples, not declarations."""
+    names, fence = None, False
+    for line in (section or "").splitlines():
+        if line.lstrip().startswith(("```", "~~~")):
+            fence = not fence
+            continue
+        m = None if fence else DECLARED.match(line)
+        if not m:
+            continue
+        value = re.sub(r"""["'][ \t]*(?:\d?>|\||;|&&).*$""", "", m.group(1))   # the end of a shell command that wrote it
+        value = re.sub(r"\([^)]*\)?", "", value)
+        for part in re.split(r"[,;+]|\band\b", value):
+            name = re.sub(r"[ \t]+", "-", part.strip(" \t`*_.:!\"'[]")).lower()
+            if name:
+                names = names or []
+                if name not in names:
+                    names.append(name)
+    return names
+
+
+def _items(path):
+    """The numbered traps of a list file, without its title and section headings."""
+    body = re.sub(r"(?s)^# [^\n]*\n+## [^\n]*\n+", "", open(path, encoding="utf-8").read()).strip()
+    return [i.strip() for i in re.split(r"(?m)^(?=\d+\. )", body) if i.strip()]
+
+
+def compose(kinds):
+    """The text for these kinds. Over a cap, whole traps are kept HIGH before MEDIUM before the rest, taking turns
+    across the lists (in the order given), and each cut list says how many are left and where to read them."""
+    paths = {k: os.path.join(HERE, "lists", k + ".md") for k in kinds}
+    items = {k: _items(paths[k]) for k in kinds}
+    intro = INTRO.format(kind="+".join(kinds))
+    room = TOTAL_CAP - len(intro.split()) - NOTE_WORDS * len(kinds)
+    used, kept, full = dict.fromkeys(kinds, 0), {k: set() for k in kinds}, set()
+    for severity in ("[HIGH]", "[MEDIUM]", ""):
+        for n in range(max(len(v) for v in items.values())):
+            for k in kinds:
+                if k in full or n >= len(items[k]) or n in kept[k] or severity not in items[k][n]:
+                    continue
+                words = len(items[k][n].split())
+                if words > room or used[k] + words > LIST_CAP:
+                    full.add(k)   # no later, shorter trap jumps the queue
+                    continue
+                room -= words
+                used[k] += words
+                kept[k].add(n)
+    parts = []
+    for k in kinds:
+        lines = ["[%s]" % k] if len(kinds) > 1 else []
+        lines += [t for n, t in enumerate(items[k]) if n in kept[k]]
+        left = len(items[k]) - len(kept[k])
+        if left:
+            lines.append("(%d more trap(s), cut for length: read %s)" % (left, paths[k]))
+        parts.append("\n".join(lines))
+    return "\n\n" + intro + "\n\n".join(parts)
+
+
+def _declared_text(names, had):
+    """(text, kinds delivered) for declared names, leaving out `had` (kinds this phase already got)."""
+    if not names or names == ["none"]:
+        return "", []
+    known = menu()
+    good = [n for n in names if n in known and n not in had]
+    bad = [n for n in names if n not in known and n != "none"]
+    text = compose(good[:MAX_KINDS]) if good else ""
+    if good[MAX_KINDS:]:
+        text += "\n\nLeft out (%d at most): %s." % (MAX_KINDS, ", ".join(good[MAX_KINDS:MAX_KINDS + 10]))
+    if bad:
+        text += "\n\nKind name(s) not recognised: %s. Kinds: %s" % (", ".join(b[:40] for b in bad[:5]), menu_text())
+    return text, good[:MAX_KINDS]
+
+
+def late(before, after, plan=""):
+    """The answer to the ask: a write that adds a "Kinds:" line to a phase that was asked for one, with no new phase."""
+    seen = _seen()
+    old = {phase_key(plan, h): declared(s) for h, s in new_sections(before, "")}
+    for heading, section in new_sections(after, ""):
+        key = phase_key(plan, heading)
+        names = declared(section)
+        if names is None or names == old.get(key) or "ask::" + key not in seen or "declared::" + key in seen:
+            continue
+        had = {s.rsplit("::", 1)[1] for s in seen if s.startswith("had::%s::" % key)}
+        text, _ = _declared_text(names, had)
+        _remember(seen | {key, "declared::" + key})
+        return text
+    return ""
+
+
 def block(written, before="", plan=""):
     """The text to add to the speed bump's reminder, or ''. Records the phase so it is never attached twice."""
     seen = _seen()
+    names, keys, ask, body, guessed = [], [], [], "", None
     for heading, section in new_sections(written, before):
         key = phase_key(plan, heading)
         if key in seen:
             continue
-        kind = detect(section)
-        if not kind:
+        said = declared(section)
+        if said is not None:
+            names += [n for n in said if n not in names]
+            keys.append(key)
             continue
-        path = os.path.join(HERE, "lists", kind + ".md")
-        if not os.path.exists(path):
-            continue
-        seen.add(key)
-        _remember(seen)
-        body = re.sub(r"(?s)^# [^\n]*\n+## [^\n]*\n+", "", open(path, encoding="utf-8").read()).strip()
-        return "\n\n" + INTRO.format(kind=kind) + body
-    return ""
+        if "ask::" + key not in seen:
+            ask.append(key)
+        if not body:
+            kind = detect(section)
+            path = os.path.join(HERE, "lists", "%s.md" % kind)
+            if kind and os.path.exists(path):
+                body = re.sub(r"(?s)^# [^\n]*\n+## [^\n]*\n+", "", open(path, encoding="utf-8").read()).strip()
+                guessed = (key, kind)
+    out = ""
+    if ask:
+        full = "menu::" + plan not in seen   # the whole menu once per plan, then one short line
+        out = "\n\n" + (ASK % (MAX_KINDS, menu_text()) if full else ASK_SHORT % os.path.join(HERE, "lists", "menu.tsv"))
+    marks = {"ask::" + k for k in ask}
+    if ask:
+        marks.add("menu::" + plan)
+    if keys:
+        text, given = _declared_text(names, set())
+        out += text
+        marks.update(keys, ("declared::" + k for k in keys))
+    else:
+        given = []
+    if guessed and guessed[1] not in given:
+        out += "\n\n" + INTRO.format(kind=guessed[1]) + body
+        marks.update((guessed[0], "had::%s::%s" % guessed))
+    if marks:   # recorded only after the whole text was built, so an error loses nothing
+        _remember(seen | marks)
+    return out

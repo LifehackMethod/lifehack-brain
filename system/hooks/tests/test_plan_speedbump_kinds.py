@@ -63,6 +63,166 @@ cases = [
     ("phase 2 retitled -> no second list", edit(PLAN, J(2).replace("nightly backup check", "backup check, renamed")), lambda o: o and "KNOWN MISTAKES" not in o),
     ("the list is short (under 450 words added)", edit(PLAN, J(13)), lambda o: o and "KNOWN MISTAKES" in o and len(o.split("KNOWN MISTAKES", 1)[1].split()) < 450),
 ]
+# declared kinds. Stand-in lists in the temp copy, so these do not depend on the real lists' wording
+NAMES = ["alpha", "beta", "gamma", "delta"]
+def stand_in(kind, filler=10):
+    open("%s/lists/%s.md" % (LIB, kind), "w", encoding="utf-8").write("# Recipe: %s\n\n## Traps\n\n" % kind + "\n\n".join(
+        "%d. [%s] %s-trap%d %s" % (n, "HIGH" if n <= 4 else "MEDIUM", kind, n, "word " * filler) for n in range(1, 8)) + "\n")
+
+
+for k in NAMES:
+    stand_in(k)
+MENU = LIB + "/lists/menu.tsv"
+
+
+def write_menu(text):
+    open(MENU, "w", encoding="utf-8").write(text)
+
+
+write_menu("")
+ASKED, LIST = "Name this phase's build kinds", "KNOWN MISTAKES"
+
+
+def got(o):
+    m = re.search(r"build kind \((\S+)\)", o or "")
+    return m.group(1).split("+") if m else []
+
+
+def plan_file(name, body=""):
+    path = "%s/%s.plan.md" % (PLANS, name)
+    open(path, "w", encoding="utf-8").write("# t\n\n" + body + "END\n")
+    return path
+
+
+def apply(path, body):
+    """Fire the hook for the edit, then make the edit, as the tool would."""
+    out = edit(path, body)
+    text = open(path, encoding="utf-8").read().replace("END", body + "\nEND", 1)
+    open(path, "w", encoding="utf-8").write(text)
+    return out
+
+
+def phase(kinds, title="do the thing", n=1):
+    return "## Phase %d: %s\n\n%s\nText." % (n, title, kinds)
+
+
+def check(name, out, ok):
+    cases.append((name, out, ok))
+
+
+check("declared one -> that list, no ask", apply(plan_file("d1"), phase("Kinds: alpha")), lambda o: got(o) == ["alpha"] and ASKED not in o)
+check("declared three, in the order written; case, backticks, spaces, punctuation", apply(plan_file("d3"), phase("- **KINDS** :  `gamma` , alpha ,  beta.")),
+      lambda o: got(o) == ["gamma", "alpha", "beta"] and o.index("[gamma]") < o.index("[alpha]") < o.index("[beta]"))
+check("declared four -> three, the fourth named", apply(plan_file("d4"), phase("Kinds: alpha, beta, gamma, delta")),
+      lambda o: got(o) == ["alpha", "beta", "gamma"] and "Left out (3 at most): delta." in o and "delta-trap" not in o)
+check("unknown name -> named, menu once, known ones delivered", apply(plan_file("du"), phase("Kinds: alpha, wibble")),
+      lambda o: got(o) == ["alpha"] and "not recognised: wibble." in o and o.count("scheduled-job") == 1)
+check("only unknown names -> note and menu, no list", apply(plan_file("du2"), phase("Kinds: wibble")), lambda o: LIST not in o and "not recognised: wibble." in o)
+check("Kinds: none -> nothing, no ask, even on a job phase", apply(plan_file("dn"), phase("Kinds: none", "the scheduled job")),
+      lambda o: LIST not in o and ASKED not in o and "not recognised" not in o)
+check("declared beats the guess", apply(plan_file("db"), phase("Kinds: alpha", "the scheduled job")), lambda o: got(o) == ["alpha"])
+check("no line, job phase -> the old list plus the ask", apply(plan_file("nj"), phase("", "the scheduled job")),
+      lambda o: got(o) == ["scheduled-job"] and ASKED in o)
+unknown = plan_file("nu")
+check("no line, unknown phase -> only the ask, menu from the list files", apply(unknown, phase("")),
+      lambda o: LIST not in o and ASKED in o and "alpha; behaviour-experiment; beta" in o)
+check("the ask once per phase", apply(unknown, phase("", "renamed")), lambda o: ASKED not in o)
+check("the ask is short", edit(plan_file("short"), phase("")), lambda o: len(o[o.index(ASKED):].split("Kinds: " + "alpha")[0].split()) < 60)
+mp = plan_file("menuplan")
+check("first undeclared phase of a plan -> the full menu", apply(mp, phase("", "one", 1)),
+      lambda o: ASKED in o and "if none fits). Kinds: " in o and "alpha; " in o)
+second = apply(mp, phase("", "two", 2))
+check("the next undeclared phase -> one short line with the menu's path, no menu", second,
+      lambda o: ASKED in o and "if none fits). Kinds: " not in o and "alpha; " not in o and "lists/menu.tsv" in o
+      and len(o[o.index(ASKED):].split(" The menu is in ")[0].split()) <= 25)
+check("another plan gets the full menu again", apply(plan_file("menuplan2"), phase("")), lambda o: "if none fits). Kinds: " in o)
+check("answering the short line delivers", hook("Edit", file_path=mp, old_string="## Phase 2: two\n", new_string="## Phase 2: two\nKinds: alpha\n"),
+      lambda o: got(o) == ["alpha"])
+check("declared once per phase", apply(PLANS + "/d1.plan.md", phase("Kinds: beta", "again")), lambda o: LIST not in o and ASKED not in o)
+check("answering the ask with an Edit delivers", hook("Edit", file_path=unknown, old_string="Text.", new_string="Kinds: beta\nText."),
+      lambda o: got(o) == ["beta"])
+open(unknown, "w", encoding="utf-8").write(open(unknown, encoding="utf-8").read().replace("Text.", "Kinds: beta\nText.", 1))
+check("...and only once", hook("Edit", file_path=unknown, old_string="Kinds: beta", new_string="Kinds: gamma"), lambda o: o is None)
+jb = plan_file("jb")
+apply(jb, phase("", "the scheduled job"))
+check("answering after a guessed list leaves out what was sent", hook("Edit", file_path=jb, old_string="Text.", new_string="Kinds: scheduled-job, alpha\nText."),
+      lambda o: got(o) == ["alpha"])
+ap = plan_file("ap")
+hook("Bash", command="printf '\\n## Phase 1: go\\n' >> '%s'" % ap)
+open(ap, "a", encoding="utf-8").write("## Phase 1: go\n")
+check("answering with a Bash append delivers", hook("Bash", command="echo 'Kinds: alpha' >> '%s'" % ap), lambda o: got(o) == ["alpha"])
+check("Bash heredoc declaring -> its list", hook("Bash", command="cat >> '%s' <<'E'\n%s\nE" % (plan_file("bh"), phase("Kinds: alpha, beta"))),
+      lambda o: got(o) == ["alpha", "beta"])
+check("Bash printf ending on the Kinds line", hook("Bash", command="printf '\\n## Phase 1: go\\nKinds: alpha' >> '%s'" % plan_file("bp")),
+      lambda o: got(o) == ["alpha"] and "not recognised" not in o)
+check("a Kinds example inside a fence is not a declaration", edit(plan_file("fe"), phase("```\nKinds: alpha\n```")), lambda o: LIST not in o and ASKED in o)
+two = "## Phase 1: a\n\nKinds: alpha\n\n## Phase 2: b\n\nKinds: beta, alpha\n"
+check("one write, two declared phases -> both sets, no repeats", hook("Write", file_path=PLANS + "/w2.plan.md", content=two), lambda o: got(o) == ["alpha", "beta"])
+old = plan_file("rw", phase("", "old one") + "\n\n")
+check("a Kinds line in an OLD phase of a full rewrite adds nothing",
+      hook("Write", file_path=old, content="# t\n\n" + phase("Kinds: alpha", "old one") + "\n\n" + phase("", "new one", 2) + "\nEND\n"),
+      lambda o: LIST not in o and ASKED in o)
+for k in NAMES:
+    stand_in(k, 90)
+big = apply(plan_file("cap"), phase("Kinds: alpha, beta, gamma"))
+check("cap holds: under 900 words, a HIGH trap from each, MEDIUM cut first, notes", big,
+      lambda o: len(o[o.index(LIST):].split()) <= 900 and all("%s-trap1 " % k in o for k in NAMES[:3])
+      and not re.search(r"-trap[5-7] ", o) and o.count("cut for length") == 3)
+os.mkdir(LIB + "/lists/broken.md")   # reading it raises
+bad = plan_file("err")
+check("a list that cannot be read: no list, no block, the reminder stays", edit(bad, phase("Kinds: broken")),
+      lambda o: o and "SPEED BUMP" in o and LIST not in o)
+check("...the error is logged", open(T + "/log", encoding="utf-8").read(), lambda o: "kinds\terror" in o)
+check("...and nothing was recorded, so the fixed phase still gets its list", edit(bad, phase("Kinds: alpha")), lambda o: got(o) == ["alpha"])
+shutil.move(LIB + "/lists", LIB + "/lists.gone")
+check("no lists folder at all: no ask, no block, reminder stays", edit(plan_file("err2"), phase("Kinds: alpha")),
+      lambda o: o and "SPEED BUMP" in o and ASKED not in o and LIST not in o)
+shutil.move(LIB + "/lists.gone", LIB + "/lists")
+check("a huge Kinds line of prose is echoed only in part", edit(plan_file("long"), phase("Kinds: " + ", ".join("zzz%d%s" % (i, "q" * 200) for i in range(40)))),
+      lambda o: o and len(o.split("not recognised", 1)[1]) < 1200)
+
+
+def raw(path, body):
+    """(exit code, stdout) of the registered wrapper on one edit."""
+    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], capture_output=True, text=True,
+                       input=json.dumps({"tool_name": "Edit", "cwd": T, "tool_input": {"file_path": path, "old_string": "END", "new_string": body + "\nEND"}}),
+                       env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json"))
+    return r.returncode, r.stdout
+
+
+def asked_menu(o):
+    return o.split("if none fits). Kinds: ", 1)[1].split("\n", 1)[0] if o and ASKED in o else ""
+
+
+def with_menu(name, text):
+    write_menu(text)
+    return asked_menu(edit(plan_file(name), phase("")))
+
+
+ROWS = "# a comment\ngamma\tthe third (a thing)\nalpha\tthe first; really\nghost\tno list file\n# beta\tcommented out\n"
+m = with_menu("m1", ROWS)
+check("menu: glossed, in row order", m, lambda o: o.startswith("gamma (the third , a thing); alpha (the first; really); "))
+check("menu: a list with no row follows by name alone", m,
+      lambda o: "; beta; " in o and "beta (" not in o and o.index("beta") > o.index("alpha (") and "delta" in o and "delta (" not in o)
+check("menu: a row with no list file, and comment lines, are not shown", m, lambda o: "ghost" not in o and "comment" not in o)
+check("menu: the unknown-name note shows the same menu", edit(plan_file("m2"), phase("Kinds: wibble")), lambda o: "gamma (the third" in o)
+check("menu: a kind with no row is still delivered", edit(plan_file("m3"), phase("Kinds: beta")), lambda o: got(o) == ["beta"])
+os.remove(MENU)
+check("menu.tsv missing: names only", asked_menu(edit(plan_file("m4"), phase(""))), lambda o: o.startswith("alpha; behaviour-experiment; beta") and "(" not in o)
+open(MENU, "wb").write(b"gamma\t\xff\xfe broken\n")
+check("menu.tsv unreadable (bad bytes): names only", asked_menu(edit(plan_file("m5"), phase(""))), lambda o: o.startswith("alpha; ") and "(" not in o)
+os.remove(MENU)
+os.mkdir(MENU)
+check("menu.tsv unreadable (a folder): names only", asked_menu(edit(plan_file("m6"), phase(""))), lambda o: o.startswith("alpha; ") and "(" not in o)
+os.rmdir(MENU)
+
+shutil.copy(LIB + "/kinds.py", T + "/kinds.keep")
+open(LIB + "/kinds.py", "w", encoding="utf-8").write("this is not python (\n")
+shutil.rmtree(LIB + "/__pycache__", ignore_errors=True)
+check("kinds.py itself broken: exit 0, no deny, no list", raw(plan_file("broke"), phase("Kinds: alpha")),
+      lambda r: r[0] == 0 and "deny" not in r[1] and LIST not in r[1] and ASKED not in r[1])
+shutil.copy(T + "/kinds.keep", LIB + "/kinds.py")
+shutil.rmtree(LIB + "/__pycache__", ignore_errors=True)
 fails = 0
 for name, out, ok in cases:
     good = bool(ok(out))

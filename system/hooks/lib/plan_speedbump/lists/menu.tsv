@@ -1,0 +1,31 @@
+hook-block	hook that refuses an action
+canon-change	adding or editing any SOP or rulebook line
+test-rig	pass/fail tests of code
+skill	a new or changed skill
+cleanup-migration	moving, renaming or deleting what exists; not copying or deploying
+scheduled-job	one task run by timer
+shared-tool	code every user gets
+behaviour-experiment	live trials measuring AI behaviour
+helper-orchestration	briefing and checking AI helpers
+skill-multistep-runner	skill with code-enforced steps
+hook-inject-observe	hook that only logs or adds text, probes included
+brain-writer	code saving records into notes
+outside-content-reader	safely reading email, web, documents
+spec-or-plan-doc	a plan or design spec
+context-injector	code loading text into sessions
+status-tile	dashboard status card, not statusline
+reference-doc	prose describing how things are; SOP edits are canon-change
+git-tooling	building git tools or guards; not doing a merge or push
+check-gate	code refusing commits or saves
+session-circulation	save, resume and planning machinery
+job-infrastructure	machinery shared by all timers
+prompt-surface	standing instruction wording AI reads
+desk	one life area's AI assistant
+personal-tool	script for owner only
+# Definition kinds absent from this menu (seen in the declare test): statusline, apps-script, job-model-call
+# statusline: none (status-tile is not it)
+# apps-script: none
+# job-model-call: none (add scheduled-job only if the job itself is also being built)
+# Rendered length as "kind (gloss); ...": 138 words
+
+# Also off the menu (answer none for these parts): google-sheet, multi-window-work, push-ship.
