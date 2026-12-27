@@ -3,7 +3,7 @@
 ## Traps past builds of this kind repeated, and what the plan must show
 
 1. [HIGH] The plan records a yes or ruling the owner never gave (passing remark, reader's gloss, window default)
-   Plan check: Every decision marked as the owner's carries his quoted words, the date, and the exact question or proposal they answered, and claims no more than that; anything else is labelled a proposal.
+   Plan check: Every decision marked as the owner's carries their quoted words, the date, and the exact question or proposal they answered, and claims no more than that; anything else is labelled a proposal.
 
 2. [HIGH] Settled decisions or the real goal never reach the plan, so they are re-asked, redesigned or dropped
    Plan check: Plan opens with the desired outcome and a list of locked decisions with sources, checked against the prior plan and notes before any question is put to the owner.

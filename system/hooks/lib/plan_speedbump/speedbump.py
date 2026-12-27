@@ -539,26 +539,31 @@ def self_made_check(tool, ti, path, cwd):
     return None, ""
 
 
-def late_kinds(tool, ti, path, cwd):
-    """(plan name, text) when this write, adding no phase, names the kinds of a phase that was asked for them."""
+def kinds_text(tool, ti, path, cwd, phase_write, call_id):
+    """The known-mistakes text (kinds.py) for this write: new phases when it adds one, and Kinds lines added to or
+    changed on phases already there; '' on any error. Once per tool call, so a second registration adds nothing."""
     try:
+        cmd = (ti.get("command") or "") if tool == "Bash" else ""
+        if not path and tool == "Bash" and "kinds" in cmd.lower() and appends(cmd):
+            name = bash_added(cmd, cwd)[0]
+            path = os.path.join(PLANS, name) if name else None
+        if not path or (call_id and not first_flag("kinds-%s" % call_id)):
+            return ""
+        before, after = current(path), None
         if tool == "Bash":
-            cmd = ti.get("command") or ""
-            plan, lines = bash_added(cmd, cwd) if "kinds" in cmd.lower() and appends(cmd) else (None, [])
-            if not plan:
-                return None, ""
-            before = current(os.path.join(PLANS, plan))
-            after = before.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
-        elif path:
-            plan, before = os.path.basename(path), current(path)
-            after = proposed(tool, ti, before)
+            written = cmd.replace("\\n", "\n") if phase_write else ""
+            if appends(cmd):
+                name, lines = bash_added(cmd, cwd)
+                if name == os.path.basename(path):
+                    after = before.rstrip("\n") + "\n" + "\n".join(lines) + "\n"
         else:
-            return None, ""
+            after = proposed(tool, ti, before)
+            written = after if phase_write else ""
         import kinds
-        return plan, kinds.late(before, after, plan)
+        return kinds.block(written, before, os.path.basename(path), after)
     except Exception as e:
         log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
-    return None, ""
+    return ""
 
 
 def log(tool, status, note=""):
@@ -609,24 +614,18 @@ def main():
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
             if "permissionDecision" not in answer:   # known-mistakes list for the build kind being planned (kinds.py)
-                try:
-                    import kinds
-                    written = (ti.get("command") or ti.get("new_string") or ti.get("content") or
-                               "\n".join(e.get("new_string") or "" for e in ti.get("edits") or []))
-                    extra = kinds.block(written, current(path), plan)
-                    if extra:
-                        answer["additionalContext"] += extra
-                        got = re.search(r"build kind \(([^)]*)\)", extra)
-                        log(tool, "kind", got.group(1) if got else "asked")
-                except Exception as e:
-                    log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+                extra = kinds_text(tool, ti, path, p.get("cwd"), True, call)
+                if extra:
+                    answer["additionalContext"] += extra
+                    got = re.search(r"build kind \(([^)]*)\)", extra)
+                    log(tool, "kind", got.group(1) if got else "asked")
             if stop_text and "permissionDecision" not in answer:   # a stop the plan wrote for itself
                 answer["additionalContext"] += "\n\n" + stop_text
                 log(tool, "selfmade", flagged)
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
-            extra = late_kinds(tool, ti, path, p.get("cwd"))[1]
+            extra = kinds_text(tool, ti, path, p.get("cwd"), False, call)
             front = front_text(None, ended, True) if ended and first_flag(call and "front-%s" % call) else ""
             text = "\n\n".join(t for t in (front.strip(), stop_text, extra.strip()) if t)
             if text:

@@ -65,18 +65,40 @@ def detect(text):
     return None
 
 
+FENCE = re.compile(r"(`{3,}|~{3,})(.*)$")
+
+
+def unfenced(text):
+    """`text` with every fence line and every line inside a fence blanked (same length, so positions still match).
+    A fence closes only on its own character, at least as long as it opened, with nothing after it."""
+    out, fence = [], ""
+    for line in (text or "").split("\n"):
+        m = FENCE.match(line.lstrip())
+        if fence:
+            if m and m.group(1).startswith(fence) and not m.group(2).strip():
+                fence = ""
+        elif m and not (m.group(1)[0] == "`" and "`" in m.group(2)):
+            fence = m.group(1)
+        else:
+            out.append(line)
+            continue
+        out.append(" " * len(line))
+    return "\n".join(out)
+
+
 def new_sections(written, before):
-    """[(heading, section text)] for each phase heading in `written` that is not already in `before`."""
-    written = (written or "").replace("\\n", "\n")
-    old = set(h.strip() for h in HEAD.findall(before or ""))
+    """[(heading, section text)] for each phase heading in `written` that is not already in `before`, fences left out."""
+    written = written or ""
+    bare = unfenced(written)
+    old = set(h.strip() for h in HEAD.findall(unfenced(before)))
     out = []
-    for m in HEAD.finditer(written):
+    for m in HEAD.finditer(bare):
         h = m.group(0).strip()
         if h in old or not NUM.search(h) and not re.search(r"(?i)\bphase [A-Z]\b", h):
             continue   # a container heading ("THE PHASES", "LATER PHASES") is not a phase
         level = len(h) - len(h.lstrip("#"))
         end = len(written)
-        for n in ANY_HEAD.finditer(written, m.end()):   # the section runs to the next heading of the same or a higher level
+        for n in ANY_HEAD.finditer(bare, m.end()):   # the section runs to the next heading of the same or a higher level
             s = n.group(0).strip()
             if len(s) - len(s.lstrip("#")) <= level:
                 end = n.start()
@@ -93,7 +115,10 @@ def phase_key(plan, heading):
 def _seen():
     try:
         with open(SEEN, encoding="utf-8") as fh:
-            return set(json.load(fh))
+            data = json.load(fh)
+        if isinstance(data, list) and all(isinstance(x, str) for x in data):
+            return set(data)
+        return set()   # not what was written here: start fresh, and the next save repairs the file
     except Exception:
         return set()
 
@@ -174,7 +199,7 @@ MAX_KINDS = 3
 LIST_CAP = 450    # words of traps from one list
 TOTAL_CAP = 900   # words of the whole declared block: intro, traps and notes
 NOTE_WORDS = 20   # held back per list for its "more traps in" note
-DECLARED = re.compile(r"^[ \t]*(?:[-*>][ \t]+)?[*_`]*kinds[*_`]*[ \t]*:(.*)$", re.I)
+DECLARED = re.compile(r"^ {0,3}(?:[-*+][ \t]+)?[*_`]*kinds[*_`]*[ \t]*:(.*)$", re.I)
 ASK = ("Name this phase's build kinds on a line 'Kinds: a, b' and the speed bump hands you each kind's known mistakes "
        "(up to %d; 'Kinds: none' if none fits). Kinds: %s")
 ASK_SHORT = ("Name this phase's build kinds on a line 'Kinds: a, b', or 'Kinds: none' if none fits. "
@@ -204,13 +229,10 @@ def menu_text():
 
 def declared(section):
     """The names on the section's "Kinds:" lines in the order written, or None when it has no filled one.
-    Lines inside ``` fences are examples, not declarations."""
-    names, fence = None, False
-    for line in (section or "").splitlines():
-        if line.lstrip().startswith(("```", "~~~")):
-            fence = not fence
-            continue
-        m = None if fence else DECLARED.match(line)
+    Fenced, indented and quoted lines are examples, not declarations."""
+    names = None
+    for line in unfenced(section).split("\n"):
+        m = DECLARED.match(line.rstrip("\r"))
         if not m:
             continue
         value = re.sub(r"""["'][ \t]*(?:\d?>|\||;|&&).*$""", "", m.group(1))   # the end of a shell command that wrote it
@@ -230,13 +252,15 @@ def _items(path):
     return [i.strip() for i in re.split(r"(?m)^(?=\d+\. )", body) if i.strip()]
 
 
-def compose(kinds):
-    """The text for these kinds. Over a cap, whole traps are kept HIGH before MEDIUM before the rest, taking turns
-    across the lists (in the order given), and each cut list says how many are left and where to read them."""
+def compose(kinds, phases=()):
+    """(text for these kinds, {kind: words of its part, with the shared intro under None}). Over a cap, whole traps are
+    kept HIGH before MEDIUM before the rest, taking turns across the lists (in the order given), and each cut list says
+    how many are left and where to read them. `phases`: (words already sent to a phase, its kinds here) each."""
     paths = {k: os.path.join(HERE, "lists", k + ".md") for k in kinds}
     items = {k: _items(paths[k]) for k in kinds}
     intro = INTRO.format(kind="+".join(kinds))
     room = TOTAL_CAP - len(intro.split()) - NOTE_WORDS * len(kinds)
+    own = [[TOTAL_CAP - sent - len(intro.split()) - NOTE_WORDS * len(ks), ks] for sent, ks in phases]
     used, kept, full = dict.fromkeys(kinds, 0), {k: set() for k in kinds}, set()
     for severity in ("[HIGH]", "[MEDIUM]", ""):
         for n in range(max(len(v) for v in items.values())):
@@ -244,13 +268,16 @@ def compose(kinds):
                 if k in full or n >= len(items[k]) or n in kept[k] or severity not in items[k][n]:
                     continue
                 words = len(items[k][n].split())
-                if words > room or used[k] + words > LIST_CAP:
+                if words > room or used[k] + words > LIST_CAP or any(k in ks and words > left for left, ks in own):
                     full.add(k)   # no later, shorter trap jumps the queue
                     continue
                 room -= words
+                for p in own:
+                    if k in p[1]:
+                        p[0] -= words
                 used[k] += words
                 kept[k].add(n)
-    parts = []
+    parts, sizes = [], {None: len(intro.split())}
     for k in kinds:
         lines = ["[%s]" % k] if len(kinds) > 1 else []
         lines += [t for n, t in enumerate(items[k]) if n in kept[k]]
@@ -258,54 +285,57 @@ def compose(kinds):
         if left:
             lines.append("(%d more trap(s), cut for length: read %s)" % (left, paths[k]))
         parts.append("\n".join(lines))
-    return "\n\n" + intro + "\n\n".join(parts)
+        sizes[k] = len(parts[-1].split())
+    return "\n\n" + intro + "\n\n".join(parts), sizes
 
 
-def _declared_text(names, had):
-    """(text, kinds delivered) for declared names, leaving out `had` (kinds this phase already got)."""
-    if not names or names == ["none"]:
-        return "", []
-    known = menu()
-    good = [n for n in names if n in known and n not in had]
-    bad = [n for n in names if n not in known and n != "none"]
-    text = compose(good[:MAX_KINDS]) if good else ""
-    if good[MAX_KINDS:]:
-        text += "\n\nLeft out (%d at most): %s." % (MAX_KINDS, ", ".join(good[MAX_KINDS:MAX_KINDS + 10]))
-    if bad:
-        text += "\n\nKind name(s) not recognised: %s. Kinds: %s" % (", ".join(b[:40] for b in bad[:5]), menu_text())
-    return text, good[:MAX_KINDS]
+def _sent(seen, key):
+    """(kinds this phase already got, words of list text it already got)."""
+    had = {s.rsplit("::", 1)[1] for s in seen if s.startswith("had::%s::" % key)}
+    words = sum(int(s.rsplit("::", 1)[1]) for s in seen
+                if s.startswith("words::%s::" % key) and s.rsplit("::", 1)[1].isdigit())
+    return had, words
 
 
-def late(before, after, plan=""):
-    """The answer to the ask: a write that adds a "Kinds:" line to a phase that was asked for one, with no new phase."""
-    seen = _seen()
-    old = {phase_key(plan, h): declared(s) for h, s in new_sections(before, "")}
-    for heading, section in new_sections(after, ""):
+def answered(before, after, plan, seen):
+    """[(phase key, names)] for phases this hook has already met whose "Kinds:" line this write adds or changes, or
+    which still wait for a list an earlier write had no room for."""
+    was, titled = {}, {}
+    for heading, section in new_sections(before, ""):
+        was[heading] = declared(section)
+        titled[phase_key(plan, heading)] = heading
+    now = new_sections(after, "")
+    kept = {h for h, _ in now}
+    out = []
+    for heading, section in now:
         key = phase_key(plan, heading)
         names = declared(section)
-        if names is None or names == old.get(key) or "ask::" + key not in seen or "declared::" + key in seen:
+        old = heading if heading in was else titled.get(key)
+        if names is None or old is None or (old != heading and old in kept):   # a second heading with the same number
             continue
-        had = {s.rsplit("::", 1)[1] for s in seen if s.startswith("had::%s::" % key)}
-        text, _ = _declared_text(names, had)
-        _remember(seen | {key, "declared::" + key})
-        return text
-    return ""
+        if not {key, "ask::" + key, "declared::" + key, "pending::" + key} & seen:
+            continue
+        if names != was[old] or "pending::" + key in seen:
+            out.append((key, names))
+    return out
 
 
-def block(written, before="", plan=""):
-    """The text to add to the speed bump's reminder, or ''. Records the phase so it is never attached twice."""
+def block(written, before="", plan="", after=None):
+    """The text to add for this write, or ''. `written`: the text that may hold new phases ('' for none); `after`: the
+    plan as this write leaves it (None if unknown), for Kinds lines added to phases already there.
+    At most MAX_KINDS lists and TOTAL_CAP words per write and per phase; a kind goes to a phase once. What a write has
+    no room for waits for the next edit of the plan."""
     seen = _seen()
-    names, keys, ask, body, guessed = [], [], [], "", None
+    said_by, ask, body, guessed = {}, [], "", None
     for heading, section in new_sections(written, before):
         key = phase_key(plan, heading)
         if key in seen:
             continue
         said = declared(section)
         if said is not None:
-            names += [n for n in said if n not in names]
-            keys.append(key)
+            said_by.setdefault(key, []).extend(said)
             continue
-        if "ask::" + key not in seen:
+        if "ask::" + key not in seen and key not in ask:
             ask.append(key)
         if not body:
             kind = detect(section)
@@ -313,22 +343,66 @@ def block(written, before="", plan=""):
             if kind and os.path.exists(path):
                 body = re.sub(r"(?s)^# [^\n]*\n+## [^\n]*\n+", "", open(path, encoding="utf-8").read()).strip()
                 guessed = (key, kind)
+    if after is not None:
+        for key, names in answered(before, after, plan, seen):
+            said_by.setdefault(key, []).extend(names)
+
+    marks, done = {"ask::" + k for k in ask}, set()
+    chosen, gets, over, wait, bad = [], {}, [], [], []
+    known = menu() if said_by else []
+    for key, names in said_by.items():
+        names = list(dict.fromkeys(names))
+        done.add("pending::" + key)
+        if names == ["none"]:
+            marks.update((key, "declared::" + key))
+            continue
+        had = _sent(seen, key)[0]
+        wanted = [n for n in names if n in known and n not in had]
+        bad += [n for n in names if n not in known and n != "none" and n not in bad]
+        free = max(MAX_KINDS - len(had), 0)
+        over += [n for n in wanted[free:] if n not in over]
+        for kind in wanted[:free]:
+            if kind not in chosen and len(chosen) < MAX_KINDS:
+                chosen.append(kind)
+            if kind in chosen:
+                gets.setdefault(key, []).append(kind)
+            else:
+                wait += [kind] if kind not in wait else []
+                marks.update(("pending::" + key, "ask::" + key))
+        if key in gets or had:
+            marks.update((key, "declared::" + key))
+        else:
+            marks.add("ask::" + key)   # nothing delivered yet: a corrected line is still answered
+
     out = ""
     if ask:
         full = "menu::" + plan not in seen   # the whole menu once per plan, then one short line
         out = "\n\n" + (ASK % (MAX_KINDS, menu_text()) if full else ASK_SHORT % os.path.join(HERE, "lists", "menu.tsv"))
-    marks = {"ask::" + k for k in ask}
-    if ask:
         marks.add("menu::" + plan)
-    if keys:
-        text, given = _declared_text(names, set())
-        out += text
-        marks.update(keys, ("declared::" + k for k in keys))
-    else:
-        given = []
-    if guessed and guessed[1] not in given:
-        out += "\n\n" + INTRO.format(kind=guessed[1]) + body
-        marks.update((guessed[0], "had::%s::%s" % guessed))
-    if marks:   # recorded only after the whole text was built, so an error loses nothing
-        _remember(seen | marks)
+    lists = ""
+    if chosen:
+        lists, sizes = compose(chosen, [(_sent(seen, key)[1], ks) for key, ks in gets.items()])
+        for key, ks in gets.items():
+            marks.update("had::%s::%s" % (key, k) for k in ks)
+            marks.update("words::%s::%s::%d" % (key, k, sizes[k] + (sizes[None] if k == ks[0] else 0)) for k in ks)
+        out += lists
+    if over:
+        out += "\n\nLeft out (%d at most): %s." % (MAX_KINDS, ", ".join(over[:10]))
+    if wait:
+        out += ("\n\nNot sent this time (%d lists and %d words per write at most): %s. Sent with your next edit of this plan."
+                % (MAX_KINDS, TOTAL_CAP, ", ".join(wait[:10])))
+    if bad:
+        out += "\n\nKind name(s) not recognised: %s. Kinds: %s" % (", ".join(b[:40] for b in bad[:5]), menu_text())
+    if guessed and guessed[1] not in chosen:   # the guess comes after every declared list, inside the same caps
+        key, kind = guessed
+        text = INTRO.format(kind=kind) + body
+        if len(chosen) < MAX_KINDS and len(lists.split()) + len(text.split()) <= TOTAL_CAP:
+            out += "\n\n" + text
+            marks.update((key, "had::%s::%s" % guessed, "words::%s::%s::%d" % (key, kind, len(text.split()))))
+        else:
+            out += ("\n\nThis phase also looks like %s; not sent (%d lists and %d words per write at most). Read %s"
+                    % (kind, MAX_KINDS, TOTAL_CAP, os.path.join(HERE, "lists", kind + ".md")))
+    # recorded only after the whole text was built, so an error loses nothing
+    if marks - seen or done & seen:
+        _remember((seen - done) | marks)
     return out

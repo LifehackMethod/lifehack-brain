@@ -6,7 +6,8 @@
 # GUARDS: a Write/Edit/MultiEdit/Bash call that adds a phase heading to <notes>/plans/*.plan.md. It adds a short
 #      reminder (and, when set up, the method document's front page). The new phase may name its build kinds on a
 #      "Kinds: a, b" line ("Kinds: none" for none): it gets those known-mistakes lists (lists/, at most 3, capped),
-#      also when the line is added after the ask. With no line it is asked once per phase (the whole menu once per plan), and a scheduled-job or
+#      also when the line is added or corrected after the ask; 3 lists and 900
+#      words per write and per phase, the rest at the next edit. With no line it is asked once per phase (the whole menu once per plan), and a scheduled-job or
 #      cleanup-migration phase is still recognised by its words.
 #      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new

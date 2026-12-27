@@ -3,7 +3,7 @@
 ## Traps past builds of this kind repeated, and what the plan must show
 
 1. [HIGH] Wording is cut, moved or reworded without being quoted and logged first, so canon text is lost.
-   Plan check: Plan lists a cut-log step BEFORE each landing edit, requires every removal to quote the exact words from its ruling, and runs check_landing.py OLD draft.
+   Plan check: Plan lists a cut-log step BEFORE each landing edit, requires every removal to quote the exact words from its ruling, and compares old and new text to account for every removed line.
 
 2. [HIGH] A draft, checklist or summary hardens a warning or judgment call into a must/never rule.
    Plan check: Drafter brief in the plan bans new never/always/must/only/exactly unless quoted from source; a code grep of added lines, plus a grader that flags hardened lines.

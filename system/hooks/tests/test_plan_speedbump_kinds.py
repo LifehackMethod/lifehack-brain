@@ -142,7 +142,7 @@ check("declared once per phase", apply(PLANS + "/d1.plan.md", phase("Kinds: beta
 check("answering the ask with an Edit delivers", hook("Edit", file_path=unknown, old_string="Text.", new_string="Kinds: beta\nText."),
       lambda o: got(o) == ["beta"])
 open(unknown, "w", encoding="utf-8").write(open(unknown, encoding="utf-8").read().replace("Text.", "Kinds: beta\nText.", 1))
-check("...and only once", hook("Edit", file_path=unknown, old_string="Kinds: beta", new_string="Kinds: gamma"), lambda o: o is None)
+check("...and once per kind: the same kind written again adds nothing", hook("Edit", file_path=unknown, old_string="Kinds: beta", new_string="Kinds: beta."), lambda o: o is None)
 jb = plan_file("jb")
 apply(jb, phase("", "the scheduled job"))
 check("answering after a guessed list leaves out what was sent", hook("Edit", file_path=jb, old_string="Text.", new_string="Kinds: scheduled-job, alpha\nText."),
@@ -215,6 +215,126 @@ os.remove(MENU)
 os.mkdir(MENU)
 check("menu.tsv unreadable (a folder): names only", asked_menu(edit(plan_file("m6"), phase(""))), lambda o: o.startswith("alpha; ") and "(" not in o)
 os.rmdir(MENU)
+
+# ---- review of daf88b8e
+def change(path, old, new):
+    """Fire the hook for an edit of old -> new, then make it."""
+    out = hook("Edit", file_path=path, old_string=old, new_string=new)
+    text = open(path, encoding="utf-8").read()
+    assert old in text, old
+    open(path, "w", encoding="utf-8").write(text.replace(old, new, 1))
+    return out
+
+
+for k in NAMES:
+    stand_in(k)
+p = plan_file("fix1")
+apply(p, phase("Kinds: alhpa"))
+check("1: a mistyped kind at creation, corrected -> its list", change(p, "alhpa", "alpha"), lambda o: got(o) == ["alpha"])
+check("1: a later added kind -> only the new one", change(p, "Kinds: alpha", "Kinds: alpha, beta"), lambda o: got(o) == ["beta"])
+check("1: a third, then a fourth is over the phase's 3", (change(p, "alpha, beta", "alpha, beta, gamma"), change(p, "beta, gamma", "beta, gamma, delta"))[1],
+      lambda o: o and LIST not in o and "Left out (3 at most): delta." in o)
+p = plan_file("fix1b")
+apply(p, phase(""))
+check("1: mistyped answer to the ask is named", change(p, "Text.", "Kinds: alhpa\nText."), lambda o: o and "not recognised: alhpa." in o)
+check("1: ...and its correction delivers", change(p, "alhpa", "alpha"), lambda o: got(o) == ["alpha"])
+p = plan_file("fix1c")
+apply(p, phase("Kinds: none"))
+check("1: none, later a real kind -> its list", change(p, "Kinds: none", "Kinds: beta"), lambda o: got(o) == ["beta"])
+p = plan_file("fix1d")
+apply(p, phase("Kinds: alpha - why it fits"))
+check("1: a reason after the name, then removed -> its list", change(p, "alpha - why it fits", "alpha"), lambda o: got(o) == ["alpha"])
+
+
+def two_asked(name):
+    path = plan_file(name)
+    apply(path, "## Phase 1: a\n\nOne.\n")
+    apply(path, "## Phase 2: b\n\nTwo.\n")
+    return path
+
+
+def answer_both(path, one, two_):
+    text = open(path, encoding="utf-8").read()
+    new = text.replace("One.", "Kinds: %s\nOne." % one).replace("Two.", "Kinds: %s\nTwo." % two_)
+    out = hook("Write", file_path=path, content=new)
+    open(path, "w", encoding="utf-8").write(new)
+    return out
+
+
+check("2: two asked phases answered in one write -> both", answer_both(two_asked("fix2"), "alpha", "beta"), lambda o: got(o) == ["alpha", "beta"])
+check("2: the first says none -> the second still served", answer_both(two_asked("fix2b"), "none", "beta"), lambda o: got(o) == ["beta"])
+p = two_asked("fix2c")
+check("2: over the per-write cap: 3 sent, the rest named", answer_both(p, "alpha, beta", "gamma, delta"),
+      lambda o: got(o) == ["alpha", "beta", "gamma"] and "per write at most): delta." in o)
+check("2: ...and sent with the next edit of the plan", change(p, "END", "a note\nEND"), lambda o: got(o) == ["delta"])
+check("2: ...once", change(p, "a note", "a second note"), lambda o: o is None)
+p = plan_file("fix3")
+apply(p, phase(""))
+check("3: a new phase and an answer in one write -> both",
+      hook("Write", file_path=p, content=open(p, encoding="utf-8").read().replace("Text.", "Kinds: alpha\nText.").replace("END", phase("Kinds: beta", "next", 2) + "\nEND")),
+      lambda o: got(o) == ["beta", "alpha"] and "SPEED BUMP" in o)
+p = plan_file("fix3b")
+hook("Bash", command="printf '\\n## Phase 1: go\\n' >> '%s'" % p)
+open(p, "w", encoding="utf-8").write("# t\n\n## Phase 1: go\n")
+check("3: the same by Bash heredoc", hook("Bash", command="cat >> '%s' <<'E'\nKinds: alpha\n\n## Phase 2: next\n\nKinds: beta\nE" % p),
+      lambda o: sorted(got(o)) == ["alpha", "beta"])
+p = plan_file("fix3c")
+apply(p, phase(""))
+check("a second registration of the same call adds nothing",
+      (lambda ti: [subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], capture_output=True, text=True,
+                   input=json.dumps({"tool_name": "Edit", "cwd": T, "tool_use_id": "dup1", "tool_input": ti}),
+                   env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json")).stdout
+                   for _ in (1, 2)])({"file_path": p, "old_string": "Text.", "new_string": "Kinds: alpha, beta, gamma, delta\nText."}),
+      lambda o: LIST in o[0] and not o[1])
+
+for k in NAMES:
+    stand_in(k, 90)
+JOBTEXT = "## Phase 2: build the nightly backup check\n\nA scheduled job: add a row to jobs.md, run it through launchd every night."
+words = lambda o: len(o[o.index(LIST):].split())
+check("4: three declared + a guessed phase -> 3 lists, under 900, the guess only named",
+      hook("Write", file_path=PLANS + "/fix4.plan.md", content=phase("Kinds: alpha, beta, gamma") + "\n\n" + JOBTEXT + "\n"),
+      lambda o: o.count(LIST) == 1 and words(o.split("This phase also looks like")[0]) <= 900
+      and "also looks like scheduled-job; not sent" in o)
+for k in NAMES:
+    stand_in(k)
+check("4: one declared + a small guess -> both, declared first",
+      hook("Write", file_path=PLANS + "/fix4b.plan.md", content=phase("Kinds: alpha") + "\n\n" + JOBTEXT + "\n"),
+      lambda o: o.count(LIST) == 2 and o.index("(alpha)") < o.index("(scheduled-job)"))
+for k in NAMES:
+    stand_in(k, 90)
+p = plan_file("fix4c")
+first = apply(p, phase("Kinds: alpha"))
+more = change(p, "Kinds: alpha", "Kinds: alpha, beta, gamma")
+check("4: 900 words per phase over two writes", (first, more),
+      lambda o: got(o[1]) == ["beta", "gamma"] and words(o[0]) + words(o[1]) <= 900)
+for k in NAMES:
+    stand_in(k)
+
+FENCED = [("three backticks around a phase", "```\n## Phase 9: example\nKinds: alpha\n```"),
+          ("four around three", "````md\n```\n## Phase 9: example\n```\nKinds: alpha\n## Phase 8: x\nKinds: beta\n````"),
+          ("tildes around backticks", "~~~\n```\n~~~\n```\n## Phase 9: example\nKinds: alpha\n```")]
+for i, (name, body) in enumerate(FENCED):
+    check("5: %s -> nothing declared" % name, edit(plan_file("fix5%d" % i), "## Phase 1: real\n\n" + body + "\n"),
+          lambda o: LIST not in o and ASKED in o)
+p = plan_file("fix5w", "```\nsample\n\nEND\n```\n\n")
+check("5: a phase written inside a fence the file already has -> no list", edit(p, "## Phase 9: example\nKinds: alpha"),
+      lambda o: o is None or LIST not in o)
+check("5: a real phase after a closed fence still served", edit(plan_file("fix5r"), "````\n```\n````\n\n" + phase("Kinds: alpha")),
+      lambda o: got(o) == ["alpha"])
+for i, line in enumerate(("> Kinds: alpha", ">Kinds: alpha", "    Kinds: alpha", "\tKinds: alpha", "> - Kinds: alpha")):
+    check("5: %r is not a declaration" % line, edit(plan_file("fix5q%d" % i), phase("\n" + line)), lambda o: LIST not in o and ASKED in o)
+
+for i, (name, junk) in enumerate((("numbers", "[1, 2]"), ("mixed", '["a", 3]'), ("nested", "[[1]]"), ("a dict", '{"a": 1}'), ("garbage", "\x00{{"))):
+    open(T + "/seen.json", "w", encoding="utf-8").write(junk)
+    p = plan_file("seen%d" % i)
+    out = apply(p, phase(""))
+    check("7: memory file holding %s is repaired; the late answer delivers" % name,
+          (out, change(p, "Text.", "Kinds: alpha\nText.")), lambda o: ASKED in o[0] and got(o[1]) == ["alpha"])
+
+lists = lambda f: open(os.path.join(HERE, "lists", f), encoding="utf-8").read()
+check("6: the canon-change list names no tool students lack", lists("canon-change.md"), lambda o: "check_landing" not in o)
+check("6: the plan list assumes no gender", lists("spec-or-plan-doc.md"), lambda o: not re.search(r"\bhis\b", o))
+check("6: the menu has no comment lines", lists("menu.tsv"), lambda o: not any(l.startswith("#") for l in o.splitlines()))
 
 shutil.copy(LIB + "/kinds.py", T + "/kinds.keep")
 open(LIB + "/kinds.py", "w", encoding="utf-8").write("this is not python (\n")

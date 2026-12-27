@@ -22,10 +22,3 @@ job-infrastructure	machinery shared by all timers
 prompt-surface	standing instruction wording AI reads
 desk	one life area's AI assistant
 personal-tool	script for owner only
-# Definition kinds absent from this menu (seen in the declare test): statusline, apps-script, job-model-call
-# statusline: none (status-tile is not it)
-# apps-script: none
-# job-model-call: none (add scheduled-job only if the job itself is also being built)
-# Rendered length as "kind (gloss); ...": 138 words
-
-# Also off the menu (answer none for these parts): google-sheet, multi-window-work, push-ship.
