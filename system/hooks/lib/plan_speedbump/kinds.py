@@ -11,6 +11,7 @@ plan (a retitle or a repeated edit does not attach it again).
 
 Signals are kind-specific words only (no generic "daily", "archive", "delete"); a kind needs at least two distinct
 signals and more than any other kind. Unknown or mixed: nothing is added. The lists are build evidence, not canon."""
+import hashlib
 import json
 import os
 import re
@@ -132,29 +133,40 @@ def front_section(sop):
     return "\n".join(out).strip()
 
 
-def front(headings, plan_path, sop, stops, item=""):
-    """The method text for this write, given the phase headings it newly adds: the SOP front page the first time for a
-    plan file, then one check once per new phase with the stop list written out (stops() returns it; item is the live
-    paragraph or '', added to a first page that the length cap cut before reaching it). No method document named: nothing.
-    A named page that cannot be read gives a pointer line and is not recorded."""
+def front(headings, plan_path, sop, stops, item="", round_end=False):
+    """The method text for this write. The SOP front page goes to a plan file once per VERSION of its text; after that,
+    one check once per new phase (`headings`: the phase headings this write newly adds) or per write that ends a round
+    (`round_end`), with the stop list written out (stops() returns it; item is the live paragraph or '', added to a page
+    that the length cap cut before reaching it). headings None: the write adds no phase heading. No method document
+    named, missing or unreadable: nothing, and nothing recorded. A readable one with no front page gives a phase write a
+    pointer line, not recorded."""
     if not sop:
         return ""
+    try:
+        with open(sop, encoding="utf-8", errors="replace"):
+            pass
+    except OSError:
+        return ""
+    page = front_section(sop)
+    if not page:
+        if headings is None:
+            return ""
+        return "\n\nThe method's front page could not be read; plan by it from the SOP: %s" % sop
+    if item and item not in page:
+        page += "\n\n" + item
     seen = _seen()
     plan = "front::" + os.path.realpath(plan_path)
-    keys = [phase_key(plan, h) for h in headings if NUM.search(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
-    if plan not in seen:
-        page = front_section(sop)
-        if not page:
-            return "\n\nThe method's front page could not be read; plan by it from the SOP: %s" % sop
-        out, new = "\n\n" + FRONT_INTRO + "\n\n" + page, [plan] + keys
-        if item and item not in page:
-            out += "\n\n" + item
-    else:
-        new = [k for k in keys if k not in seen]
-        if not new:
-            return ""
+    version = "%s::page %s" % (plan, hashlib.sha256(page.encode("utf-8")).hexdigest()[:12])
+    keys = [phase_key(plan, h) for h in headings or [] if NUM.search(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
+    new = [k for k in keys if k not in seen]
+    if version not in seen:
+        out, new = "\n\n" + FRONT_INTRO + "\n\n" + page, new + [version]
+    elif new or round_end:
         out = "\n\n" + FRONT_LINE % stops()
-    _remember(seen.union(new))
+    else:
+        return ""
+    if new:
+        _remember(seen.union(new))
     return out
 
 

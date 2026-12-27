@@ -2,7 +2,9 @@
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
 Blocks on a counted stall (stall_check.py) with no stall brief, and on a new phase after a DATA line with no real result
-unless its heading says DATA RUN. Any error lets the write through."""
+unless its heading says DATA RUN. Any error lets the write through.
+A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the method's front page or its one-line check
+only: it never refuses, and asks for no kinds."""
 import collections
 import datetime
 import json
@@ -362,9 +364,10 @@ def self_made_stop(lines):
     return None
 
 
-def added_lines(before, after, under=()):
+def added_lines(before, after, under=(), records=False):
     """The lines of `after` that `before` does not hold, leaving out ``` fences and what is inside them.
-    Dated lines and lines in a record section are left out too; `under` is the headings `after` starts under."""
+    Dated lines are left out too, and lines in a record section unless `records`; `under` is the headings `after`
+    starts under."""
     old, found, fence, stack = collections.Counter(before.splitlines()), [], False, list(under)
     for line in after.splitlines():
         mark = line.lstrip().startswith(("```", "~~~"))
@@ -373,7 +376,7 @@ def added_lines(before, after, under=()):
             enter(stack, line)
         if old[line]:
             old[line] -= 1
-        elif not fence and not mark and not DATED.match(line) and not any(record for _, record in stack):
+        elif not fence and not mark and not DATED.match(line) and (records or not any(record for _, record in stack)):
             found.append(line)
     return found
 
@@ -382,9 +385,10 @@ HEREDOC = re.compile(r"^([^\n]*?<<-?[ \t]*([\"']?)(\w+)\2[^\n]*)\n(.*?)^[ \t]*\3
 PRINTED = re.compile(r"\b(?:echo|printf)\b((?:[ \t]+(?:'[^']*'|\"(?:\\.|[^\"\\])*\"|[^\s;&|<>'\"]+))+)")
 
 
-def bash_added(cmd, cwd):
+def bash_added(cmd, cwd, records=False):
     """(plan name, lines) the command pours into a plan by heredoc, echo or printf. Other ways of writing are
-    left alone: a sed or python command also carries the OLD text, which this write does not add."""
+    left alone: a sed or python command also carries the OLD text, which this write does not add.
+    With `records`, record sections count, and an overwrite adds only what the plan does not already hold."""
     names = named_plans(cmd, cwd)
     if not names:
         return None, []
@@ -396,9 +400,11 @@ def bash_added(cmd, cwd):
         quoted = [a or b for a, b in re.findall(r"'([^']*)'|\"((?:\\.|[^\"\\])*)\"", m.group(1))]
         pieces.append((m.group(0) + rest, "\n".join(quoted).replace("\\n", "\n")))
     for name in names:
-        end = open_sections(current(os.path.join(PLANS, name)))
+        text = current(os.path.join(PLANS, name))
+        end = open_sections(text)
         lines = [l for how, body in pieces if writes_to(assigns + how, name)
-                 for l in added_lines("", body, end if appends(how) else ())]
+                 for l in added_lines(text if records and not appends(how) else "", body,
+                                      end if appends(how) else (), records)]
         if lines:
             return name, lines
     return None, []
@@ -406,6 +412,39 @@ def bash_added(cmd, cwd):
 
 def appends(how):
     return bool(re.search(r">>|\btee\b[^;&|\n]*[ \t](?:-[A-Za-z]*a|--append)", how))
+
+
+# besides a new phase, what brings the method's front page back: a lab or round heading, or a line closing a round
+ROUND_HEADING = re.compile(r"^ {0,3}#{1,3}[ \t]+.*\b(?:LAB|LABORATORY|ROUND)\b", re.I)
+ROUND_END = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?(?:DATA|DONE LINES CLOSED) \((?![^\n]*:[*_]*[ \t]*<)")
+
+
+def round_plan(tool, ti, path, cwd):
+    """The plan this write adds a lab or round heading, or an end-of-round line, to; else None. Adds text only."""
+    try:
+        if tool == "Bash":
+            name, lines = bash_added(ti.get("command") or "", cwd, records=True)
+            path = os.path.join(PLANS, name) if name else None
+        elif path:
+            before = current(path)
+            lines = added_lines(before, proposed(tool, ti, before), records=True)
+        else:
+            return None
+        return path if any(ROUND_HEADING.match(l) or ROUND_END.match(l) for l in lines) else None
+    except Exception as e:
+        log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return None
+
+
+def front_text(headings, path, round_end):
+    """kinds.front for this write; '' on any error."""
+    try:
+        import kinds
+        sop = method_sop(N)
+        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end)
+    except Exception as e:
+        log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return ""
 
 
 def first_flag(call_id):
@@ -502,6 +541,8 @@ def main():
             plan = os.path.basename(path) if path and file_tool_adds_phase(tool, ti, path) else None
         else:
             plan = None
+        ended = round_plan(tool, ti, path, p.get("cwd"))
+        call = p.get("tool_use_id")
         flagged, stop_text = self_made_check(tool, ti, path, p.get("cwd"))
         if stop_text and not first_flag(p.get("tool_use_id")):
             stop_text = ""
@@ -511,11 +552,9 @@ def main():
             answer = stall_response(plan, path, after, (ti.get("command") or "") if tool == "Bash" else None)
             if "permissionDecision" not in answer:   # the method's front page (kinds.py); adds text only
                 try:
-                    import kinds
                     cmd = (ti.get("command") or "") if tool == "Bash" else None
-                    sop = method_sop(N)
-                    answer["additionalContext"] += kinds.front(new_phases(current(path), after, cmd), path, sop,
-                                                             lambda: stop_list(sop), stop_item(sop))
+                    ends = ended == path and first_flag(call and "front-%s" % call)
+                    answer["additionalContext"] += front_text(new_phases(current(path), after, cmd), path, ends)
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
             if "permissionDecision" not in answer:   # known-mistakes list for the build kind being planned (kinds.py)
@@ -537,13 +576,16 @@ def main():
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             extra = late_kinds(tool, ti, path, p.get("cwd"))[1]
-            text = "\n\n".join(t for t in (stop_text, extra.strip()) if t)
+            front = front_text(None, ended, True) if ended and first_flag(call and "front-%s" % call) else ""
+            text = "\n\n".join(t for t in (front.strip(), stop_text, extra.strip()) if t)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stop_text:
                     log(tool, "selfmade", flagged)
                 if extra:
                     log(tool, "kind", "late")
+                if front:
+                    log(tool, "front", "round")
     except Exception as e:
         log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 

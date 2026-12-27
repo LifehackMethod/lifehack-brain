@@ -159,7 +159,8 @@ sop("**1. Real thing.** " + "word " * 800, ITEM)
 check("a first page cut before item 7 still carries it", "STOP-MARK" in edit(plan("cut"), "## Phase 1: go")[1])
 check("...and the log holds no fallback so far", "fallback" not in log())
 sop("**1. Real thing.** name it.")
-t = edit(a, "## Phase 4: go")[1]
+edit(a, "## Phase 4: go")   # the changed page is sent again first
+t = edit(a, "## Phase 5: go")[1]
 check("item 7 missing: the fallback list is sent", LINE in t and FALLBACK in t)
 check("...and the fallback is logged", "stoplist\tfallback" in log())
 check("the flag uses the fallback too", FALLBACK in edit(plan("fb"), "wait for him")[1])

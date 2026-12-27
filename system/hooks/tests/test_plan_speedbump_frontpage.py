@@ -38,9 +38,9 @@ def plan(name, ledger=""):
     return path
 
 
-def hook(tool, **ti):
+def hook(tool, call_id=None, /, **ti):
     """(permissionDecision or None, text, exit code)"""
-    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps({"tool_name": tool, "cwd": T, "tool_input": ti}),
+    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps({"tool_name": tool, "cwd": T, "tool_input": ti, "tool_use_id": call_id}),
                        capture_output=True, text=True, env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json"))
     o = json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else {}
     return o.get("permissionDecision"), o.get("additionalContext", o.get("permissionDecisionReason", "")), r.returncode
@@ -93,13 +93,94 @@ d, t, rc = add(m, "## Phase 1: go")
 check("missing section -> pointer line, no block, exit 0", SOP in t and PAGE not in t and "SPEED BUMP" in t and d is None and rc == 0)
 os.remove(SOP)
 d, t, rc = add(m, "## Phase 2: go")
-check("missing SOP file -> pointer line, no block", SOP in t and d is None and rc == 0)
+check("missing SOP file -> nothing about it, no block", SOP not in t and PAGE not in t and LINE not in t and "SPEED BUMP" in t and d is None and rc == 0)
 sop("## Front page (read in full every time)\n\nMARK-BACK")
 check("the page arrives once the section is back", "MARK-BACK" in add(m, "## Phase 3: go")[1])
 x = plan("x", "DATA (Phase 1): none")
 d, t, rc = add(x, "## Phase 2: go")
 check("a refused write gets no page", d == "deny" and PAGE not in t)
 check("...and the page still comes on the allowed retry", PAGE in add(x, "## Phase 2: DATA RUN")[1])
+
+
+def seen():
+    return json.load(open(T + "/seen.json", encoding="utf-8")) if os.path.exists(T + "/seen.json") else []
+
+
+def put(path, text):
+    return add(path, text)[1]
+
+
+# a changed page is sent again, once
+sop("## Front page (read in full every time)\n\nVERSION-ONE")
+v = plan("ver")
+add(v, "## Phase 1: go")
+sop("## Front page (read in full every time)\n\nVERSION-TWO")
+t, u = put(v, "## Phase 2: go"), put(v, "## Phase 3: go")
+check("a changed page is re-sent once", PAGE in t and "VERSION-TWO" in t and LINE not in t and PAGE not in u and LINE in u)
+check("an unchanged page is not re-sent", PAGE not in put(v, "## Phase 4: go"))
+sop("## Front page (read in full every time)\n\nVERSION-ONE")
+check("text a plan already got is never sent to it again", PAGE not in put(v, "## Phase 5: go"))
+o = plan("oldmark")
+json.dump(["front::" + os.path.realpath(o)], open(T + "/seen.json", "w", encoding="utf-8"))
+t, u = put(o, "## Phase 1: go"), put(o, "## Phase 2: go")
+check("an old path-only mark gets the current page once", PAGE in t and PAGE not in u and LINE in u)
+
+# lab / round headings and end-of-round lines
+for i, head in enumerate(("## THE LABORATORY: three tries", "## LAB 2: again", "### Round 3", "# the lab")):
+    t, u = put(plan("lab%d" % i), head), put("%s/lab%d.plan.md" % (PLANS, i), head + " more")
+    check("heading brings the page, then the check: %s" % head, PAGE in t and "Name this phase" not in t and "SPEED BUMP" not in t
+          and PAGE not in u and u.count(LINE) == 1)
+for i, line in enumerate(("DATA (Phase 1): none", "- DONE LINES CLOSED (Phase 1): none", "**DATA (Round 2):** out.md",
+                          "1. **DONE LINES CLOSED (Phase 2): 1**")):
+    q = plan("end%d" % i, "## LEDGER\n")
+    t, u = put(q, line), put(q, line + " again")
+    check("end-of-round line brings the page, then the check: %s" % line, PAGE in t and PAGE not in u and u.count(LINE) == 1)
+q = plan("bashlab")
+t = hook("Bash", command="printf '\\n## LAB 1\\n' >> '%s'" % q)[1]
+u = hook("Bash", command="cat >> '%s' <<'E'\nDATA (Phase 1): none\nE" % q)[1]
+check("both triggers fire on Bash appends", PAGE in t and LINE in u and PAGE not in u)
+t = hook("Write", file_path=plan("wlab"), content="# t\n\n## LAB 1\nDATA (Phase 1): none\n## Round 2\n")[1]
+check("one delivery per tool call (Write)", t.count(PAGE) == 1 and LINE not in t)
+t = put("%s/wlab.plan.md" % PLANS, "## LAB 5\nDATA (Phase 2): none\n## Phase 2: DATA RUN, round 2")
+check("one check per tool call, with a phase heading too", t.count(LINE) == 1)
+
+# what must stay quiet: each plan is fresh, so any trigger would bring the page
+for i, text in enumerate(("## the label maker", "## background work", "## look around", "## collaborate", "#### Round 9",
+                          "a lab round in prose", "```\n## LAB 3\nDATA (Phase 1): none\n```",
+                          "- 2026-12-26 DATA (Phase 1): none, LAB ROUND", "DATA (Phase N): <result file> | none",
+                          "see DATA (Phase 1) above")):
+    check("quiet: %r" % text, put(plan("near%d" % i), text) == "")
+pre = plan("pre", "## LAB 1\nDATA (Phase 1): none\n")
+body = open(pre, encoding="utf-8").read()
+check("quiet: pre-existing text (Edit)", put(pre, "a note") == "")
+check("quiet: pre-existing text (Write)", hook("Write", file_path=pre, content=body + "more\n")[1] == "")
+check("quiet: pre-existing text (Bash overwrite)", hook("Bash", command="cat > '%s' <<'E'\n%smore\nE" % (pre, body))[1] == "")
+q = plan("twice")
+call = dict(command="echo 'DATA (Phase 1): none' >> '%s'" % q)
+first, second = hook("Bash", "toolu_9", **call)[1], hook("Bash", "toolu_9", **call)[1]
+check("the hook run twice on one call delivers once", PAGE in first and second == "")
+
+# nothing new can refuse a write
+NONE = "## LEDGER\nDATA (Phase 1): none\nDONE LINES CLOSED (Phase 1): none\nDONE LINES CLOSED (Phase 2): none\n"
+s = plan("stuck", NONE)
+d, t, rc = add(s, "## LAB 2: again")
+check("lab heading in a plan with two 'none' records: not refused, gets the page", d is None and PAGE in t and "STOP" not in t.split(PAGE)[0])
+d, t, rc = add(s, "DATA (Phase 2): none")
+check("DATA line there: not refused, gets the check", d is None and LINE in t)
+d, t, rc = add(s, "## Phase 3: more")
+check("a new Phase heading there is still refused, as before", d == "deny" and "STALL STOP" in t and PAGE not in t and LINE not in t)
+
+os.remove(SOP)
+before = seen()
+q = plan("gone")
+check("missing method document: lab heading and DATA line are silent",
+      put(q, "## LAB 1") == "" and put(q, "DATA (Phase 1): none") == "" and seen() == before)
+os.mkdir(SOP)
+check("unreadable method document: silent, nothing marked", put(q, "## Round 2") == "" and seen() == before)
+os.rmdir(SOP)
+sop("## Something else\n\nnothing")
+check("no front page section: a lab heading adds nothing", put(q, "## LAB 3") == "" and seen() == before)
+
 os.remove(POINTER)
 d, t, rc = add(plan("nopointer"), "## Phase 1: go")
 check("no method document named: reminder only, nothing about it", "SPEED BUMP" in t and PAGE not in t and "front page" not in t.lower() and rc == 0)
