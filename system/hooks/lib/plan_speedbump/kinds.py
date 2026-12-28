@@ -246,7 +246,7 @@ def _frames(text):
     while i < len(bare):
         m = heads[i]
         if not (m and FRAME_HEAD.search(title(i)) and not NOT_FRAME.search(title(i))
-                and not (HEAD.match(bare[i]) and NUM.search(bare[i]))):
+                and not NUM.match(title(i))):   # "FRAME v2: in force from Phase 2" is a frame; "Phase 2: done" is not
             i += 1
             continue
         end = end_of(i)

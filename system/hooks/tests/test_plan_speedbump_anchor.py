@@ -88,6 +88,7 @@ for i, (name, body) in enumerate((("a frame with no STATE", "## THE FRAME\n\n\"x
 for i, body in enumerate(("## Frame v2\n\n\"make it lighter\"\n\n## State\n\nthe open line\n\n",
                           "## This plan's desired outcome\n\n\"make it lighter\"\n\n**STATE**\nthe open line\n\n",
                           "### FRAME v2\n\n\"make it lighter\"\n\n### STATE (directly under the frame; updated every round)\n\nthe open line\n\n",
+                          "### FRAME v2: in force from Phase 2\n\n\"make it lighter\"\n\n### STATE (directly under the frame)\n\nthe open line\n\n",
                           "## DONE\n\n\"make it lighter\"\n\nSTATE: the open line\n\n",
                           "### THE PLAN'S FRAME\n\nold\n\n### THE FRAME'S WORDS AND STATE\n\n#### HIS WORDS\n\"make it lighter\"\n\n#### STATE\nthe open line\n\n")):
     check("frame and STATE shape %d -> echo" % i, edit(plan_file("shape%d" % i, body), DATA), echoes)
