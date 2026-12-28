@@ -14,8 +14,9 @@
 #      and the STATE block under it (newest words first,
 #      then the rest of STATE, then the frame) with the check that fits the moment or, with none, asks once per plan per day for them. A write
 #      that changes or removes existing text in the newest words or the frame gets a note. Text only.
-#      All one call adds stays under 9,500 characters; over it, the frame is cut first, then the front page, the lists,
-#      the rest of STATE, and the newest words last (their oldest end).
+#      All one call adds stays under 9,500 characters; over it, the frame is cut first, then the lists,
+#      the rest of STATE, the front page, and the newest words last (their oldest end). A front page that was cut is
+#      not recorded as shown: it goes out whole with the next plan write that has room.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Refuses the

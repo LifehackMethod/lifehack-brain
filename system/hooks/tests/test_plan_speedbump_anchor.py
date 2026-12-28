@@ -197,8 +197,8 @@ BIG = BIG.replace("a cheaper recipe.", "a cheaper recipe.\n" + "frame " * 600)
 KINDS_LINE = "Kinds: " + ", ".join(sorted(f[:-3] for f in os.listdir(LIB + "/lists") if f.endswith(".md"))[:3])
 big = edit(plan_file("f2a", BIG), "## Phase 2: next\n\n" + KINDS_LINE)
 check("fix 2: front page, lists and a long frame together stay under 9500 characters", big, lambda o: bool(o) and 8000 < len(o) <= 9500)
-check("fix 2: the STATE block and every newest word survive", big,
-      lambda o: all("item %03d" % i in o for i in range(30)) and "latest ask" in o and "STATE-TAIL" in o and "frame frame" not in o)
+check("fix 2: every newest word survives", big,
+      lambda o: all("item %03d" % i in o for i in range(30)) and "latest ask" in o and "frame frame" not in o)
 check("fix 2: the speed bump's own lines are not cut", big, lambda o: "SPEED BUMP (f2a.plan.md)" in o and "(cut here; read the rest in " in o)
 many = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(150))
 huge = edit(plan_file("f2b", LISTED.replace('- 01-02: "first ask"\n', many)), HANDOFF)
@@ -208,6 +208,37 @@ check("fix 2: words too long by themselves lose the OLDEST first", huge,
 line = edit(plan_file("f2c", ONE_LINE.replace('01-02 "first ask"', '01-02 "oldest ' + "ask " * 3000 + '"')), HANDOFF)
 check("fix 2: the same for words on one line", line,
       lambda o: bool(o) and len(o) <= 9500 and "latest ask" in o and "oldest" not in o and "His newest words" in o)
+
+# the cut order, and a method page that had to be cut is still owed
+def method(words):
+    open(NOTES + "/sop.md", "w", encoding="utf-8").write("## Front page (read in full every time)\n\n"
+                                                         + "methodword " * words + "PAGE-END\n\n---\n")
+
+
+method(600)   # 6,600 characters: fits once the frame and the lists give way
+MID = LISTED.replace("a cheaper recipe.", "a cheaper recipe.\n" + "frame " * 600).replace("nothing.", "change " * 100 + "STATE-TAIL")
+p = plan_file("f4", MID)
+o = edit(p, "## Phase 2: next\n\n" + KINDS_LINE)
+check("cut order: frame and lists give way; STATE, the method page and newest words stay whole", o,
+      lambda o: bool(o) and len(o) <= 9500 and "frame frame" not in o and "STATE-TAIL" in o
+      and "PAGE-END" in o and "latest ask" in o)
+check("...and the lists, not the page, were cut", o, lambda o: o.rstrip().endswith("/lists)"))
+check("a whole page is recorded: an ordinary edit does not send it again", change(p, "Text.", "Text one."), lambda o: not o or "PAGE-END" not in o)
+method(1300)   # 14,300 characters: cannot go out whole
+p = plan_file("f5", MID)
+o = edit(p, "## Phase 2: next")
+check("a page over the limit is cut, after the rest of STATE", o,
+      lambda o: bool(o) and len(o) <= 9500 and "THE METHOD'S FRONT PAGE" in o and "PAGE-END" not in o and "STATE-TAIL" not in o and "latest ask" in o)
+check("...and is not recorded as shown: the next phase sends it again", edit(p, "## Phase 3: more"),
+      lambda o: bool(o) and "THE METHOD'S FRONT PAGE" in o)
+method(700)
+p = plan_file("f6", LISTED.replace('- 01-02: "first ask"\n', items))
+o = edit(p, "## Phase 2: next")
+check("newest words crowd the page out: it is cut", o, lambda o: bool(o) and "PAGE-END" not in o and "item 029" in o)
+check("...a read of the plan does not send it", hook("Bash", command="grep x '%s'" % p), lambda o: o is None)
+check("...the next ordinary plan edit sends it whole", change(p, "Text.", "Text one."),
+      lambda o: bool(o) and "PAGE-END" in o and len(o) <= 9500)
+check("...and only that once", change(p, "Text one.", "Text two."), lambda o: not o or "PAGE-END" not in o)
 os.remove(NOTES + "/config/method-sop.md")
 
 # fix 3: the note fires for his newest words and the frame, not for status

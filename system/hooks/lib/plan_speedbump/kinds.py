@@ -168,13 +168,15 @@ def front_section(sop):
     return "\n".join(out).strip()
 
 
-def front(headings, plan_path, sop, stops, item="", round_end=False):
+def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None, pending_only=False):
     """The method text for this write. The SOP front page goes to a plan file once per VERSION of its text; after that,
     one check once per new phase (`headings`: the phase headings this write newly adds) or per write that ends a round
     (`round_end`), with the stop list written out (stops() returns it; item is the live paragraph or '', added to a page
     that the length cap cut before reaching it). headings None: the write adds no phase heading. No method document
     named, missing or unreadable: nothing, and nothing recorded. A readable one with no front page gives a phase write a
-    pointer line, not recorded."""
+    pointer line, not recorded.
+    marks: a list that takes what would be recorded, for settle() once the text is known to have gone out whole; None
+    records at once. pending_only: only the whole page, and only if an earlier call had to cut this version of it."""
     if not sop:
         return ""
     try:
@@ -194,15 +196,27 @@ def front(headings, plan_path, sop, stops, item="", round_end=False):
     version = "%s::page %s" % (plan, hashlib.sha256(page.encode("utf-8")).hexdigest()[:12])
     keys = [phase_key(plan, h) for h in headings or [] if NUM.search(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
     new = [k for k in keys if k not in seen]
+    if pending_only and (version in seen or "pending::" + version not in seen):
+        return ""
     if version not in seen:
         out, new = "\n\n" + FRONT_INTRO + "\n\n" + page, new + [version]
     elif new or round_end:
         out = "\n\n" + FRONT_LINE % stops()
     else:
         return ""
-    if new:
+    if marks is not None:
+        marks += new
+    elif new:
         _remember(seen.union(new))
     return out
+
+
+def settle(marks, whole):
+    """Record front()'s marks when its text went out whole. When it was cut, the page stays unshown and is noted as
+    owed, so the next plan write with room sends it."""
+    add = marks if whole else ["pending::" + m for m in marks if "::page " in m]
+    if add:
+        _remember(_seen().union(add))
 
 
 FRAME_HEAD = re.compile(r"\b(?:FRAME|DESIRED OUTCOMES?|DONE)\b", re.I)
@@ -218,7 +232,7 @@ ANCHOR_ECHO = "THE ANCHOR (his words; does this still answer it?)"
 FRAME_CAP = 1500    # characters of the frame echoed; the STATE block is cut only for the whole hook's limit (LIMIT)
 LIMIT = 9500        # characters of all the text one call adds; Claude Code's own limit is about 10,000
 # what is cut first when a call's text is over LIMIT (lowest first); NEVER is not cut
-NEVER, CUT_FRAME, CUT_FRONT, CUT_KINDS, CUT_STATE, CUT_WORDS = 0, 1, 2, 3, 4, 5
+NEVER, CUT_FRAME, CUT_KINDS, CUT_STATE, CUT_FRONT, CUT_WORDS = 0, 1, 2, 3, 4, 5
 # the label of the person's newest words inside a STATE block, and where the next item of that block starts
 WORDS_LABEL = re.compile(r"^[ \t]*(?:(?:[-*+]|#{1,6})[ \t]+)?(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:(?:his|her|their|the)[ \t]+)?newest words\b", re.I)
 NEXT_ITEM = re.compile(r"^(?:(?:[-*+][ \t]+)?(?:\*\*|__)| {0,3}#{1,6}[ \t])")

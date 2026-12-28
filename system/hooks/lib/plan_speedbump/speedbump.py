@@ -686,15 +686,25 @@ def joined(before, anchor, after):
     return "\n\n".join(t.strip() for t, _, _ in before + anchor + after if t.strip())
 
 
-def front_text(headings, path, round_end):
+def front_text(headings, path, round_end, marks, pending_only=False):
     """kinds.front for this write; '' on any error."""
     try:
         import kinds
         sop = method_sop(N)
-        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end)
+        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end, marks, pending_only)
     except Exception as e:
         log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
+
+
+def settle(marks, front, text):
+    """Tell kinds.py whether the front-page text is in `text` whole; on any error nothing is recorded."""
+    try:
+        import kinds
+        if front.strip():
+            kinds.settle(marks, front.strip() in text)
+    except Exception as e:
+        log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 
 
 def first_flag(call_id):
@@ -804,6 +814,7 @@ def main():
         if stop_text and not first_flag(p.get("tool_use_id")):
             stop_text = ""
         lists = os.path.join(HERE, "lists")
+        marks = []   # what the front page records, only once it has gone out whole
         if plan:
             if tool != "Bash":
                 after = proposed(tool, ti, current(path))
@@ -814,7 +825,7 @@ def main():
                 try:   # the method's front page (kinds.py); adds text only
                     cmd = (ti.get("command") or "") if tool == "Bash" else None
                     ends = ended == path and first_flag(call and "front-%s" % call)
-                    front = front_text(new_phases(current(path), after, cmd), path, ends)
+                    front = front_text(new_phases(current(path), after, cmd), path, ends, marks)
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
                 # known-mistakes list for the build kind being planned (kinds.py)
@@ -831,14 +842,24 @@ def main():
                 answer["additionalContext"] = joined([], anchor, [
                     (answer["additionalContext"], "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
                     (extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
+                settle(marks, front, answer["additionalContext"])
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call)
-            front = front_text(None, ended, True) if ended and first_flag(call and "front-%s" % call) else ""
+            front = front_text(None, ended, True, marks) if ended and first_flag(call and "front-%s" % call) else ""
+            if not ended:   # a front page an earlier call had to cut goes out with the next plan write
+                try:
+                    write = anchor_write(tool, ti, path, p.get("cwd"))
+                    owed = front_text(None, write[0], False, marks, True) if write else ""
+                    if owed and first_flag(call and "front-%s" % call):
+                        front = owed
+                except Exception as e:
+                    log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
             anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
             text = joined([], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
                                        (extra, "CUT_KINDS", lists)])
+            settle(marks, front, text)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stop_text:
@@ -846,7 +867,7 @@ def main():
                 if extra:
                     log(tool, "kind", "late")
                 if front:
-                    log(tool, "front", "round")
+                    log(tool, "front", "round" if ended else "owed")
                 if anchor:
                     log(tool, "anchor")
     except Exception as e:
