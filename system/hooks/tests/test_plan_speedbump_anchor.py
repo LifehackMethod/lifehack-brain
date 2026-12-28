@@ -239,6 +239,16 @@ check("...a read of the plan does not send it", hook("Bash", command="grep x '%s
 check("...the next ordinary plan edit sends it whole", change(p, "Text.", "Text one."),
       lambda o: bool(o) and "PAGE-END" in o and len(o) <= 9500)
 check("...and only that once", change(p, "Text one.", "Text two."), lambda o: not o or "PAGE-END" not in o)
+# a 1,550-word page (about 5.5 characters a word, as the real one) beside a newest-words line the size of a real one
+open(NOTES + "/sop.md", "w", encoding="utf-8").write("## Front page (read in full every time)\n\n"
+                                                     + "page page page method " * 386 + "PAGE-END\n\n---\n")
+REAL = '- **His newest words (verbatim, dated, append-only):** ' + "; ".join('01-0%d "%s"' % (i, "an ask " * 13) for i in range(1, 6))
+p = plan_file("f7", ONE_LINE.replace(LINE_WORDS, REAL))
+o = edit(p, "## Phase 2: next\n\n" + KINDS_LINE)
+check("a 1,550-word page and a real newest-words line: under 9500, the words whole, the lists cut first", o,
+      lambda o: bool(o) and len(o) <= 9500 and REAL in o and "[HIGH]" not in o and "/lists)" in o)
+check("...the page is under the word cap, so it can go out whole, at once or with the next edit",
+      o if "PAGE-END" in o else change(p, "Text.", "Text one."), lambda o: bool(o) and "PAGE-END" in o and len(o) <= 9500)
 os.remove(NOTES + "/config/method-sop.md")
 
 # fix 3: the note fires for his newest words and the frame, not for status

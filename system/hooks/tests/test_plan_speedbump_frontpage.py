@@ -83,11 +83,11 @@ check("another plan gets its own page (Bash)", PAGE in t)
 sop("## Front page (read in full every time)\n\nMARK-TWO edited.")
 t = hook("Write", file_path=plan("c"), content="# t\n\n## Phase 1: go\n")[1]
 check("SOP edits flow through (read live; Write tool)", "MARK-TWO" in t and "MARK-ONE" not in t)
-sop("## Front page (read in full every time)\n\n" + "\n".join(["word " * 50] * 50))
+sop("## Front page (read in full every time)\n\n" + "\n".join(["a " * 50] * 50))   # short words: under the character limit, over the word cap
 t = add(plan("long"), "## Phase 1: go")[1]
 t = t.split("Name this phase's build kinds")[0]   # the kinds ask follows the page and is not part of it
 t = t[t.index("SPEED BUMP"):]   # the frame/STATE ask comes first and is not part of it either
-check("a long page is cut near 1400 words", "cut here" in t and 1350 < len(t.split()) < 1500)
+check("a long page is cut near 1560 words", "cut here" in t and 1600 < len(t.split()) < 1710)
 sop("## Something else\n\nnothing")
 m = plan("m")
 d, t, rc = add(m, "## Phase 1: go")

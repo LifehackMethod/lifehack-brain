@@ -146,7 +146,7 @@ FRONT_HEAD = "## Front page (read in full every time)"
 FRONT_INTRO = ("THE METHOD'S FRONT PAGE. Plan this job by it: name the real thing, the mode, "
                "the rounds and what earns the next round.")
 FRONT_LINE = "Front page check: does this phase produce the real thing itself, in a round that earned its spend? %s"
-FRONT_CAP = 1400   # words
+FRONT_CAP = 1560   # words
 
 
 def front_section(sop):
