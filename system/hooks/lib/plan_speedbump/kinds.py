@@ -235,6 +235,9 @@ def _frames(text):
     bare = unfenced(text).split("\n")
     heads = [MD_HEAD.match(l.rstrip("\r")) for l in bare]
 
+    def title(j):   # without bracketed notes: "STATE (directly under the frame)" is not a frame heading
+        return re.sub(r"\([^)]*\)?", "", heads[j].group(2))
+
     def end_of(i):   # up to the next heading of the same or a higher level
         level = len(heads[i].group(1))
         return next((j for j in range(i + 1, len(bare)) if heads[j] and len(heads[j].group(1)) <= level), len(bare))
@@ -242,14 +245,14 @@ def _frames(text):
     out, i = [], 0
     while i < len(bare):
         m = heads[i]
-        if not (m and FRAME_HEAD.search(m.group(2)) and not NOT_FRAME.search(m.group(2))
+        if not (m and FRAME_HEAD.search(title(i)) and not NOT_FRAME.search(title(i))
                 and not (HEAD.match(bare[i]) and NUM.search(bare[i]))):
             i += 1
             continue
         end = end_of(i)
         frame, state = lines[i:end], []
         for j in range(i + 1, end):
-            if heads[j] and STATE_HEAD.search(heads[j].group(2)):
+            if heads[j] and STATE_HEAD.search(title(j)):
                 stop = min(end_of(j), end)
             elif STATE_LINE.match(bare[j]):
                 stop = next((k for k in range(j + 1, end) if heads[k]), end)
@@ -257,7 +260,7 @@ def _frames(text):
                 continue
             frame, state = lines[i:j] + lines[stop:end], lines[j:stop]
             break
-        if not state and end < len(bare) and STATE_HEAD.search(heads[end].group(2)) and not FRAME_HEAD.search(heads[end].group(2)):
+        if not state and end < len(bare) and STATE_HEAD.search(title(end)) and not FRAME_HEAD.search(title(end)):
             state = lines[end:end_of(end)]
         out.append((frame, state))
         i = end
