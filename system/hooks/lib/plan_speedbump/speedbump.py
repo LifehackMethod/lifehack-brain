@@ -649,13 +649,13 @@ def anchor_write(tool, ti, path, cwd):
 
 
 def anchor_text(tool, ti, path, cwd, call_id):
-    """The anchor text (kinds.py) for this write: a note when it changes or removes one of his earlier lines, and the
-    echo or ask when it adds a phase, a lab, round or tests heading, a DATA line or a hand-off heading; '' for any
+    """The anchor parts (kinds.py, for fit) for this write: a note when it changes or removes one of his earlier lines, and the
+    echo or ask when it adds a phase, a lab, round or tests heading, a DATA line or a hand-off heading; [] for any
     other write and on any error. Adds text only, once per tool call."""
     try:
         write = anchor_write(tool, ti, path, cwd)
         if not write:
-            return ""
+            return []
         path, after, lines, edited = write
         import kinds
         before = current(path)
@@ -666,12 +666,24 @@ def anchor_text(tool, ti, path, cwd, call_id):
                 if any(r.match(l) for l in lines for r in found)]
         changed = kinds.anchor_changed(before, edited)
         if not (phase or when or changed) or (call_id and not first_flag("anchor-%s" % call_id)):
-            return ""
-        echo = kinds.anchor(after, path, when) if phase or when else ""
-        return "\n\n".join(t for t in (changed, echo) if t)
+            return []
+        echo = kinds.anchor(after, path, when) if phase or when else []
+        return ([(changed, kinds.NEVER, path)] if changed else []) + echo
     except Exception as e:
         log("anchor", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
-    return ""
+    return []
+
+
+def joined(before, anchor, after):
+    """All the text this call adds, in order, within the hook's limit (kinds.fit). `before` and `after` are
+    (text, cut rank name, pointer) around the anchor parts; on any error, the texts as they are."""
+    try:
+        import kinds
+        ranked = lambda parts: [(t, getattr(kinds, r), p) for t, r, p in parts]
+        return kinds.fit(ranked(before) + anchor + ranked(after))
+    except Exception as e:
+        log("fit", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return "\n\n".join(t.strip() for t, _, _ in before + anchor + after if t.strip())
 
 
 def front_text(headings, path, round_end):
@@ -791,38 +803,42 @@ def main():
         flagged, stop_text = self_made_check(tool, ti, path, p.get("cwd"))
         if stop_text and not first_flag(p.get("tool_use_id")):
             stop_text = ""
+        lists = os.path.join(HERE, "lists")
         if plan:
             if tool != "Bash":
                 after = proposed(tool, ti, current(path))
             answer = stall_response(plan, path, after, (ti.get("command") or "") if tool == "Bash" else None)
-            if "permissionDecision" not in answer:   # the method's front page (kinds.py); adds text only
-                try:
+            if "permissionDecision" not in answer:   # a refusal carries nothing more
+                front = extra = stop = ""
+                anchor = []
+                try:   # the method's front page (kinds.py); adds text only
                     cmd = (ti.get("command") or "") if tool == "Bash" else None
                     ends = ended == path and first_flag(call and "front-%s" % call)
-                    answer["additionalContext"] += front_text(new_phases(current(path), after, cmd), path, ends)
+                    front = front_text(new_phases(current(path), after, cmd), path, ends)
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
-            if "permissionDecision" not in answer:   # known-mistakes list for the build kind being planned (kinds.py)
+                # known-mistakes list for the build kind being planned (kinds.py)
                 extra = kinds_text(tool, ti, path, p.get("cwd"), True, call)
                 if extra:
-                    answer["additionalContext"] += extra
                     got = re.search(r"build kind \(([^)]*)\)", extra)
                     log(tool, "kind", got.group(1) if got else "asked")
-            if stop_text and "permissionDecision" not in answer:   # a stop the plan wrote for itself
-                answer["additionalContext"] += "\n\n" + stop_text
-                log(tool, "selfmade", flagged)
-            if "permissionDecision" not in answer:   # the plan's frame and STATE (kinds.py); first, so length cannot bury it
-                anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
+                if stop_text:   # a stop the plan wrote for itself
+                    stop = stop_text
+                    log(tool, "selfmade", flagged)
+                anchor = anchor_text(tool, ti, path, p.get("cwd"), call)   # first, so length cannot bury it
                 if anchor:
-                    answer["additionalContext"] = anchor + "\n\n" + answer["additionalContext"]
                     log(tool, "anchor")
+                answer["additionalContext"] = joined([], anchor, [
+                    (answer["additionalContext"], "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
+                    (extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call)
             front = front_text(None, ended, True) if ended and first_flag(call and "front-%s" % call) else ""
             anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
-            text = "\n\n".join(t for t in (anchor, front.strip(), stop_text, extra.strip()) if t)
+            text = joined([], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
+                                       (extra, "CUT_KINDS", lists)])
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stop_text:

@@ -11,9 +11,11 @@
 #      cleanup-migration phase is still recognised by its words.
 #      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval.
 #      A new phase, LAB / ROUND heading, DATA line or HAND-OFF heading also echoes the plan's frame (FRAME / DESIRED OUTCOME / DONE)
-#      and the STATE block under it (capped
-#      at 250 words) with the check that fits the moment or, with none, asks once per plan per day for them. A write
-#      that changes or removes one of the person's quoted lines in the frame gets a note. Text only.
+#      and the STATE block under it (newest words first,
+#      then the rest of STATE, then the frame) with the check that fits the moment or, with none, asks once per plan per day for them. A write
+#      that changes or removes existing text in the newest words or the frame gets a note. Text only.
+#      All one call adds stays under 9,500 characters; over it, the frame is cut first, then the front page, the lists,
+#      the rest of STATE, and the newest words last (their oldest end).
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Refuses the

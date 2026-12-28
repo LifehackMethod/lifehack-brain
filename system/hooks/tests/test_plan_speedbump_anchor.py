@@ -92,9 +92,6 @@ for i, body in enumerate(("## Frame v2\n\n\"make it lighter\"\n\n## State\n\nthe
                           "## DONE\n\n\"make it lighter\"\n\nSTATE: the open line\n\n",
                           "### THE PLAN'S FRAME\n\nold\n\n### THE FRAME'S WORDS AND STATE\n\n#### HIS WORDS\n\"make it lighter\"\n\n#### STATE\nthe open line\n\n")):
     check("frame and STATE shape %d -> echo" % i, edit(plan_file("shape%d" % i, body), DATA), echoes)
-long = "## FRAME\n\n" + " ".join("w%d" % i for i in range(600)) + "\n\n### STATE\n\n" + " ".join("s%d" % i for i in range(600)) + "\n\n"
-check("a long frame and STATE share the 250 words", edit(plan_file("long", long), DATA),
-      lambda o: "w122" in o and "w123" not in o and "s122" in o and "s123" not in o and o.count("(cut here; read the rest in ") == 2)
 check("the echo stops at the next heading", edit(plan_file("stop", ANCHOR + "## Elsewhere\n\nsecret-line\n\n"), DATA),
       lambda o: echoes(o) and "secret-line" not in o)
 check("Write tool adding frame, STATE and a phase -> echo",
@@ -164,6 +161,73 @@ check("python replace of his line -> named",
 check("Bash append -> no note", hook("Bash", command="echo 'a note' >> '%s'" % plan_file("a10", HIS)), silent)
 check("the note never blocks", raw_edit(plan_file("a11", HIS), "make it lighter", "x"),
       lambda r: r[0] == 0 and CHANGED in r[1] and "permissionDecision" not in r[1])
+
+# ── shaped like real plans (their headings and labels, invented words) ──
+PREAMBLE = "**Status: LOCKED.** Written for this plan.\n**Confirmation:** his yes: YES, his words: \"locked. go\"\n\n"
+LINE_WORDS = '- **His newest words (verbatim, dated, append-only):** 01-02 "first ask"; 01-03 "latest ask"'
+ONE_LINE = ("## THIS PLAN'S DESIRED OUTCOME (approved)\n\nThe job reaches real use.\n\n"
+            "### STATE (the middle layer under the frame; the frame above is his)\n- **Current question:** does it hold?\n"
+            + LINE_WORDS + "\n- **Open lines:** real use.\n\n## DONE (yes or no)\n\n"
+            "1. He approved it in his words: \"lead on\". **NOT YET.**\n\n## DONE PHASE: THE FIRST CUT\n\n"
+            "Ended on \"good enough\". PARKED.\n\n")
+LISTED = ("### THE PLAN'S FRAME (the only canon)\n\n" + PREAMBLE + "**Desired outcome:** a cheaper recipe.\n\n"
+          "### STATE (directly under the frame)\n\n**(1) The current question (one line):**\nWhich order is cheapest?\n\n"
+          "**(2) His newest words that bear on the current work (verbatim, dated; only ever added to):**\n"
+          "- 01-02: \"first ask\"\n- 01-03: \"latest ask\"\n\n**(3) What changed:** nothing.\n\n")
+
+
+def order(*marks):
+    return lambda o: bool(o) and all(m in o for m in marks) and [o.index(m) for m in marks] == sorted(o.index(m) for m in marks)
+
+
+# fix 1: the echo leads with his newest words and STATE, not the frame's preamble
+check("fix 1, one-line words: they lead, then STATE, then the frame",
+      edit(plan_file("f1a", ONE_LINE), HANDOFF), order(ECHO, "latest ask", "### STATE", "Open lines", "The job reaches real use"))
+check("fix 1, listed words: they lead, then STATE, then the frame's preamble",
+      edit(plan_file("f1b", LISTED), HANDOFF), order(ECHO, "latest ask", "Which order is cheapest", "What changed", "Status: LOCKED"))
+
+# fix 2: everything one call adds stays under the hook's limit
+os.makedirs(NOTES + "/config")
+open(NOTES + "/config/method-sop.md", "w", encoding="utf-8").write("sop.md\n")
+open(NOTES + "/sop.md", "w", encoding="utf-8").write("## Front page (read in full every time)\n\n"
+                                                     + "methodword " * 1300 + "\n\n---\n")
+items = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(30))
+BIG = LISTED.replace('- 01-02: "first ask"\n', items).replace("nothing.", "nothing.\n" + "change " * 200 + "STATE-TAIL")
+BIG = BIG.replace("a cheaper recipe.", "a cheaper recipe.\n" + "frame " * 600)
+KINDS_LINE = "Kinds: " + ", ".join(sorted(f[:-3] for f in os.listdir(LIB + "/lists") if f.endswith(".md"))[:3])
+big = edit(plan_file("f2a", BIG), "## Phase 2: next\n\n" + KINDS_LINE)
+check("fix 2: front page, lists and a long frame together stay under 9500 characters", big, lambda o: bool(o) and 8000 < len(o) <= 9500)
+check("fix 2: the STATE block and every newest word survive", big,
+      lambda o: all("item %03d" % i in o for i in range(30)) and "latest ask" in o and "STATE-TAIL" in o and "frame frame" not in o)
+check("fix 2: the speed bump's own lines are not cut", big, lambda o: "SPEED BUMP (f2a.plan.md)" in o and "(cut here; read the rest in " in o)
+many = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(150))
+huge = edit(plan_file("f2b", LISTED.replace('- 01-02: "first ask"\n', many)), HANDOFF)
+check("fix 2: words too long by themselves lose the OLDEST first", huge,
+      lambda o: bool(o) and len(o) <= 9500 and "latest ask" in o and "item 149" in o and "item 000" not in o
+      and "His newest words" in o)
+line = edit(plan_file("f2c", ONE_LINE.replace('01-02 "first ask"', '01-02 "oldest ' + "ask " * 3000 + '"')), HANDOFF)
+check("fix 2: the same for words on one line", line,
+      lambda o: bool(o) and len(o) <= 9500 and "latest ask" in o and "oldest" not in o and "His newest words" in o)
+os.remove(NOTES + "/config/method-sop.md")
+
+# fix 3: the note fires for his newest words and the frame, not for status
+for i, (name, old, new) in enumerate((
+        ("a done line marked", "**NOT YET.**", "**YES** (01-04)."),
+        ("a finished phase's status", "PARKED.", "CLOSED."),
+        ("the current question rewritten", "does it hold?", "does it last?"),
+        ("open lines rewritten", "**Open lines:** real use.", "**Open lines:** none."),
+        ("a new quote added to the newest words", '"latest ask"', '"latest ask"; 01-04 "newer ask"'),
+        ("text added to the frame", "The job reaches real use.", "The job reaches real use.\n\nAnd stays used."))):
+    check("fix 3: %s -> no note" % name, change(plan_file("f3q%d" % i, ONE_LINE), old, new), silent)
+check("fix 3: a newest-words item added to a list -> no note",
+      change(plan_file("f3q", LISTED), '- 01-03: "latest ask"', '- 01-03: "latest ask"\n- 01-04: "newer ask"'), silent)
+for i, (name, plan, old, new, gone) in enumerate((
+        ("a newest word changed", ONE_LINE, '"latest ask"', '"softer ask"', "latest ask"),
+        ("the newest words line removed", ONE_LINE, LINE_WORDS + "\n", "", "latest ask"),
+        ("a listed newest word removed", LISTED, '- 01-02: "first ask"\n', "", "first ask"),
+        ("unquoted frame text changed", ONE_LINE, "reaches real use", "reaches a demo", "reaches real use"),
+        ("his quote in a done list changed", ONE_LINE, '"lead on"', '"carry on"', "lead on"))):
+    check("fix 3: %s -> named" % name, change(plan_file("f3n%d" % i, plan), old, new), noted(gone))
 
 fails = 0
 for name, out, ok in cases:

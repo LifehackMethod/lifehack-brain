@@ -215,7 +215,14 @@ ANCHOR_ASK = ("This plan has no frame with a STATE block under it. In the plan's
               "in one line, naming the line it serves; what changed since and why, plus open lines. A hand-off points here "
               "instead of summarising his ask.")
 ANCHOR_ECHO = "THE ANCHOR (his words; does this still answer it?)"
-ANCHOR_CAP = 250   # words, shared by the frame and its STATE block
+FRAME_CAP = 1500    # characters of the frame echoed; the STATE block is cut only for the whole hook's limit (LIMIT)
+LIMIT = 9500        # characters of all the text one call adds; Claude Code's own limit is about 10,000
+# what is cut first when a call's text is over LIMIT (lowest first); NEVER is not cut
+NEVER, CUT_FRAME, CUT_FRONT, CUT_KINDS, CUT_STATE, CUT_WORDS = 0, 1, 2, 3, 4, 5
+# the label of the person's newest words inside a STATE block, and where the next item of that block starts
+WORDS_LABEL = re.compile(r"^[ \t]*(?:(?:[-*+]|#{1,6})[ \t]+)?(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:(?:his|her|their|the)[ \t]+)?newest words\b", re.I)
+NEXT_ITEM = re.compile(r"^(?:(?:[-*+][ \t]+)?(?:\*\*|__)| {0,3}#{1,6}[ \t])")
+QUOTED = re.compile(r'"[^"\n]+"|\u201c[^\u201d\n]+\u201d')
 # the condition that applies at this moment, sent with the echo
 ANCHOR_WHEN = {
     "handoff": ("Hand-off: restate the current question from his verbatim words first, then compare with the one-line "
@@ -267,41 +274,88 @@ def _frames(text):
     return out
 
 
-def _capped(text, cap, path):
-    words = list(re.finditer(r"\S+", text))
-    if len(words) <= cap:
+def cut(text, room, path, newest=False):
+    """`text` in at most `room` characters, with a pointer to `path` for the rest. The end is cut at a line or word
+    break; with `newest`, the label and the END are kept, because new words are added at the end."""
+    if len(text) <= room:
         return text
-    return "%s\n(cut here; read the rest in %s)" % (text[:words[cap - 1].end()], path)
+    note = "(cut here; read the rest in %s)" % path
+    room -= len(note) + 1
+    if not newest:
+        kept = text[:max(room, 0)]
+        at = max(kept.rfind("\n"), kept.rfind(" "))
+        return (kept[:at].rstrip() + "\n" + note) if at > 0 else note
+    label = text[:text.find(":", 0, 200) + 1] or text.split("\n", 1)[0][:200]
+    room -= len(label) + 1
+    if room <= 0:
+        return label + "\n" + note
+    tail = text[-room:]
+    at = min((i for i in (tail.find("\n"), tail.find(" ")) if i >= 0), default=-1)
+    return "%s\n%s\n%s" % (label, note, tail[at + 1:].strip())
 
 
-def anchor_section(text, path=""):
-    """The frame and the STATE block under it (the last frame that has one), capped at ANCHOR_CAP words between them,
-    or '' when the plan has no frame with a STATE block."""
+def split_words(state):
+    """(the newest-words item of a STATE block, the block without it); ('', the block) when it has none."""
+    for i, line in enumerate(state):
+        if WORDS_LABEL.match(line):
+            end = next((j for j in range(i + 1, len(state)) if NEXT_ITEM.match(state[j])), len(state))
+            return "\n".join(state[i:end]).strip(), "\n".join(state[:i] + state[end:]).strip()
+    return "", "\n".join(state).strip()
+
+
+def anchor_parts(text, path=""):
+    """[(text, cut rank, pointer)] for the frame that has a STATE block (the last one), in the order shown: the newest
+    words, the rest of the STATE block, then the frame. [] when the plan has no frame with a STATE block."""
     found = [(f, s) for f, s in _frames(text) if s]
     if not found:
-        return ""
-    frame, state = ("\n".join(part).strip() for part in found[-1])
-    half = ANCHOR_CAP // 2
-    first = max(half, ANCHOR_CAP - len(state.split()))
-    used = min(len(frame.split()), first)
-    return _capped(frame, first, path) + "\n\n" + _capped(state, ANCHOR_CAP - used, path)
+        return []
+    frame, state = found[-1]
+    words, rest = split_words(state)
+    parts = [(words, CUT_WORDS, path), (rest, CUT_STATE, path),
+             (cut("\n".join(frame).strip(), FRAME_CAP, path), CUT_FRAME, path)]
+    return [p for p in parts if p[0]]
 
 
-def earlier_quotes(text):
-    """His lines in the plan's frames (STATE blocks left out): every '>' line and every line holding a quote."""
-    found = []
-    for frame, _ in _frames(text):
+def fit(parts, limit=LIMIT):
+    """The parts joined by blank lines, at most `limit` characters: cut in rank order, the lowest first."""
+    parts = [(t.strip(), r, p) for t, r, p in parts if t and t.strip()]
+    for i in sorted((i for i, p in enumerate(parts) if p[1] != NEVER), key=lambda i: parts[i][1]):
+        over = len("\n\n".join(p[0] for p in parts)) - limit
+        if over <= 0:
+            break
+        text, rank, path = parts[i]
+        parts[i] = (cut(text, len(text) - over, path, rank == CUT_WORDS), rank, path)
+    return "\n\n".join(p[0] for p in parts)[:limit]
+
+
+def earlier_text(text):
+    """(his newest words, the frame, his quotes elsewhere) as lines that may only be added to. The frame that has a
+    STATE block is held whole; other frame headings (a done list, a finished phase) get only their quoted words held,
+    so marking status there is free."""
+    frames = _frames(text)
+    words, whole, quotes = [], [], []
+    for frame, state in frames:
+        words += split_words(state)[0].split("\n")
         for line in frame[1:]:
-            s = line.strip()
-            if s.startswith(">") and s.strip("> ") or re.search(r'"[^"]+"|\u201c[^\u201d]+\u201d', s):
-                found.append(s)
-    return found
+            s = line.strip().lstrip("> ")
+            if not re.search(r"\w", s):
+                continue
+            if state:
+                whole.append(s)
+            elif line.strip().startswith(">"):
+                quotes.append(s)
+            else:
+                quotes += QUOTED.findall(s)
+    return [w.strip() for w in words if re.search(r"\w", w)], whole, quotes
 
 
 def anchor_changed(before, after):
-    """The note naming his earlier frame lines that the plan's frames no longer hold word for word, or ''."""
-    now = "\n".join("\n".join(frame) for frame, _ in _frames(after))
-    gone = [q for q in earlier_quotes(before) if q.lstrip("> ") not in now]
+    """The note naming the text of his newest words or frame that `after` no longer holds word for word, or ''."""
+    frames = _frames(after)
+    words_now = "\n".join(split_words(state)[0] for _, state in frames)
+    now = "\n".join("\n".join(frame) for frame, _ in frames)
+    words, whole, quotes = earlier_text(before)
+    gone = [w for w in words if w not in words_now] + [q for q in whole + quotes if q not in now]
     if not gone:
         return ""
     named = "; ".join("\u00ab%s\u00bb" % q[:160] for q in gone[:3])
@@ -309,18 +363,18 @@ def anchor_changed(before, after):
 
 
 def anchor(text, plan_path, when=()):
-    """For a write that moves the plan on (the caller decides that): `text`, the plan as the write leaves it, has a
-    frame with a STATE block: both, echoed, then the conditions named in `when`. It has not: the ask, once per plan per
-    day."""
-    section = anchor_section(text, plan_path)
-    if section:
-        return "\n\n".join(["%s\n\n%s" % (ANCHOR_ECHO, section)] + [ANCHOR_WHEN[w] for w in when])
+    """For a write that moves the plan on (the caller decides that), as parts for fit(): `text`, the plan as the write
+    leaves it, has a frame with a STATE block: both, echoed, then the conditions named in `when`. It has not: the ask,
+    once per plan per day."""
+    parts = anchor_parts(text, plan_path)
+    if parts:
+        return [(ANCHOR_ECHO, NEVER, plan_path)] + parts + [(ANCHOR_WHEN[w], NEVER, plan_path) for w in when]
     seen = _seen()
     key = "anchor::%s::%s" % (os.path.realpath(plan_path), datetime.date.today().isoformat())
     if key in seen:
-        return ""
+        return []
     _remember(seen | {key})
-    return ANCHOR_ASK
+    return [(ANCHOR_ASK, NEVER, plan_path)]
 
 
 MAX_KINDS = 3
