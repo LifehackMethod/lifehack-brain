@@ -11,6 +11,7 @@ plan (a retitle or a repeated edit does not attach it again).
 
 Signals are kind-specific words only (no generic "daily", "archive", "delete"); a kind needs at least two distinct
 signals and more than any other kind. Unknown or mixed: nothing is added. The lists are build evidence, not canon."""
+import datetime
 import hashlib
 import json
 import os
@@ -202,6 +203,82 @@ def front(headings, plan_path, sop, stops, item="", round_end=False):
     if new:
         _remember(seen.union(new))
     return out
+
+
+ANCHOR_HEAD = re.compile(r"^ {0,3}(#{1,6})[ \t]+.*\bANCHOR\b", re.I)
+ANCHOR_ASK = ("This plan has no ANCHOR AND STATE section. Add one at the top: his words for this job, verbatim and dated "
+              "(append-only); the current question in one line, naming the line it serves; what changed since and why, plus "
+              "open lines. A hand-off points here instead of summarising his ask.")
+ANCHOR_ECHO = "THE ANCHOR (his words; does this still answer it?)"
+ANCHOR_CAP = 250   # words
+# the condition that applies at this moment, sent with the echo
+ANCHOR_WHEN = {
+    "handoff": ("Hand-off: restate the current question from his verbatim words first, then compare with the one-line "
+                "question and the change entries; a gap with no change entry is a drift flag."),
+    "tests": ("New tests or round: every item names the anchor line it answers; an idea is dropped only after a run, "
+              "never on a prediction."),
+    "data": "DATA line: report against every anchor target, including those that didn't move.",
+}
+ANCHOR_CHANGED = "An earlier line of his in the anchor was changed or removed: %s; his words are append-only."
+
+
+def earlier_quotes(section):
+    """His lines in an anchor section: every '>' line, and lines holding a quote in its first part (before the first
+    sub-heading or the current-question line, which may be rewritten)."""
+    found, first = [], True
+    for i, line in enumerate(section.split("\n")):
+        s = line.strip()
+        if i and (s.startswith("#") or re.match(r"(?i)[-*_ ]*(?:\([a-z]\)[ *_]*)?(?:the )?current question", s)):
+            first = False
+        if i and (s.startswith(">") and s.strip("> ") or first and re.search(r'"[^"]+"|\u201c[^\u201d]+\u201d', s)):
+            found.append(s)
+    return found
+
+
+def anchor_changed(before, after):
+    """The note naming his earlier anchor lines that `after` no longer holds word for word, or ''."""
+    now = anchor_section(after)
+    gone = [q for q in earlier_quotes(anchor_section(before)) if q.lstrip("> ") not in now]
+    if not gone:
+        return ""
+    named = "; ".join("\u00ab%s\u00bb" % q[:160] for q in gone[:3])
+    return ANCHOR_CHANGED % (named + (" and %d more" % (len(gone) - 3) if len(gone) > 3 else ""))
+
+
+def anchor_section(text):
+    """The first section whose heading says ANCHOR (heading line and body), or ''. A phase heading is not one, and
+    fenced examples are left out."""
+    lines = (text or "").split("\n")
+    bare = unfenced(text).split("\n")
+    for i, line in enumerate(bare):
+        m = ANCHOR_HEAD.match(line)
+        if not m or HEAD.match(line) and NUM.search(line):
+            continue
+        end = i + 1
+        while end < len(bare):   # up to the next heading of the same or a higher level
+            n = re.match(r" {0,3}(#{1,6})[ \t]", bare[end])
+            if n and len(n.group(1)) <= len(m.group(1)):
+                break
+            end += 1
+        return "\n".join(lines[i:end]).strip()
+    return ""
+
+
+def anchor(text, plan_path, when=()):
+    """For a write that moves the plan on (the caller decides that): `text`, the plan as the write leaves it, has an
+    anchor section: that section, echoed, capped at ANCHOR_CAP words, then the conditions named in `when`. It has none: the ask, once per plan per day."""
+    section = anchor_section(text)
+    if section:
+        words = list(re.finditer(r"\S+", section))
+        if len(words) > ANCHOR_CAP:
+            section = "%s\n(cut here; read the rest in %s)" % (section[:words[ANCHOR_CAP - 1].end()], plan_path)
+        return "\n\n".join(["%s\n\n%s" % (ANCHOR_ECHO, section)] + [ANCHOR_WHEN[w] for w in when])
+    seen = _seen()
+    key = "anchor::%s::%s" % (os.path.realpath(plan_path), datetime.date.today().isoformat())
+    if key in seen:
+        return ""
+    _remember(seen | {key})
+    return ANCHOR_ASK
 
 
 MAX_KINDS = 3

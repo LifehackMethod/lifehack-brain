@@ -86,6 +86,7 @@ check("SOP edits flow through (read live; Write tool)", "MARK-TWO" in t and "MAR
 sop("## Front page (read in full every time)\n\n" + "\n".join(["word " * 50] * 50))
 t = add(plan("long"), "## Phase 1: go")[1]
 t = t.split("Name this phase's build kinds")[0]   # the kinds ask follows the page and is not part of it
+t = t[t.index("SPEED BUMP"):]   # the ANCHOR ask comes first and is not part of it either
 check("a long page is cut near 1400 words", "cut here" in t and 1350 < len(t.split()) < 1500)
 sop("## Something else\n\nnothing")
 m = plan("m")
@@ -217,8 +218,9 @@ for i, (name, body) in enumerate((("two bullet fences", "- ```\n  x\n  ```\n\nLA
     check("lab heading seen with %s" % name, PAGE in put(plan("fence%d" % i), body.replace("LAB", "## LAB 1")))
 
 os.remove(SOP)
-before = seen()
 q = plan("gone")
+put(q, "DATA (Phase 0): none")   # spends this plan's once-a-day ANCHOR ask, which is not the front page's text
+before = seen()
 check("missing method document: lab heading and DATA line are silent",
       put(q, "## LAB 1") == "" and put(q, "DATA (Phase 1): none") == "" and seen() == before)
 os.mkdir(SOP)

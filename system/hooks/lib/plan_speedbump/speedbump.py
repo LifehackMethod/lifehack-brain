@@ -4,7 +4,10 @@ Also speaks, without blocking, when a plan write adds a stop for the person that
 Blocks on a counted stall (stall_check.py) with no stall brief, and on a new phase after a DATA line with no real result
 unless its heading says DATA RUN. Any error lets the write through.
 A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the method's front page or its one-line check
-only: it never refuses, and asks for no kinds."""
+only: it never refuses, and asks for no kinds.
+A new phase, lab or round heading, DATA line or hand-off heading also echoes the plan's ANCHOR section, or asks for
+one (once per plan per day). A write that changes or removes one of the person's lines in that section is noted.
+All of it is text only."""
 import collections
 import datetime
 import json
@@ -590,6 +593,87 @@ def round_plan(tool, ti, path, cwd):
     return None
 
 
+# besides a phase or a lab or round heading, what brings the anchor: a DATA line or a hand-off heading
+DATA_ADDED = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?DATA \((?![^\n]*:[*_]*[ \t]*<)")
+HANDOFF_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\bHAND[- ]?OFF\b", re.I)
+
+
+TESTS_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\b(?:TESTS|TEST LIST)\b", re.I)
+
+
+def bash_edited(cmd, before, name, parts):
+    """The plan as a Bash command leaves it, as far as it can be read: a heredoc that overwrites it, or a python
+    replace with both strings written out. Otherwise unchanged."""
+    after = before
+    for m in HEREDOC.finditer(cmd):
+        how = m.group(1)
+        if "python" not in how and writes_to(how, name) and not appends(how):
+            after = m.group(4) + "\n"
+    old = None
+    for code in (parts[1] if parts and not parts[2] else []):
+        for text, searched in script_strings(code, False):
+            if searched:
+                old = text
+            elif old:
+                after, old = after.replace(old, text, 1), None
+    return after
+
+
+def anchor_write(tool, ti, path, cwd):
+    """(plan path, the plan to find the anchor in, lines the write adds, the plan as edited), or None when it writes
+    no plan. For a Bash command the first text is the edited plan plus any added line it lacks."""
+    if tool == "Bash":
+        cmd = ti.get("command") or ""
+        name, lines = bash_added(cmd, cwd, records=True)
+        parts = None if name else script_parts(cmd, cwd)
+        if parts:
+            name = parts[0][0]
+        if not name:
+            found = named_plans(cmd, cwd)
+            name = found[0] if found and writes_to(cmd, found[0]) else None
+        if not name:
+            return None
+        path = os.path.join(PLANS, name)
+        before = current(path)
+        if parts:
+            lines = [l for code in parts[1] for text, searched in script_strings(code, parts[2]) if not searched
+                     for l in added_lines("", text, records=True) if l.strip() and l.strip() not in before]
+        edited = bash_edited(cmd, before, name, parts)
+        held = set(edited.split("\n"))
+        return path, edited.rstrip("\n") + "\n" + "\n".join(l for l in lines if l not in held) + "\n", lines, edited
+    if not path:
+        return None
+    before = current(path)
+    after = proposed(tool, ti, before)
+    return path, after, added_lines(before, after, records=True), after
+
+
+def anchor_text(tool, ti, path, cwd, call_id):
+    """The anchor text (kinds.py) for this write: a note when it changes or removes one of his earlier lines, and the
+    echo or ask when it adds a phase, a lab, round or tests heading, a DATA line or a hand-off heading; '' for any
+    other write and on any error. Adds text only, once per tool call."""
+    try:
+        write = anchor_write(tool, ti, path, cwd)
+        if not write:
+            return ""
+        path, after, lines, edited = write
+        import kinds
+        before = current(path)
+        known = {kinds.phase_key(path, h) for h, _ in kinds.new_sections(before, "")}
+        phase = any(kinds.phase_key(path, h) not in known for h, _ in kinds.new_sections("\n".join(lines), ""))
+        when = [w for w, found in (("handoff", (HANDOFF_HEADING,)), ("tests", (ROUND_HEADING, TESTS_HEADING)),
+                                   ("data", (DATA_ADDED,)))
+                if any(r.match(l) for l in lines for r in found)]
+        changed = kinds.anchor_changed(before, edited)
+        if not (phase or when or changed) or (call_id and not first_flag("anchor-%s" % call_id)):
+            return ""
+        echo = kinds.anchor(after, path, when) if phase or when else ""
+        return "\n\n".join(t for t in (changed, echo) if t)
+    except Exception as e:
+        log("anchor", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return ""
+
+
 def front_text(headings, path, round_end):
     """kinds.front for this write; '' on any error."""
     try:
@@ -727,12 +811,18 @@ def main():
             if stop_text and "permissionDecision" not in answer:   # a stop the plan wrote for itself
                 answer["additionalContext"] += "\n\n" + stop_text
                 log(tool, "selfmade", flagged)
+            if "permissionDecision" not in answer:   # the plan's anchor (kinds.py); first, so length cannot bury it
+                anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
+                if anchor:
+                    answer["additionalContext"] = anchor + "\n\n" + answer["additionalContext"]
+                    log(tool, "anchor")
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call)
             front = front_text(None, ended, True) if ended and first_flag(call and "front-%s" % call) else ""
-            text = "\n\n".join(t for t in (front.strip(), stop_text, extra.strip()) if t)
+            anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
+            text = "\n\n".join(t for t in (anchor, front.strip(), stop_text, extra.strip()) if t)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stop_text:
@@ -741,6 +831,8 @@ def main():
                     log(tool, "kind", "late")
                 if front:
                     log(tool, "front", "round")
+                if anchor:
+                    log(tool, "anchor")
     except Exception as e:
         log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 
