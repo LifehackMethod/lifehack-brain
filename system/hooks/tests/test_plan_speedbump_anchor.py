@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Both-ways tests of the anchor ask and echo, through the real hook: speedbump.sh on temp plans.
+"""Both-ways tests of the frame + STATE ask, echo and append-only note, through the real hook: speedbump.sh on temp plans.
 Usage: test_plan_speedbump_anchor.py [speedbump.py to test; default the one beside this file]"""
 import json, os, re, shutil, subprocess, sys, tempfile
 
@@ -35,8 +35,8 @@ def edit(path, body):
     return hook("Edit", file_path=path, old_string="END", new_string=body + "\nEND")
 
 
-ASK, ECHO = "This plan has no ANCHOR AND STATE section", "THE ANCHOR (his words; does this still answer it?)"
-ANCHOR = "## THE ANCHOR AND THE STATE\n\n2026-12-28: \"make it lighter\"\n\n### Open lines\n\nthe open line\n\n"
+ASK, ECHO = "This plan has no frame with a STATE block under it", "THE ANCHOR (his words; does this still answer it?)"
+ANCHOR = "## THE PLAN'S FRAME\n\n2026-12-28: \"make it lighter\"\n\n### STATE\n\nthe open line\n\n"
 DATA = "DATA (Phase 1): none"
 HANDOFF = "### HAND-OFF 2026-12-28 (to a fresh window)"
 
@@ -79,13 +79,23 @@ for name, body in (("ordinary text", "a note about the work"), ("a plain heading
 check("a retitled phase is not a new phase",
       hook("Edit", file_path=plan_file("re", ANCHOR), old_string="## Phase 1: start", new_string="## Phase 1: begin"), quiet)
 check("non-plan file -> nothing", edit(NOTPLAN, DATA), lambda o: o is None)
-check("a fenced ANCHOR heading is only an example -> ask", edit(plan_file("fen", "```\n## ANCHOR\n```\n\n"), DATA), asks)
-long = "## ANCHOR\n\n" + " ".join("w%d" % i for i in range(600)) + "\n\n"
-check("a long anchor is cut at 250 words", edit(plan_file("long", long), DATA),
-      lambda o: "w247" in o and "w248" not in o and "(cut here; read the rest in " in o)
-check("the section stops at the next heading", edit(plan_file("stop", ANCHOR + "## Elsewhere\n\nsecret-line\n\n"), DATA),
+check("a fenced frame is only an example -> ask", edit(plan_file("fen", "```\n## FRAME\n### STATE\n```\n\n"), DATA), asks)
+for i, (name, body) in enumerate((("a frame with no STATE", "## THE FRAME\n\n\"x\"\n\n"), ("a STATE with no frame", "## STATE\n\nx\n\n"),
+                                   ("a STATE further off", "## FRAME\n\n\"x\"\n\n## Notes\n\n## STATE\n\ny\n\n"),
+                                   ("an old ANCHOR heading alone", "## THE ANCHOR\n\n\"x\"\n\n"),
+                                   ("a phase heading saying done", "## Phase 0: done\n\n### STATE\n\ny\n\n"))):
+    check("%s -> ask" % name, edit(plan_file("miss%d" % i, body), DATA), asks)
+for i, body in enumerate(("## Frame v2\n\n\"make it lighter\"\n\n## State\n\nthe open line\n\n",
+                          "## This plan's desired outcome\n\n\"make it lighter\"\n\n**STATE**\nthe open line\n\n",
+                          "## DONE\n\n\"make it lighter\"\n\nSTATE: the open line\n\n",
+                          "### THE PLAN'S FRAME\n\nold\n\n### THE FRAME'S WORDS AND STATE\n\n#### HIS WORDS\n\"make it lighter\"\n\n#### STATE\nthe open line\n\n")):
+    check("frame and STATE shape %d -> echo" % i, edit(plan_file("shape%d" % i, body), DATA), echoes)
+long = "## FRAME\n\n" + " ".join("w%d" % i for i in range(600)) + "\n\n### STATE\n\n" + " ".join("s%d" % i for i in range(600)) + "\n\n"
+check("a long frame and STATE share the 250 words", edit(plan_file("long", long), DATA),
+      lambda o: "w122" in o and "w123" not in o and "s122" in o and "s123" not in o and o.count("(cut here; read the rest in ") == 2)
+check("the echo stops at the next heading", edit(plan_file("stop", ANCHOR + "## Elsewhere\n\nsecret-line\n\n"), DATA),
       lambda o: echoes(o) and "secret-line" not in o)
-check("Write tool adding the anchor and a phase -> echo of the new section",
+check("Write tool adding frame, STATE and a phase -> echo",
       hook("Write", file_path=PLANS + "/w.plan.md", content="# t\n\n" + ANCHOR + "## Phase 1: go\n"), echoes)
 check("Bash heredoc DATA line -> echo", hook("Bash", command="cat >> '%s' <<'E'\n%s\nE" % (plan_file("bh", ANCHOR), DATA)), echoes)
 check("Bash echo HAND-OFF heading, no anchor -> ask", hook("Bash", command="echo '%s' >> '%s'" % (HANDOFF, plan_file("be"))), asks)
@@ -110,7 +120,7 @@ def raw(path, body):
 
 
 for name, path in (("ask", plan_file("nb1")), ("echo", plan_file("nb2", ANCHOR))):
-    check("never blocks (%s)" % name, raw(path, DATA), lambda r: r[0] == 0 and "permissionDecision" not in r[1] and "ANCHOR" in r[1])
+    check("never blocks (%s)" % name, raw(path, DATA), lambda r: r[0] == 0 and "permissionDecision" not in r[1] and ("ANCHOR" in r[1] or "STATE block" in r[1]))
 blocked = plan_file("deny", ANCHOR + "DATA (Phase 1): none\n\n")
 check("a write the data rule refuses carries no anchor text", raw(blocked, "## Phase 2: next"),
       lambda r: "deny" in r[1] and ECHO not in r[1])
@@ -125,8 +135,8 @@ check("no anchor: the ask carries no condition", edit(plan_file("cn"), DATA),
       lambda o: asks(o) and not any(v in o for v in WHEN.values()))
 
 CHANGED = "An earlier line of his in the anchor was changed or removed"
-HIS = ('## THE ANCHOR AND THE STATE\n\n> make it lighter\n\n2026-12-28: "never guess"\n\n'
-       'Current question: does "this one" hold?\n\n')
+HIS = ('## DESIRED OUTCOME\n\n> make it lighter\n\n2026-12-28: "never guess"\n\n'
+       '### STATE\n\nCurrent question: does "this one" hold?\n\n')
 noted = lambda line: lambda o: bool(o) and CHANGED in o and line in o and "append-only" in o
 silent = lambda o: not o or CHANGED not in o
 
@@ -137,16 +147,14 @@ def change(path, old, new):
 
 check("a '>' line changed -> named", change(plan_file("a1", HIS), "make it lighter", "make it heavier"), noted("make it lighter"))
 check("a quoted line removed -> named", change(plan_file("a2", HIS), '2026-12-28: "never guess"\n', ""), noted("never guess"))
-check("the whole section removed -> named", change(plan_file("a3", HIS), HIS, ""), noted("make it lighter"))
+check("the whole frame removed -> named", change(plan_file("a3", HIS), HIS, ""), noted("make it lighter"))
 check("a new line of his appended -> no note", change(plan_file("a4", HIS), "> make it lighter", "> make it lighter\n> and smaller"), silent)
-check("the current question rewritten -> no note", change(plan_file("a5", HIS), 'does "this one" hold?', 'does "that one" hold?'), silent)
-BOLD = HIS.replace('Current question: does', '**(b) THE CURRENT QUESTION:** does')
-check("a '**(b) THE CURRENT QUESTION' line rewritten -> no note", change(plan_file("a12", BOLD), 'does "this one" hold?', 'does "that one" hold?'), silent)
-check("an edit outside the anchor -> nothing", change(plan_file("a6", HIS), "Text.", "Other."), quiet)
+check("the STATE block rewritten -> no note", change(plan_file("a5", HIS), 'does "this one" hold?', 'does "that one" hold?'), silent)
+check("an edit outside the frame -> nothing", change(plan_file("a6", HIS), "Text.", "Other."), quiet)
 p = plan_file("a7", HIS)
 check("Write tool dropping a line -> named",
       hook("Write", file_path=p, content=open(p, encoding="utf-8").read().replace("> make it lighter\n", "")), noted("make it lighter"))
-check("Bash heredoc overwrite dropping the anchor -> named",
+check("Bash heredoc overwrite dropping the frame -> named",
       hook("Bash", command="cat > '%s' <<'E'\n# t\n\nnew text\nE" % plan_file("a8", HIS)), noted("make it lighter"))
 check("python replace of his line -> named",
       hook("Bash", command="python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\ns=open(p).read()\n"

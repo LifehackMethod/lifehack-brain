@@ -10,9 +10,10 @@
 #      words per write and per phase, the rest at the next edit. With no line it is asked once per phase (the whole menu once per plan), and a scheduled-job or
 #      cleanup-migration phase is still recognised by its words.
 #      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval.
-#      A new phase, LAB / ROUND heading, DATA line or HAND-OFF heading also echoes the plan's ANCHOR section (capped
-#      at 250 words) with the check that fits the moment or, with none, asks once per plan per day for one. A write that
-#      changes or removes one of the person's earlier lines in that section gets a note. Text only.
+#      A new phase, LAB / ROUND heading, DATA line or HAND-OFF heading also echoes the plan's frame (FRAME / DESIRED OUTCOME / DONE)
+#      and the STATE block under it (capped
+#      at 250 words) with the check that fits the moment or, with none, asks once per plan per day for them. A write
+#      that changes or removes one of the person's quoted lines in the frame gets a note. Text only.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Refuses the

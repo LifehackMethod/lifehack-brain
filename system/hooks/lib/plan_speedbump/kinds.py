@@ -205,12 +205,17 @@ def front(headings, plan_path, sop, stops, item="", round_end=False):
     return out
 
 
-ANCHOR_HEAD = re.compile(r"^ {0,3}(#{1,6})[ \t]+.*\bANCHOR\b", re.I)
-ANCHOR_ASK = ("This plan has no ANCHOR AND STATE section. Add one at the top: his words for this job, verbatim and dated "
-              "(append-only); the current question in one line, naming the line it serves; what changed since and why, plus "
-              "open lines. A hand-off points here instead of summarising his ask.")
+FRAME_HEAD = re.compile(r"\b(?:FRAME|DESIRED OUTCOMES?|DONE)\b", re.I)
+NOT_FRAME = re.compile(r"\b(?:LAB|LABORATORY|ROUND|HAND[- ]?OFF)\b", re.I)
+STATE_HEAD = re.compile(r"\bSTATE\b", re.I)
+STATE_LINE = re.compile(r"[ \t]*(?:\*\*(?:THE )?STATE\b|(?:THE )?STATE[ \t]*[:(])")
+MD_HEAD = re.compile(r" {0,3}(#{1,6})[ \t]+(.*)$")
+ANCHOR_ASK = ("This plan has no frame with a STATE block under it. In the plan's frame (FRAME / DESIRED OUTCOME / DONE: "
+              "his words, verbatim and dated, append-only), add a short STATE block directly under it: the current question "
+              "in one line, naming the line it serves; what changed since and why, plus open lines. A hand-off points here "
+              "instead of summarising his ask.")
 ANCHOR_ECHO = "THE ANCHOR (his words; does this still answer it?)"
-ANCHOR_CAP = 250   # words
+ANCHOR_CAP = 250   # words, shared by the frame and its STATE block
 # the condition that applies at this moment, sent with the echo
 ANCHOR_WHEN = {
     "handoff": ("Hand-off: restate the current question from his verbatim words first, then compare with the one-line "
@@ -222,56 +227,90 @@ ANCHOR_WHEN = {
 ANCHOR_CHANGED = "An earlier line of his in the anchor was changed or removed: %s; his words are append-only."
 
 
-def earlier_quotes(section):
-    """His lines in an anchor section: every '>' line, and lines holding a quote in its first part (before the first
-    sub-heading or the current-question line, which may be rewritten)."""
-    found, first = [], True
-    for i, line in enumerate(section.split("\n")):
-        s = line.strip()
-        if i and (s.startswith("#") or re.match(r"(?i)[-*_ ]*(?:\([a-z]\)[ *_]*)?(?:the )?current question", s)):
-            first = False
-        if i and (s.startswith(">") and s.strip("> ") or first and re.search(r'"[^"]+"|\u201c[^\u201d]+\u201d', s)):
-            found.append(s)
+def _frames(text):
+    """[(frame lines, STATE block lines or [])] for each outermost frame section. A frame heading says FRAME, DESIRED
+    OUTCOME or DONE (a phase, lab, round or hand-off heading is not one). Its STATE block is a STATE heading or line
+    inside it, or the STATE heading right after it. Fenced examples are left out."""
+    lines = (text or "").split("\n")
+    bare = unfenced(text).split("\n")
+    heads = [MD_HEAD.match(l.rstrip("\r")) for l in bare]
+
+    def end_of(i):   # up to the next heading of the same or a higher level
+        level = len(heads[i].group(1))
+        return next((j for j in range(i + 1, len(bare)) if heads[j] and len(heads[j].group(1)) <= level), len(bare))
+
+    out, i = [], 0
+    while i < len(bare):
+        m = heads[i]
+        if not (m and FRAME_HEAD.search(m.group(2)) and not NOT_FRAME.search(m.group(2))
+                and not (HEAD.match(bare[i]) and NUM.search(bare[i]))):
+            i += 1
+            continue
+        end = end_of(i)
+        frame, state = lines[i:end], []
+        for j in range(i + 1, end):
+            if heads[j] and STATE_HEAD.search(heads[j].group(2)):
+                stop = min(end_of(j), end)
+            elif STATE_LINE.match(bare[j]):
+                stop = next((k for k in range(j + 1, end) if heads[k]), end)
+            else:
+                continue
+            frame, state = lines[i:j] + lines[stop:end], lines[j:stop]
+            break
+        if not state and end < len(bare) and STATE_HEAD.search(heads[end].group(2)) and not FRAME_HEAD.search(heads[end].group(2)):
+            state = lines[end:end_of(end)]
+        out.append((frame, state))
+        i = end
+    return out
+
+
+def _capped(text, cap, path):
+    words = list(re.finditer(r"\S+", text))
+    if len(words) <= cap:
+        return text
+    return "%s\n(cut here; read the rest in %s)" % (text[:words[cap - 1].end()], path)
+
+
+def anchor_section(text, path=""):
+    """The frame and the STATE block under it (the last frame that has one), capped at ANCHOR_CAP words between them,
+    or '' when the plan has no frame with a STATE block."""
+    found = [(f, s) for f, s in _frames(text) if s]
+    if not found:
+        return ""
+    frame, state = ("\n".join(part).strip() for part in found[-1])
+    half = ANCHOR_CAP // 2
+    first = max(half, ANCHOR_CAP - len(state.split()))
+    used = min(len(frame.split()), first)
+    return _capped(frame, first, path) + "\n\n" + _capped(state, ANCHOR_CAP - used, path)
+
+
+def earlier_quotes(text):
+    """His lines in the plan's frames (STATE blocks left out): every '>' line and every line holding a quote."""
+    found = []
+    for frame, _ in _frames(text):
+        for line in frame[1:]:
+            s = line.strip()
+            if s.startswith(">") and s.strip("> ") or re.search(r'"[^"]+"|\u201c[^\u201d]+\u201d', s):
+                found.append(s)
     return found
 
 
 def anchor_changed(before, after):
-    """The note naming his earlier anchor lines that `after` no longer holds word for word, or ''."""
-    now = anchor_section(after)
-    gone = [q for q in earlier_quotes(anchor_section(before)) if q.lstrip("> ") not in now]
+    """The note naming his earlier frame lines that the plan's frames no longer hold word for word, or ''."""
+    now = "\n".join("\n".join(frame) for frame, _ in _frames(after))
+    gone = [q for q in earlier_quotes(before) if q.lstrip("> ") not in now]
     if not gone:
         return ""
     named = "; ".join("\u00ab%s\u00bb" % q[:160] for q in gone[:3])
     return ANCHOR_CHANGED % (named + (" and %d more" % (len(gone) - 3) if len(gone) > 3 else ""))
 
 
-def anchor_section(text):
-    """The first section whose heading says ANCHOR (heading line and body), or ''. A phase heading is not one, and
-    fenced examples are left out."""
-    lines = (text or "").split("\n")
-    bare = unfenced(text).split("\n")
-    for i, line in enumerate(bare):
-        m = ANCHOR_HEAD.match(line)
-        if not m or HEAD.match(line) and NUM.search(line):
-            continue
-        end = i + 1
-        while end < len(bare):   # up to the next heading of the same or a higher level
-            n = re.match(r" {0,3}(#{1,6})[ \t]", bare[end])
-            if n and len(n.group(1)) <= len(m.group(1)):
-                break
-            end += 1
-        return "\n".join(lines[i:end]).strip()
-    return ""
-
-
 def anchor(text, plan_path, when=()):
-    """For a write that moves the plan on (the caller decides that): `text`, the plan as the write leaves it, has an
-    anchor section: that section, echoed, capped at ANCHOR_CAP words, then the conditions named in `when`. It has none: the ask, once per plan per day."""
-    section = anchor_section(text)
+    """For a write that moves the plan on (the caller decides that): `text`, the plan as the write leaves it, has a
+    frame with a STATE block: both, echoed, then the conditions named in `when`. It has not: the ask, once per plan per
+    day."""
+    section = anchor_section(text, plan_path)
     if section:
-        words = list(re.finditer(r"\S+", section))
-        if len(words) > ANCHOR_CAP:
-            section = "%s\n(cut here; read the rest in %s)" % (section[:words[ANCHOR_CAP - 1].end()], plan_path)
         return "\n\n".join(["%s\n\n%s" % (ANCHOR_ECHO, section)] + [ANCHOR_WHEN[w] for w in when])
     seen = _seen()
     key = "anchor::%s::%s" % (os.path.realpath(plan_path), datetime.date.today().isoformat())

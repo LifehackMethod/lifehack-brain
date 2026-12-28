@@ -5,8 +5,8 @@ Blocks on a counted stall (stall_check.py) with no stall brief, and on a new pha
 unless its heading says DATA RUN. Any error lets the write through.
 A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the method's front page or its one-line check
 only: it never refuses, and asks for no kinds.
-A new phase, lab or round heading, DATA line or hand-off heading also echoes the plan's ANCHOR section, or asks for
-one (once per plan per day). A write that changes or removes one of the person's lines in that section is noted.
+A new phase, lab or round heading, DATA line or hand-off heading also echoes the plan's frame and STATE block, or asks for
+them (once per plan per day). A write that changes or removes one of the person's quoted lines in the frame is noted.
 All of it is text only."""
 import collections
 import datetime
@@ -811,7 +811,7 @@ def main():
             if stop_text and "permissionDecision" not in answer:   # a stop the plan wrote for itself
                 answer["additionalContext"] += "\n\n" + stop_text
                 log(tool, "selfmade", flagged)
-            if "permissionDecision" not in answer:   # the plan's anchor (kinds.py); first, so length cannot bury it
+            if "permissionDecision" not in answer:   # the plan's frame and STATE (kinds.py); first, so length cannot bury it
                 anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
                 if anchor:
                     answer["additionalContext"] = anchor + "\n\n" + answer["additionalContext"]
