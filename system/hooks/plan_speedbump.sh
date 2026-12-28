@@ -15,9 +15,10 @@
 #      and the STATE block under it (newest words first,
 #      then the rest of STATE, then the frame) with the lines that fit the moment or, with none, asks once per plan per day for them. A write
 #      that changes or removes existing text in the newest words or the frame gets a note. Text only.
-#      All one call adds stays under 9,500 characters; over it, the frame is cut first, then the lists,
-#      the rest of STATE, the front page, and the newest words last (their oldest end). A front page that was cut is
-#      not recorded as shown: it goes out whole with the next plan write that has room.
+#      Echo shapes: beside the whole method page, or on a new phase, the newest words only (the lists wait beside the
+#      page); at a moment, at most 3,000 characters (no frame on a hand-off); an ordinary edit adds nothing. All one
+#      call adds stays under 9,500; a page or list that did not go out whole is not recorded as shown, and a list
+#      waits for a later phase, result or round-close write.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Refuses the

@@ -649,34 +649,61 @@ def anchor_write(tool, ti, path, cwd):
     return path, after, added_lines(before, after, records=True), after
 
 
-def anchor_text(tool, ti, path, cwd, call_id, session=None):
-    """The anchor parts (kinds.py, for fit) for this write: a note when it changes or removes one of his earlier lines, and the
-    echo or ask when it adds a phase, a lab, round or tests heading, a DATA or DONE LINES CLOSED line or a hand-off
-    heading, or is the session's first write of this plan; [] for any
-    other write and on any error. Adds text only, once per tool call."""
+def moments(tool, ti, path, cwd):
+    """(what the write is, its new phase or not, the moments it marks): write is anchor_write's tuple or None."""
     try:
         write = anchor_write(tool, ti, path, cwd)
         if not write:
-            return []
-        path, after, lines, edited = write
+            return None, False, []
+        plan, _, lines, _ = write
         import kinds
-        before = current(path)
-        known = {kinds.phase_key(path, h) for h, _ in kinds.new_sections(before, "")}
-        phase = any(kinds.phase_key(path, h) not in known for h, _ in kinds.new_sections("\n".join(lines), ""))
+        before = current(plan)
+        known = {kinds.phase_key(plan, h) for h, _ in kinds.new_sections(before, "")}
+        phase = any(kinds.phase_key(plan, h) not in known for h, _ in kinds.new_sections("\n".join(lines), ""))
         when = [w for w, found in (("handoff", (HANDOFF_HEADING,)), ("tests", (ROUND_HEADING, TESTS_HEADING)),
-                                   ("data", (DATA_ADDED,)),
-                                   ("close", (CLOSED_ADDED,)))
+                                   ("data", (DATA_ADDED,)), ("close", (CLOSED_ADDED,)))
                 if any(r.match(l) for l in lines for r in found)]
-        changed = kinds.anchor_changed(before, edited)
-        if kinds.first_write(path, session):
-            when.insert(0, "first")
-        if not (phase or when or changed) or (call_id and not first_flag("anchor-%s" % call_id)):
+        return write, phase, when
+    except Exception as e:
+        log("anchor", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return None, False, []
+
+
+def anchor_text(write, phase, when, page, call_id, session=None):
+    """The anchor parts (kinds.py, for fit) for this write: a note when it changes or removes one of his earlier lines,
+    and the echo or ask at a moment: the method page in this call (`page`), a new phase, a hand-off, tests, a result or
+    round close, or the session's first write of this plan. [] for an ordinary edit and on any error. Once per tool
+    call."""
+    try:
+        if not write:
             return []
-        echo = kinds.anchor(after, path, when) if phase or when else []
+        path, after, _, edited = write
+        import kinds
+        changed = kinds.anchor_changed(current(path), edited)
+        if kinds.first_write(path, session):
+            when = ["first"] + when
+        if not (page or phase or when or changed) or (call_id and not first_flag("anchor-%s" % call_id)):
+            return []
+        shape = "page" if page else "phase" if phase else "moment"
+        echo = kinds.anchor(after, path, when, shape) if page or phase or when else []
         return ([(changed, kinds.NEVER, path)] if changed else []) + echo
     except Exception as e:
         log("anchor", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return []
+
+
+def has_page(front):
+    """Whether this front-page text is the whole method page, not the one-line check."""
+    try:
+        import kinds
+        return kinds.FRONT_INTRO in front
+    except Exception:  # allow-silence: kinds.py that cannot load gave no front text either
+        return False
+
+
+def owed_now(phase, when, page):
+    """Whether this write is a moment for lists an earlier call could not send."""
+    return not page and "handoff" not in when and bool(phase or set(when) & {"tests", "data", "close"})
 
 
 def joined(before, anchor, after):
@@ -691,12 +718,12 @@ def joined(before, anchor, after):
     return "\n\n".join(t.strip() for t, _, _ in before + anchor + after if t.strip())
 
 
-def front_text(headings, path, round_end, marks, pending_only=False):
+def front_text(headings, path, round_end, marks):
     """kinds.front for this write; '' on any error."""
     try:
         import kinds
         sop = method_sop(N)
-        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end, marks, pending_only)
+        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end, marks)
     except Exception as e:
         log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
@@ -762,7 +789,7 @@ def self_made_check(tool, ti, path, cwd):
     return None, ""
 
 
-def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent):
+def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent, write=None):
     """The known-mistakes text (kinds.py) for this write: new phases when it adds one, and Kinds lines added to or
     changed on phases already there; '' on any error. Once per tool call, so a second registration adds nothing."""
     try:
@@ -771,6 +798,9 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent):
         if not path and tool == "Bash" and "kinds" in cmd.lower() and (parts or appends(cmd)):
             name = parts[0][0] if parts else bash_added(cmd, cwd)[0]
             path = os.path.join(PLANS, name) if name else None
+        owed_now = write is not None   # the caller passes the write only at a moment for owed lists
+        if owed_now and not path:
+            path = write[0]
         if not path or (call_id and not first_flag("kinds-%s" % call_id)):
             return ""
         before, after = current(path), None
@@ -785,7 +815,9 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent):
             after = proposed(tool, ti, before)
             written = after if phase_write else ""
         import kinds
-        return kinds.block(written, before, os.path.basename(path), after, sent)
+        if owed_now and after is None:
+            after = write[1]
+        return kinds.block(written, before, os.path.basename(path), after, sent, owed_now)
     except Exception as e:
         log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
@@ -842,48 +874,46 @@ def main():
                     front = front_text(new_phases(current(path), after, cmd), path, ends, marks)
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+                write, phase, when = moments(tool, ti, path, p.get("cwd"))
+                page = has_page(front)
                 # known-mistakes list for the build kind being planned (kinds.py)
-                extra = kinds_text(tool, ti, path, p.get("cwd"), True, call, sent)
+                extra = kinds_text(tool, ti, path, p.get("cwd"), True, call, sent,
+                                   write if owed_now(phase, when, page) else None)
                 if extra:
                     got = re.search(r"build kind \(([^)]*)\)", extra)
                     log(tool, "kind", got.group(1) if got else "asked")
                 if stop_text:   # a stop the plan wrote for itself
                     stop = stop_text
                     log(tool, "selfmade", flagged)
-                anchor = anchor_text(tool, ti, path, p.get("cwd"), call, p.get("session_id"))   # first, so length cannot bury it
+                anchor = anchor_text(write, phase, when, page, call, p.get("session_id"))
                 if anchor:
                     log(tool, "anchor")
-                answer["additionalContext"] = joined([], anchor, [
+                answer["additionalContext"] = joined([], anchor, [   # beside the method page, the lists wait
                     (answer["additionalContext"], "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
-                    (extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
+                    ("" if page else extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
                 settle(marks, front, answer["additionalContext"])
                 settle_lists(sent, answer["additionalContext"])
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
-            extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent)
             front = front_text(None, ended, True, marks) if ended and first_flag(call and "front-%s" % call) else ""
-            if not ended:   # a front page an earlier call had to cut goes out with the next plan write
-                try:
-                    write = anchor_write(tool, ti, path, p.get("cwd"))
-                    owed = front_text(None, write[0], False, marks, True) if write else ""
-                    if owed and first_flag(call and "front-%s" % call):
-                        front = owed
-                except Exception as e:
-                    log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
-            anchor = anchor_text(tool, ti, path, p.get("cwd"), call, p.get("session_id"))
+            write, phase, when = moments(tool, ti, path, p.get("cwd"))
+            page = has_page(front)
+            extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent,
+                               write if owed_now(phase, when, page) else None)
+            anchor = anchor_text(write, phase, when, page, call, p.get("session_id"))
             text = joined([], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
-                                       (extra, "CUT_KINDS", lists)])
+                                       ("" if page else extra, "CUT_KINDS", lists)])
             settle(marks, front, text)
             settle_lists(sent, text)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stop_text:
                     log(tool, "selfmade", flagged)
-                if extra:
+                if extra and not page:
                     log(tool, "kind", "late")
                 if front:
-                    log(tool, "front", "round" if ended else "owed")
+                    log(tool, "front", "round")
                 if anchor:
                     log(tool, "anchor")
     except Exception as e:

@@ -168,7 +168,7 @@ def front_section(sop):
     return "\n".join(out).strip()
 
 
-def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None, pending_only=False):
+def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None):
     """The method text for this write. The SOP front page goes to a plan file once per VERSION of its text; after that,
     one check once per new phase (`headings`: the phase headings this write newly adds) or per write that ends a round
     (`round_end`), with the stop list written out (stops() returns it; item is the live paragraph or '', added to a page
@@ -176,7 +176,7 @@ def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None,
     named, missing or unreadable: nothing, and nothing recorded. A readable one with no front page gives a phase write a
     pointer line, not recorded.
     marks: a list that takes what would be recorded, for settle() once the text is known to have gone out whole; None
-    records at once. pending_only: only the whole page, and only if an earlier call had to cut this version of it."""
+    records at once."""
     if not sop:
         return ""
     try:
@@ -196,8 +196,6 @@ def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None,
     version = "%s::page %s" % (plan, hashlib.sha256(page.encode("utf-8")).hexdigest()[:12])
     keys = [phase_key(plan, h) for h in headings or [] if NUM.search(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
     new = [k for k in keys if k not in seen]
-    if pending_only and (version in seen or "pending::" + version not in seen):
-        return ""
     if version not in seen:
         out, new = "\n\n" + FRONT_INTRO + "\n\n" + page, new + [version]
     elif new or round_end:
@@ -212,11 +210,10 @@ def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None,
 
 
 def settle(marks, whole):
-    """Record front()'s marks when its text went out whole. When it was cut, the page stays unshown and is noted as
-    owed, so the next plan write with room sends it."""
-    add = marks if whole else ["pending::" + m for m in marks if "::page " in m]
-    if add:
-        _remember(_seen().union(add))
+    """Record front()'s marks only when its text went out whole; a cut page stays unshown, so the next phase or round
+    write sends it again."""
+    if whole and marks:
+        _remember(_seen().union(marks))
 
 
 FRAME_HEAD = re.compile(r"\b(?:FRAME|DESIRED OUTCOMES?|DONE)\b", re.I)
@@ -232,22 +229,22 @@ ANCHOR_ECHO = "THE ANCHOR (his words; does this still answer it?)"
 FRAME_CAP = 1500    # characters of the frame echoed; the STATE block is cut only for the whole hook's limit (LIMIT)
 LIMIT = 9500        # characters of all the text one call adds; Claude Code's own limit is about 10,000
 # what is cut first when a call's text is over LIMIT (lowest first); NEVER is not cut
-NEVER, CUT_FRAME, CUT_KINDS, CUT_STATE, CUT_FRONT, CUT_WORDS = 0, 1, 2, 3, 4, 5
+NEVER, CUT_FRAME, CUT_KINDS, CUT_STATE, CUT_WORDS, CUT_FRONT = 0, 1, 2, 3, 4, 5
+ECHO_LIMIT = 3000   # characters of an echo at its moment (hand-off, tests, round close, result, a session's first write)
+PHASE_WORDS = 600   # characters of the newest words beside a phase write or the method page
 # the label of the person's newest words inside a STATE block, and where the next item of that block starts
 WORDS_LABEL = re.compile(r"^[ \t]*(?:(?:[-*+]|#{1,6})[ \t]+)?(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:(?:his|her|their|the)[ \t]+)?newest words\b", re.I)
 NEXT_ITEM = re.compile(r"^(?:(?:[-*+][ \t]+)?(?:\*\*|__)| {0,3}#{1,6}[ \t])")
 QUOTED = re.compile(r'"[^"\n]+"|\u201c[^\u201d\n]+\u201d')
 # the condition that applies at this moment, sent with the echo
 ANCHOR_WHEN = {
-    "handoff": ("Hand-off: restate the current question from his verbatim words first, then compare with the one-line "
-                "question and the change entries; a gap with no change entry is a drift flag."),
     "data": "DATA line: report against every anchor target, including those that didn't move.",
 }
 # conditions the method's front page does not carry: one line each, sent only at its moment(s)
 CONDITIONS = (
     (("first",), "No separate brief carries the question; this STATE block does. If there is none, write it from his words."),
-    (("handoff",), "Hand-off: copy his ask word for word; never reword it."),
-    (("handoff",), "Hand-off: say in one line whether the current work still answers it."),
+    (("handoff",), "Hand-off: copy his ask word for word, never reword it, and say in one line whether the current work "
+                   "still answers it."),
     (("tests", "close"), "Each test item names the frame line it answers."),
     (("tests", "close"), "Drop an idea only after running it, never on a prediction."),
     (("tests", "close"), "An early quick win does not close the test list."),
@@ -346,7 +343,8 @@ def fit(parts, limit=LIMIT):
         if over <= 0:
             break
         text, rank, path = parts[i]
-        parts[i] = (cut(text, len(text) - over, path, rank == CUT_WORDS), rank, path)
+        room = len(text) - over
+        parts[i] = (latest(text, room) if rank == CUT_WORDS else cut(text, room, path), rank, path)
     return "\n\n".join(p[0] for p in parts)[:limit]
 
 
@@ -401,19 +399,54 @@ def first_write(plan_path, session):
     return True
 
 
-def anchor(text, plan_path, when=()):
-    """For a write that moves the plan on (the caller decides that), as parts for fit(): `text`, the plan as the write
-    leaves it, has a frame with a STATE block: both, echoed, then the conditions named in `when`. It has not: the ask,
-    once per plan per day."""
+def latest(words, room):
+    """The newest words in about `room` characters: the label, then as many whole items from the END as fit (lines of
+    a list, or the "; " items of a one-line one)."""
+    if len(words) <= room:
+        return words
+    note = "(earlier ones are in the plan)"
+    lines = [l for l in words.split("\n") if l.strip() and l != note]   # `note`: trimmed once already
+    head, sep, items = lines[0], "\n", lines[1:]
+    if len(lines) == 1 or len(lines) == 2 and lines[0].rstrip("* ").endswith(":") and not lines[1].startswith("-"):
+        at = head.find(":", 0, 200) + 1
+        head, sep, items = lines[0][:at] if len(lines) == 1 else lines[0], "; ", (lines[0][at:] if len(lines) == 1 else lines[1]).strip().split("; ")
+    kept = []
+    for item in reversed(items):
+        if len(sep.join([item] + kept)) > room - len(head) - len(note) - 2:
+            break
+        kept.insert(0, item)
+    if not kept:
+        return cut(words, room, "the plan", True)
+    return "%s\n%s\n%s" % (head, note, sep.join(kept))
+
+
+def anchor(text, plan_path, when=(), shape="moment"):
+    """The echo as parts for fit(), from `text`, the plan as the write leaves it. shape "phase" (a new phase) and
+    "page" (the method page goes out in this call): the newest words only. "moment": the STATE block, newest words and
+    the lines for the moments in `when`, in ECHO_LIMIT characters; the frame only if it fits whole, never on a
+    hand-off. With no STATE block in the frame: the ask, once per plan per day (not beside the method page)."""
     parts = anchor_parts(text, plan_path)
     if parts:
-        return [(ANCHOR_ECHO, NEVER, plan_path)] + parts + [(t, NEVER, plan_path) for t in [ANCHOR_WHEN[w] for w in when if w in ANCHOR_WHEN] + [conditions(when)] if t]
+        head = [(ANCHOR_ECHO, NEVER, plan_path)]
+        by = {rank: part for part, rank, _ in parts}
+        if shape != "moment":
+            if CUT_WORDS in by:
+                return head + [(latest(by[CUT_WORDS], PHASE_WORDS), CUT_WORDS, plan_path)]
+            return head + [(cut(by.get(CUT_STATE, ""), PHASE_WORDS, plan_path), CUT_STATE, plan_path)]
+        lines = [(t, NEVER, plan_path) for t in [ANCHOR_WHEN[w] for w in when if w in ANCHOR_WHEN] + [conditions(when)] if t]
+        body = [p for p in parts if p[1] != CUT_FRAME]
+        frame = [p for p in parts if p[1] == CUT_FRAME]
+        if "handoff" not in when and len(fit(head + body + frame + lines, 10 ** 9)) <= ECHO_LIMIT:
+            body += frame
+        return [(fit(head + body + lines, ECHO_LIMIT), NEVER, plan_path)]
+    if shape == "page":
+        return []
     seen = _seen()
     key = "anchor::%s::%s" % (os.path.realpath(plan_path), datetime.date.today().isoformat())
     if key in seen:
         return []
     _remember(seen | {key})
-    first = conditions({"first"} & set(when))
+    first = conditions({"first"} & set(when)) if shape == "moment" else ""
     return [(ANCHOR_ASK, NEVER, plan_path)] + ([(first, NEVER, plan_path)] if first else [])
 
 
@@ -544,13 +577,13 @@ def answered(before, after, plan, seen):
     return out
 
 
-def block(written, before="", plan="", after=None, sent=None):
+def block(written, before="", plan="", after=None, sent=None, owed_now=True):
     """The text to add for this write, or ''. `written`: the text that may hold new phases ('' for none); `after`: the
     plan as this write leaves it (None if unknown), for Kinds lines added to phases already there.
     At most MAX_KINDS lists and TOTAL_CAP words per write and per phase; a kind goes to a phase once. What a write has
     no room for waits for the next edit of the plan.
     sent: a list that takes what would be recorded, for settle_lists() once it is known which lists went out whole;
-    None records at once."""
+    None records at once. owed_now: whether this write is a moment for what an earlier call could not send."""
     seen = _seen()
     said_by, ask, body, guessed = {}, [], "", None
     for heading, section in new_sections(written, before):
@@ -572,11 +605,16 @@ def block(written, before="", plan="", after=None, sent=None):
     if after is not None:
         for key, names in answered(before, after, plan, seen):
             said_by.setdefault(key, []).extend(names)
-        here = {phase_key(plan, h) for h, _ in new_sections(after, "")}
-        for mark in sorted(seen):   # lists an earlier call had to cut
+        here = {phase_key(plan, h): declared(s) for h, s in new_sections(after, "")}
+        for mark in sorted(seen) if owed_now else []:   # lists and asks an earlier call could not send
             if mark.startswith("owed::"):
                 key, kind = mark[len("owed::"):].rsplit("::", 1)
-                if key in here and kind not in said_by.get(key, []):
+                if key not in here:
+                    continue
+                if kind == OWED_ASK:
+                    if here[key] is None and key not in ask:
+                        ask.append(key)
+                elif kind not in said_by.get(key, []):
                     said_by.setdefault(key, []).append(kind)
 
     marks, done = {"ask::" + k for k in ask}, set()
@@ -611,7 +649,8 @@ def block(written, before="", plan="", after=None, sent=None):
         full = "menu::" + plan not in seen   # the whole menu once per plan, then one short line
         out = "\n\n" + (ASK % (MAX_KINDS, menu_text()) if full else ASK_SHORT % os.path.join(HERE, "lists", "menu.tsv"))
         marks.add("menu::" + plan)
-    lists, texts, parts = "", {}, {}   # parts: {(phase key, kind): the text that must go out whole}
+    lists, texts = "", {}
+    parts = {(key, OWED_ASK): out for key in ask}   # {(phase key, kind): the text that must go out whole}
     if chosen:
         lists, sizes = compose(chosen, [(_sent(seen, key)[1], ks) for key, ks in gets.items()], texts)
         parts.update(((key, k), texts[k]) for key, ks in gets.items() for k in ks)
@@ -644,6 +683,9 @@ def block(written, before="", plan="", after=None, sent=None):
     return out
 
 
+OWED_ASK = "?"   # stands for the ask in an owed mark
+
+
 def settle_lists(sent, text):
     """Record block()'s marks, given all the text that went out. A list that is not in it whole is not recorded as
     sent: it is noted as owed to its phase, and the next edit of the plan with room sends it."""
@@ -652,6 +694,8 @@ def settle_lists(sent, text):
             owed = "owed::%s::%s" % (key, kind)
             if part.strip() in text:
                 done = done | {owed}
+            elif kind == OWED_ASK:   # "ask::" stays, so a Kinds line added meanwhile is still answered
+                marks = (marks - {m for m in marks if m.startswith("menu::")}) | {owed}
             else:
                 head = ("had::%s::%s" % (key, kind), "words::%s::%s::" % (key, kind))
                 marks = {m for m in marks if m != head[0] and not m.startswith(head[1])} | {owed}

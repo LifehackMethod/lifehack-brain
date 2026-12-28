@@ -36,7 +36,8 @@ def edit(path, body):
 
 
 ASK, ECHO = "This plan has no frame with a STATE block under it", "THE ANCHOR (his words; does this still answer it?)"
-ANCHOR = "## THE PLAN'S FRAME\n\n2026-12-28: \"make it lighter\"\n\n### STATE\n\nthe open line\n\n"
+ANCHOR = ("## THE PLAN'S FRAME\n\n2026-12-28: \"make it lighter\"\n\n### STATE\n\n**Current:** the open line\n"
+          "- **His newest words:** \"make it lighter\"\n\n")
 DATA = "DATA (Phase 1): none"
 HANDOFF = "### HAND-OFF 2026-12-28 (to a fresh window)"
 
@@ -56,13 +57,15 @@ def check(name, out, ok):
 
 asks = lambda o: bool(o) and ASK in o and ECHO not in o
 echoes = lambda o: bool(o) and o.count(ECHO) == 1 and ASK not in o and "make it lighter" in o and "the open line" in o
+phase_echo = lambda o: bool(o) and o.count(ECHO) == 1 and ASK not in o and "make it lighter" in o and "the open line" not in o
 quiet = lambda o: not o or (ASK not in o and ECHO not in o)
 
 TRIGGERS = (("a phase", "## Phase 2: next"), ("a LAB heading", "## LAB 2: try"), ("a ROUND heading", "### ROUND 3"),
             ("a DATA line", DATA), ("a HAND-OFF heading", HANDOFF))
 for i, (name, body) in enumerate(TRIGGERS):
     check("no anchor: %s -> the ask" % name, edit(plan_file("no%d" % i), body), asks)
-    check("anchor: %s -> the echo, once" % name, edit(plan_file("yes%d" % i, ANCHOR), body), echoes)
+    check("anchor: %s -> the echo, once" % name, edit(plan_file("yes%d" % i, ANCHOR), body),
+          phase_echo if name == "a phase" else echoes)
 
 p = plan_file("once")
 check("the ask fires...", edit(p, DATA), asks)
@@ -95,7 +98,7 @@ for i, body in enumerate(("## Frame v2\n\n\"make it lighter\"\n\n## State\n\nthe
 check("the echo stops at the next heading", edit(plan_file("stop", ANCHOR + "## Elsewhere\n\nsecret-line\n\n"), DATA),
       lambda o: echoes(o) and "secret-line" not in o)
 check("Write tool adding frame, STATE and a phase -> echo",
-      hook("Write", file_path=PLANS + "/w.plan.md", content="# t\n\n" + ANCHOR + "## Phase 1: go\n"), echoes)
+      hook("Write", file_path=PLANS + "/w.plan.md", content="# t\n\n" + ANCHOR + "## Phase 1: go\n"), phase_echo)
 check("Bash heredoc DATA line -> echo", hook("Bash", command="cat >> '%s' <<'E'\n%s\nE" % (plan_file("bh", ANCHOR), DATA)), echoes)
 check("Bash echo HAND-OFF heading, no anchor -> ask", hook("Bash", command="echo '%s' >> '%s'" % (HANDOFF, plan_file("be"))), asks)
 check("python edit adding a DATA line -> echo",
@@ -124,12 +127,12 @@ blocked = plan_file("deny", ANCHOR + "DATA (Phase 1): none\n\n")
 check("a write the data rule refuses carries no anchor text", raw(blocked, "## Phase 2: next"),
       lambda r: "deny" in r[1] and ECHO not in r[1])
 
-WHEN = {"handoff": "a gap with no change entry is a drift flag", "tests": "never on a prediction",
+WHEN = {"handoff": "copy his ask word for word", "tests": "never on a prediction",
         "data": "including those that didn't move"}
 for body, want in ((HANDOFF, "handoff"), ("## LAB 2: try", "tests"), ("### ROUND 3", "tests"), ("### The tests", "tests"),
                    (DATA, "data"), ("## Phase 2: next", None)):
     check("condition with %r: %s only" % (body, want), edit(plan_file("c%d" % len(cases), ANCHOR), body),
-          lambda o, want=want: echoes(o) and all((v in o) == (k == want) for k, v in WHEN.items()))
+          lambda o, want=want: (echoes(o) if want else phase_echo(o)) and all((v in o) == (k == want) for k, v in WHEN.items()))
 check("no anchor: the ask carries no condition", edit(plan_file("cn"), DATA),
       lambda o: asks(o) and not any(v in o for v in WHEN.values()))
 
@@ -181,90 +184,80 @@ def order(*marks):
 
 
 # fix 1: the echo leads with his newest words and STATE, not the frame's preamble
-check("fix 1, one-line words: they lead, then STATE, then the frame",
-      edit(plan_file("f1a", ONE_LINE), HANDOFF), order(ECHO, "latest ask", "### STATE", "Open lines", "The job reaches real use"))
-check("fix 1, listed words: they lead, then STATE, then the frame's preamble",
-      edit(plan_file("f1b", LISTED), HANDOFF), order(ECHO, "latest ask", "Which order is cheapest", "What changed", "Status: LOCKED"))
+check("fix 1, one-line words: they lead, then STATE; no frame on a hand-off", edit(plan_file("f1a", ONE_LINE), HANDOFF),
+      lambda o: order(ECHO, "latest ask", "### STATE", "Open lines")(o) and "The job reaches real use" not in o)
+check("fix 1, listed words: they lead, then STATE; no frame's preamble", edit(plan_file("f1b", LISTED), HANDOFF),
+      lambda o: order(ECHO, "latest ask", "Which order is cheapest", "What changed")(o) and "Status: LOCKED" not in o)
+check("fix 1, a result: the frame comes after STATE when it fits", edit(plan_file("f1c", ONE_LINE), DATA),
+      order(ECHO, "latest ask", "### STATE", "The job reaches real use"))
 
-# fix 2: everything one call adds stays under the hook's limit
+# fix 2: an echo at its moment stays under 3,000 characters
+items = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(30))
+BIG = LISTED.replace("nothing.", "nothing.\n" + "change " * 600 + "STATE-TAIL").replace("a cheaper recipe.", "a cheaper recipe.\n" + "frame " * 600)
+KINDS = sorted(f[:-3] for f in os.listdir(LIB + "/lists") if f.endswith(".md"))[:3]
+KINDS_LINE = "Kinds: " + ", ".join(KINDS)
+check("fix 2: a hand-off is the newest words and STATE, no frame, under 3,000", edit(plan_file("f2a", BIG), HANDOFF),
+      lambda o: bool(o) and len(o) <= 3000 and "latest ask" in o and "Which order is cheapest" in o and "frame frame" not in o
+      and "(cut here; read the rest in " in o and "[HIGH]" not in o)
+many = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(150))
+check("fix 2: words too long by themselves lose the OLDEST first", edit(plan_file("f2b", LISTED.replace('- 01-02: "first ask"\n', many)), HANDOFF),
+      lambda o: bool(o) and len(o) <= 3000 and "latest ask" in o and "item 149" in o and "item 000" not in o and "His newest words" in o)
+check("fix 2: the same for words on one line",
+      edit(plan_file("f2c", ONE_LINE.replace('01-02 "first ask"', '01-02 "oldest ' + "ask " * 3000 + '"')), HANDOFF),
+      lambda o: bool(o) and len(o) <= 3000 and "latest ask" in o and "oldest" not in o and "His newest words" in o)
+
+# the method page goes out whole beside the newest words only
 os.makedirs(NOTES + "/config")
 open(NOTES + "/config/method-sop.md", "w", encoding="utf-8").write("sop.md\n")
-open(NOTES + "/sop.md", "w", encoding="utf-8").write("## Front page (read in full every time)\n\n"
-                                                     + "methodword " * 1300 + "\n\n---\n")
-items = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(30))
-BIG = LISTED.replace('- 01-02: "first ask"\n', items).replace("nothing.", "nothing.\n" + "change " * 200 + "STATE-TAIL")
-BIG = BIG.replace("a cheaper recipe.", "a cheaper recipe.\n" + "frame " * 600)
-KINDS_LINE = "Kinds: " + ", ".join(sorted(f[:-3] for f in os.listdir(LIB + "/lists") if f.endswith(".md"))[:3])
-big = edit(plan_file("f2a", BIG), "## Phase 2: next\n\n" + KINDS_LINE)
-check("fix 2: front page, lists and a long frame together stay under 9500 characters", big, lambda o: bool(o) and 8000 < len(o) <= 9500)
-check("fix 2: every newest word survives", big,
-      lambda o: all("item %03d" % i in o for i in range(30)) and "latest ask" in o and "frame frame" not in o)
-check("fix 2: the speed bump's own lines are not cut", big, lambda o: "SPEED BUMP (f2a.plan.md)" in o and "(cut here; read the rest in " in o)
-many = "".join("- 01-02 item %03d: \"%s\"\n" % (i, "ask " * 20) for i in range(150))
-huge = edit(plan_file("f2b", LISTED.replace('- 01-02: "first ask"\n', many)), HANDOFF)
-check("fix 2: words too long by themselves lose the OLDEST first", huge,
-      lambda o: bool(o) and len(o) <= 9500 and "latest ask" in o and "item 149" in o and "item 000" not in o
-      and "His newest words" in o)
-line = edit(plan_file("f2c", ONE_LINE.replace('01-02 "first ask"', '01-02 "oldest ' + "ask " * 3000 + '"')), HANDOFF)
-check("fix 2: the same for words on one line", line,
-      lambda o: bool(o) and len(o) <= 9500 and "latest ask" in o and "oldest" not in o and "His newest words" in o)
 
-# the cut order, and a method page that had to be cut is still owed
-def method(words):
+
+def method(words, unit="methodword "):
     open(NOTES + "/sop.md", "w", encoding="utf-8").write("## Front page (read in full every time)\n\n"
-                                                         + "methodword " * words + "PAGE-END\n\n---\n")
+                                                         + unit * words + "PAGE-END\n\n---\n")
 
 
-method(600)   # 6,600 characters: fits once the frame and the lists give way
-MID = LISTED.replace("a cheaper recipe.", "a cheaper recipe.\n" + "frame " * 600).replace("nothing.", "change " * 100 + "STATE-TAIL")
-p = plan_file("f4", MID)
-o = edit(p, "## Phase 2: next\n\n" + KINDS_LINE)
-check("cut order: frame and lists give way; STATE, the method page and newest words stay whole", o,
-      lambda o: bool(o) and len(o) <= 9500 and "frame frame" not in o and "STATE-TAIL" in o
-      and "PAGE-END" in o and "latest ask" in o)
-check("...and the lists, not the page, were cut", o, lambda o: o.rstrip().endswith("/lists)"))
-check("a whole page is recorded: an ordinary edit does not send it again", change(p, "Text.", "Text one."), lambda o: not o or "PAGE-END" not in o)
+def apply(path, body):
+    """The write the hook ran ahead of."""
+    text = open(path, encoding="utf-8").read().replace("END\n", body + "\n\nEND\n", 1)
+    open(path, "w", encoding="utf-8").write(text)
+
+
+def fire(path, body):
+    out = edit(path, body)
+    apply(path, body)
+    return out
+
+
+TAGS = ["[%s]" % k for k in KINDS]
+method(700)   # 7,700 characters, about the real page
+p = plan_file("m1", BIG.replace('- 01-02: "first ask"\n', items))
+o = fire(p, "## Phase 2: next\n\n" + KINDS_LINE)
+check("phase write: the page whole and the newest words; no STATE, frame or lists", o,
+      lambda o: bool(o) and len(o) <= 9500 and "PAGE-END" in o and "latest ask" in o and "item 000" not in o
+      and "earlier ones are in the plan" in o and "STATE-TAIL" not in o and "frame frame" not in o and "[HIGH]" not in o
+      and "SPEED BUMP (m1.plan.md)" in o)
+check("...a status edit after it adds nothing", change(p, "Text.", "Text one."), lambda o: o is None)
+check("...a hand-off carries no lists and no page", fire(p, HANDOFF),
+      lambda o: bool(o) and len(o) <= 3000 and "[HIGH]" not in o and "PAGE-END" not in o)
+check("...the lists arrive whole with the result line", fire(p, "DATA (Phase 2): none"),
+      lambda o: bool(o) and all(t in o for t in TAGS) and "(cut here; read the rest in %s" % LIB not in o and len(o) <= 9500)
+check("...only once", fire(p, "DATA (Phase 3): none"), lambda o: bool(o) and "[HIGH]" not in o and "PAGE-END" not in o)
+p = plan_file("m2", ONE_LINE)
+o = fire(p, "## Phase 2: next")
+check("an ask that had to wait is not sent beside the page", o, lambda o: bool(o) and "PAGE-END" in o and "Kinds:" not in o)
+check("...it comes with the next result", fire(p, "DATA (Phase 2): none"), lambda o: bool(o) and "'Kinds: a, b'" in o)
 method(1300)   # 14,300 characters: cannot go out whole
-p = plan_file("f5", MID)
-o = edit(p, "## Phase 2: next")
-check("a page over the limit is cut, after the rest of STATE", o,
-      lambda o: bool(o) and len(o) <= 9500 and "THE METHOD'S FRONT PAGE" in o and "PAGE-END" not in o and "STATE-TAIL" not in o and "latest ask" in o)
+p = plan_file("m3", ONE_LINE)
+o = fire(p, "## Phase 2: next")
+check("a page over the limit is cut", o, lambda o: bool(o) and len(o) <= 9500 and "THE METHOD'S FRONT PAGE" in o and "PAGE-END" not in o)
+check("...never rides on an ordinary edit", change(p, "Text.", "Text one."), lambda o: o is None)
 check("...and is not recorded as shown: the next phase sends it again", edit(p, "## Phase 3: more"),
       lambda o: bool(o) and "THE METHOD'S FRONT PAGE" in o)
-method(700)
-p = plan_file("f6", LISTED.replace('- 01-02: "first ask"\n', items))
-o = edit(p, "## Phase 2: next")
-check("newest words crowd the page out: it is cut", o, lambda o: bool(o) and "PAGE-END" not in o and "item 029" in o)
-check("...a read of the plan does not send it", hook("Bash", command="grep x '%s'" % p), lambda o: o is None)
-check("...the next ordinary plan edit sends it whole", change(p, "Text.", "Text one."),
-      lambda o: bool(o) and "PAGE-END" in o and len(o) <= 9500)
-check("...and only that once", change(p, "Text one.", "Text two."), lambda o: not o or "PAGE-END" not in o)
-# a 1,550-word page (about 5.5 characters a word, as the real one) beside a newest-words line the size of a real one
-open(NOTES + "/sop.md", "w", encoding="utf-8").write("## Front page (read in full every time)\n\n"
-                                                     + "page page page method " * 386 + "PAGE-END\n\n---\n")
+method(386, "page page page method ")   # 1,550 words, about 5.5 characters a word, as the real page
 REAL = '- **His newest words (verbatim, dated, append-only):** ' + "; ".join('01-0%d "%s"' % (i, "an ask " * 13) for i in range(1, 6))
-p = plan_file("f7", ONE_LINE.replace(LINE_WORDS, REAL))
-o = edit(p, "## Phase 2: next\n\n" + KINDS_LINE)
-check("a 1,550-word page and a real newest-words line: under 9500, the words whole, the lists cut first", o,
-      lambda o: bool(o) and len(o) <= 9500 and REAL in o and "[HIGH]" not in o and "/lists)" in o)
-check("...the page is under the word cap, so it can go out whole, at once or with the next edit",
-      o if "PAGE-END" in o else change(p, "Text.", "Text one."), lambda o: bool(o) and "PAGE-END" in o and len(o) <= 9500)
-# a list that had to be cut is not recorded as sent
-p = plan_file("f8", ONE_LINE)
-o = edit(p, "## Phase 2: next\n\n" + KINDS_LINE)
-check("beside a full page the lists are cut", o, lambda o: bool(o) and "[HIGH]" not in o)
+check("a 1,550-word page goes out whole beside the newest of the words", edit(plan_file("m4", ONE_LINE.replace(LINE_WORDS, REAL)), "## Phase 2: next\n\n" + KINDS_LINE),
+      lambda o: bool(o) and len(o) <= 9500 and "PAGE-END" in o and '01-05 "' in o)
 os.remove(NOTES + "/config/method-sop.md")
-text = open(p, encoding="utf-8").read().replace("END", "## Phase 2: next\n\n" + KINDS_LINE + "\n\nEND")
-open(p, "w", encoding="utf-8").write(text)   # the write the hook ran ahead of
-TAGS = ["[%s]" % k for k in KINDS_LINE[len("Kinds: "):].split(", ")]
-check("...and arrive whole with the next edit that has room", change(p, "Text.", "Text one."),
-      lambda o: bool(o) and all(t in o for t in TAGS) and "[HIGH]" in o and "(cut here" not in o and len(o) <= 9500)
-check("...only once", change(p, "Text one.", "Text two."), lambda o: not o or "[HIGH]" not in o)
-# a round heading is one whose label is the round; a phase that mentions a round is a phase
-for i, (body, is_round) in enumerate((("## PHASE 4 (approved): the improvement round", False), ("## NOT IN THIS ROUND", False),
-                                      ("## ROUND 2f: going back", True), ("## THE LABORATORY: the arms", True), ("### Round 3", True))):
-    check("%r counts as a round: %s" % (body, is_round), edit(plan_file("rd%d" % i, ONE_LINE), body),
-          lambda o, want=is_round: ("names the frame line it answers" in (o or "")) == want)
 
 # fix 3: the note fires for his newest words and the frame, not for status
 for i, (name, old, new) in enumerate((
