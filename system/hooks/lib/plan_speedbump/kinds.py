@@ -474,10 +474,10 @@ def _items(path):
     return [i.strip() for i in re.split(r"(?m)^(?=\d+\. )", body) if i.strip()]
 
 
-def compose(kinds, phases=()):
+def compose(kinds, phases=(), texts=None):
     """(text for these kinds, {kind: words of its part, with the shared intro under None}). Over a cap, whole traps are
     kept HIGH before MEDIUM before the rest, taking turns across the lists (in the order given), and each cut list says
-    how many are left and where to read them. `phases`: (words already sent to a phase, its kinds here) each."""
+    how many are left and where to read them. `phases`: (words already sent to a phase, its kinds here) each. `texts`: a dict that takes each kind's part."""
     paths = {k: os.path.join(HERE, "lists", k + ".md") for k in kinds}
     items = {k: _items(paths[k]) for k in kinds}
     intro = INTRO.format(kind="+".join(kinds))
@@ -508,6 +508,8 @@ def compose(kinds, phases=()):
             lines.append("(%d more trap(s), cut for length: read %s)" % (left, paths[k]))
         parts.append("\n".join(lines))
         sizes[k] = len(parts[-1].split())
+        if texts is not None:
+            texts[k] = parts[-1]
     return "\n\n" + intro + "\n\n".join(parts), sizes
 
 
@@ -542,11 +544,13 @@ def answered(before, after, plan, seen):
     return out
 
 
-def block(written, before="", plan="", after=None):
+def block(written, before="", plan="", after=None, sent=None):
     """The text to add for this write, or ''. `written`: the text that may hold new phases ('' for none); `after`: the
     plan as this write leaves it (None if unknown), for Kinds lines added to phases already there.
     At most MAX_KINDS lists and TOTAL_CAP words per write and per phase; a kind goes to a phase once. What a write has
-    no room for waits for the next edit of the plan."""
+    no room for waits for the next edit of the plan.
+    sent: a list that takes what would be recorded, for settle_lists() once it is known which lists went out whole;
+    None records at once."""
     seen = _seen()
     said_by, ask, body, guessed = {}, [], "", None
     for heading, section in new_sections(written, before):
@@ -568,6 +572,12 @@ def block(written, before="", plan="", after=None):
     if after is not None:
         for key, names in answered(before, after, plan, seen):
             said_by.setdefault(key, []).extend(names)
+        here = {phase_key(plan, h) for h, _ in new_sections(after, "")}
+        for mark in sorted(seen):   # lists an earlier call had to cut
+            if mark.startswith("owed::"):
+                key, kind = mark[len("owed::"):].rsplit("::", 1)
+                if key in here and kind not in said_by.get(key, []):
+                    said_by.setdefault(key, []).append(kind)
 
     marks, done = {"ask::" + k for k in ask}, set()
     chosen, gets, over, wait, bad = [], {}, [], [], []
@@ -601,9 +611,10 @@ def block(written, before="", plan="", after=None):
         full = "menu::" + plan not in seen   # the whole menu once per plan, then one short line
         out = "\n\n" + (ASK % (MAX_KINDS, menu_text()) if full else ASK_SHORT % os.path.join(HERE, "lists", "menu.tsv"))
         marks.add("menu::" + plan)
-    lists = ""
+    lists, texts, parts = "", {}, {}   # parts: {(phase key, kind): the text that must go out whole}
     if chosen:
-        lists, sizes = compose(chosen, [(_sent(seen, key)[1], ks) for key, ks in gets.items()])
+        lists, sizes = compose(chosen, [(_sent(seen, key)[1], ks) for key, ks in gets.items()], texts)
+        parts.update(((key, k), texts[k]) for key, ks in gets.items() for k in ks)
         for key, ks in gets.items():
             marks.update("had::%s::%s" % (key, k) for k in ks)
             marks.update("words::%s::%s::%d" % (key, k, sizes[k] + (sizes[None] if k == ks[0] else 0)) for k in ks)
@@ -620,11 +631,30 @@ def block(written, before="", plan="", after=None):
         text = INTRO.format(kind=kind) + body
         if len(chosen) < MAX_KINDS and len(lists.split()) + len(text.split()) <= TOTAL_CAP:
             out += "\n\n" + text
+            parts[guessed] = text
             marks.update((key, "had::%s::%s" % guessed, "words::%s::%s::%d" % (key, kind, len(text.split()))))
         else:
             out += ("\n\nThis phase also looks like %s; not sent (%d lists and %d words per write at most). Read %s"
                     % (kind, MAX_KINDS, TOTAL_CAP, os.path.join(HERE, "lists", kind + ".md")))
     # recorded only after the whole text was built, so an error loses nothing
-    if marks - seen or done & seen:
+    if sent is not None:
+        sent.append((done, marks, parts))
+    elif marks - seen or done & seen:
         _remember((seen - done) | marks)
     return out
+
+
+def settle_lists(sent, text):
+    """Record block()'s marks, given all the text that went out. A list that is not in it whole is not recorded as
+    sent: it is noted as owed to its phase, and the next edit of the plan with room sends it."""
+    for done, marks, parts in sent:
+        for (key, kind), part in parts.items():
+            owed = "owed::%s::%s" % (key, kind)
+            if part.strip() in text:
+                done = done | {owed}
+            else:
+                head = ("had::%s::%s" % (key, kind), "words::%s::%s::" % (key, kind))
+                marks = {m for m in marks if m != head[0] and not m.startswith(head[1])} | {owed}
+        seen = _seen()
+        if marks - seen or done & seen:
+            _remember((seen - done) | marks)

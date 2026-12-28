@@ -419,7 +419,7 @@ def appends(how):
 
 
 # besides a new phase, what brings the method's front page back: a lab or round heading, or a line closing a round
-ROUND_HEADING = re.compile(r"^ {0,3}#{1,3}[ \t]+.*\b(?:LAB|LABORATORY|ROUND)\b", re.I)
+ROUND_HEADING = re.compile(r"^ {0,3}#{1,3}[ \t]+[^A-Za-z\n]*(?:THE[ \t]+)?(?:LAB|LABORATORY|ROUND)\b", re.I)
 ROUND_END = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?(?:DATA|DONE LINES CLOSED) \((?![^\n]*:[*_]*[ \t]*<)")
 
 
@@ -712,6 +712,15 @@ def settle(marks, front, text):
         log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 
 
+def settle_lists(sent, text):
+    """Tell kinds.py what went out, so only whole lists are recorded; on any error nothing is recorded."""
+    try:
+        import kinds
+        kinds.settle_lists(sent, text)
+    except Exception as e:
+        log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+
+
 def first_flag(call_id):
     """False when this tool call was already flagged: a hook registered twice runs twice on one call."""
     if not call_id:
@@ -753,7 +762,7 @@ def self_made_check(tool, ti, path, cwd):
     return None, ""
 
 
-def kinds_text(tool, ti, path, cwd, phase_write, call_id):
+def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent):
     """The known-mistakes text (kinds.py) for this write: new phases when it adds one, and Kinds lines added to or
     changed on phases already there; '' on any error. Once per tool call, so a second registration adds nothing."""
     try:
@@ -776,7 +785,7 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id):
             after = proposed(tool, ti, before)
             written = after if phase_write else ""
         import kinds
-        return kinds.block(written, before, os.path.basename(path), after)
+        return kinds.block(written, before, os.path.basename(path), after, sent)
     except Exception as e:
         log("kinds", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
@@ -819,7 +828,7 @@ def main():
         if stop_text and not first_flag(p.get("tool_use_id")):
             stop_text = ""
         lists = os.path.join(HERE, "lists")
-        marks = []   # what the front page records, only once it has gone out whole
+        marks, sent = [], []   # what the front page and the lists record, only once they have gone out whole
         if plan:
             if tool != "Bash":
                 after = proposed(tool, ti, current(path))
@@ -834,7 +843,7 @@ def main():
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
                 # known-mistakes list for the build kind being planned (kinds.py)
-                extra = kinds_text(tool, ti, path, p.get("cwd"), True, call)
+                extra = kinds_text(tool, ti, path, p.get("cwd"), True, call, sent)
                 if extra:
                     got = re.search(r"build kind \(([^)]*)\)", extra)
                     log(tool, "kind", got.group(1) if got else "asked")
@@ -848,10 +857,11 @@ def main():
                     (answer["additionalContext"], "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
                     (extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
                 settle(marks, front, answer["additionalContext"])
+                settle_lists(sent, answer["additionalContext"])
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
-            extra = kinds_text(tool, ti, path, p.get("cwd"), False, call)
+            extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent)
             front = front_text(None, ended, True, marks) if ended and first_flag(call and "front-%s" % call) else ""
             if not ended:   # a front page an earlier call had to cut goes out with the next plan write
                 try:
@@ -865,6 +875,7 @@ def main():
             text = joined([], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
                                        (extra, "CUT_KINDS", lists)])
             settle(marks, front, text)
+            settle_lists(sent, text)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stop_text:

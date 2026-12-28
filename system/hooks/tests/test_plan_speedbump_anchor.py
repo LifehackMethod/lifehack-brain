@@ -249,7 +249,22 @@ check("a 1,550-word page and a real newest-words line: under 9500, the words who
       lambda o: bool(o) and len(o) <= 9500 and REAL in o and "[HIGH]" not in o and "/lists)" in o)
 check("...the page is under the word cap, so it can go out whole, at once or with the next edit",
       o if "PAGE-END" in o else change(p, "Text.", "Text one."), lambda o: bool(o) and "PAGE-END" in o and len(o) <= 9500)
+# a list that had to be cut is not recorded as sent
+p = plan_file("f8", ONE_LINE)
+o = edit(p, "## Phase 2: next\n\n" + KINDS_LINE)
+check("beside a full page the lists are cut", o, lambda o: bool(o) and "[HIGH]" not in o)
 os.remove(NOTES + "/config/method-sop.md")
+text = open(p, encoding="utf-8").read().replace("END", "## Phase 2: next\n\n" + KINDS_LINE + "\n\nEND")
+open(p, "w", encoding="utf-8").write(text)   # the write the hook ran ahead of
+TAGS = ["[%s]" % k for k in KINDS_LINE[len("Kinds: "):].split(", ")]
+check("...and arrive whole with the next edit that has room", change(p, "Text.", "Text one."),
+      lambda o: bool(o) and all(t in o for t in TAGS) and "[HIGH]" in o and "(cut here" not in o and len(o) <= 9500)
+check("...only once", change(p, "Text one.", "Text two."), lambda o: not o or "[HIGH]" not in o)
+# a round heading is one whose label is the round; a phase that mentions a round is a phase
+for i, (body, is_round) in enumerate((("## PHASE 4 (approved): the improvement round", False), ("## NOT IN THIS ROUND", False),
+                                      ("## ROUND 2f: going back", True), ("## THE LABORATORY: the arms", True), ("### Round 3", True))):
+    check("%r counts as a round: %s" % (body, is_round), edit(plan_file("rd%d" % i, ONE_LINE), body),
+          lambda o, want=is_round: ("names the frame line it answers" in (o or "")) == want)
 
 # fix 3: the note fires for his newest words and the frame, not for status
 for i, (name, old, new) in enumerate((
