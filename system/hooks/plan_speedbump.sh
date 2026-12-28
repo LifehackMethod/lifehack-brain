@@ -19,6 +19,10 @@
 #      page); at a moment, at most 3,000 characters (no frame on a hand-off); an ordinary edit adds nothing. All one
 #      call adds stays under 9,500; a page or list that did not go out whole is not recorded as shown, and a list
 #      waits for a later phase, result or round-close write.
+#      A DATA or DONE LINES CLOSED line (once per plan and phase in a session) or a HAND-OFF heading, on a plan with a
+#      frame and STATE block, also leads with one line asking the window to spawn a reader and then a separate verifier
+#      (briefs: lib/plan_speedbump/reader/), act only on verified findings and log them in the ledger. It never blocks;
+#      the line counts inside the echo's 3,000 and the call's 9,500.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Refuses the

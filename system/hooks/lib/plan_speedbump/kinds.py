@@ -420,11 +420,11 @@ def latest(words, room):
     return "%s\n%s\n%s" % (head, note, sep.join(kept))
 
 
-def anchor(text, plan_path, when=(), shape="moment"):
+def anchor(text, plan_path, when=(), shape="moment", taken=0):
     """The echo as parts for fit(), from `text`, the plan as the write leaves it. shape "phase" (a new phase) and
     "page" (the method page goes out in this call): the newest words only. "moment": the STATE block, newest words and
     the lines for the moments in `when`, in ECHO_LIMIT characters; the frame only if it fits whole, never on a
-    hand-off. With no STATE block in the frame: the ask, once per plan per day (not beside the method page)."""
+    hand-off. `taken` characters of ECHO_LIMIT are already used by the auto reader's line. With no STATE block in the frame: the ask, once per plan per day (not beside the method page)."""
     parts = anchor_parts(text, plan_path)
     if parts:
         head = [(ANCHOR_ECHO, NEVER, plan_path)]
@@ -436,9 +436,10 @@ def anchor(text, plan_path, when=(), shape="moment"):
         lines = [(t, NEVER, plan_path) for t in [ANCHOR_WHEN[w] for w in when if w in ANCHOR_WHEN] + [conditions(when)] if t]
         body = [p for p in parts if p[1] != CUT_FRAME]
         frame = [p for p in parts if p[1] == CUT_FRAME]
-        if "handoff" not in when and len(fit(head + body + frame + lines, 10 ** 9)) <= ECHO_LIMIT:
+        limit = ECHO_LIMIT - (taken + 2 if taken else 0)
+        if "handoff" not in when and len(fit(head + body + frame + lines, 10 ** 9)) <= limit:
             body += frame
-        return [(fit(head + body + lines, ECHO_LIMIT), NEVER, plan_path)]
+        return [(fit(head + body + lines, limit), NEVER, plan_path)]
     if shape == "page":
         return []
     seen = _seen()

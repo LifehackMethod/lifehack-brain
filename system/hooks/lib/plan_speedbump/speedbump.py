@@ -7,6 +7,7 @@ A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the met
 only: it never refuses, and asks for no kinds.
 A new phase, lab or round heading, DATA line or hand-off heading also echoes the plan's frame and STATE block, or asks for
 them (once per plan per day). A write that changes or removes one of the person's quoted lines in the frame is noted.
+At a DATA line, round close or hand-off it also asks the window to spawn a reader and a separate verifier (reader/).
 All of it is text only."""
 import collections
 import datetime
@@ -669,7 +670,42 @@ def moments(tool, ti, path, cwd):
     return None, False, []
 
 
-def anchor_text(write, phase, when, page, call_id, session=None):
+# the auto reader: at a result, a round close or a hand-off, ask the window for a fresh reader and a separate verifier
+READER_MOMENTS = ("data", "close", "handoff")
+PHASE_LABEL = re.compile(r"(?:DATA|DONE LINES CLOSED) \(([^)\n]*)\)")
+READER = ('AUTO READER (never blocks; after this write): spawn a helper (model sonnet) with "Follow {dir}/READER.md on '
+          '{plan}". If it flags anything, spawn a second, new sonnet helper with "Follow {dir}/VERIFIER.md on {plan}. '
+          'Findings: <paste them>". Act only on VERIFIED findings; in the plan ledger log each finding and whether you '
+          'acted (or "reader: nothing to flag").')
+
+
+def reader_text(write, when, call_id, session=None):
+    """The one line asking for a reading, or ''. A hand-off is always read; a result or round close once per plan
+    and phase in a session. A plan with no frame and STATE block gets none (there is nothing to read against, and the
+    anchor part asks for one). Once per tool call."""
+    try:
+        if not write or not set(when) & set(READER_MOMENTS):
+            return ""
+        path, after, lines, _ = write
+        import kinds
+        if not kinds.anchor_parts(after, path):
+            return ""
+        if call_id and not first_flag("reader-%s" % call_id):
+            return ""
+        if session and "handoff" not in when:
+            seen = kinds._seen()
+            keys = {"reader::%s::%s::%s" % (session, os.path.realpath(path), m.group(1).strip().lower())
+                    for line in lines for m in [PHASE_LABEL.search(line)] if m}
+            if keys and keys <= seen:
+                return ""
+            kinds._remember(seen | keys)
+        return READER.format(dir=os.path.join(HERE, "reader"), plan=path)
+    except Exception as e:
+        log("reader", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return ""
+
+
+def anchor_text(write, phase, when, page, call_id, session=None, taken=0):
     """The anchor parts (kinds.py, for fit) for this write: a note when it changes or removes one of his earlier lines,
     and the echo or ask at a moment: the method page in this call (`page`), a new phase, a hand-off, tests, a result or
     round close, or the session's first write of this plan. [] for an ordinary edit and on any error. Once per tool
@@ -685,7 +721,7 @@ def anchor_text(write, phase, when, page, call_id, session=None):
         if not (page or phase or when or changed) or (call_id and not first_flag("anchor-%s" % call_id)):
             return []
         shape = "page" if page else "phase" if phase else "moment"
-        echo = kinds.anchor(after, path, when, shape) if page or phase or when else []
+        echo = kinds.anchor(after, path, when, shape, taken) if page or phase or when else []
         return ([(changed, kinds.NEVER, path)] if changed else []) + echo
     except Exception as e:
         log("anchor", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
@@ -885,10 +921,13 @@ def main():
                 if stop_text:   # a stop the plan wrote for itself
                     stop = stop_text
                     log(tool, "selfmade", flagged)
-                anchor = anchor_text(write, phase, when, page, call, p.get("session_id"))
+                reader = reader_text(write, when, call, p.get("session_id"))
+                anchor = anchor_text(write, phase, when, page, call, p.get("session_id"), len(reader))
                 if anchor:
                     log(tool, "anchor")
-                answer["additionalContext"] = joined([], anchor, [   # beside the method page, the lists wait
+                if reader:
+                    log(tool, "reader")
+                answer["additionalContext"] = joined([(reader, "NEVER", path)], anchor, [   # beside the method page, the lists wait
                     (answer["additionalContext"], "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
                     ("" if page else extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
                 settle(marks, front, answer["additionalContext"])
@@ -901,8 +940,9 @@ def main():
             page = has_page(front)
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent,
                                write if owed_now(phase, when, page) else None)
-            anchor = anchor_text(write, phase, when, page, call, p.get("session_id"))
-            text = joined([], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
+            reader = reader_text(write, when, call, p.get("session_id"))
+            anchor = anchor_text(write, phase, when, page, call, p.get("session_id"), len(reader))
+            text = joined([(reader, "NEVER", "")], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
                                        ("" if page else extra, "CUT_KINDS", lists)])
             settle(marks, front, text)
             settle_lists(sent, text)
@@ -916,6 +956,8 @@ def main():
                     log(tool, "front", "round")
                 if anchor:
                     log(tool, "anchor")
+                if reader:
+                    log(tool, "reader")
     except Exception as e:
         log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 
