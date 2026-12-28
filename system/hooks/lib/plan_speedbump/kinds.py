@@ -241,10 +241,18 @@ QUOTED = re.compile(r'"[^"\n]+"|\u201c[^\u201d\n]+\u201d')
 ANCHOR_WHEN = {
     "handoff": ("Hand-off: restate the current question from his verbatim words first, then compare with the one-line "
                 "question and the change entries; a gap with no change entry is a drift flag."),
-    "tests": ("New tests or round: every item names the anchor line it answers; an idea is dropped only after a run, "
-              "never on a prediction."),
     "data": "DATA line: report against every anchor target, including those that didn't move.",
 }
+# conditions the method's front page does not carry: one line each, sent only at its moment(s)
+CONDITIONS = (
+    (("first",), "No separate brief carries the question; this STATE block does. If there is none, write it from his words."),
+    (("handoff",), "Hand-off: copy his ask word for word; never reword it."),
+    (("handoff",), "Hand-off: say in one line whether the current work still answers it."),
+    (("tests", "close"), "Each test item names the frame line it answers."),
+    (("tests", "close"), "Drop an idea only after running it, never on a prediction."),
+    (("tests", "close"), "An early quick win does not close the test list."),
+    (("data",), "A reader's finding reaches a window only after a separate verifier has checked it."),
+)
 ANCHOR_CHANGED = "An earlier line of his in the anchor was changed or removed: %s; his words are append-only."
 
 
@@ -376,19 +384,37 @@ def anchor_changed(before, after):
     return ANCHOR_CHANGED % (named + (" and %d more" % (len(gone) - 3) if len(gone) > 3 else ""))
 
 
+def conditions(when):
+    """The condition lines for these moments, each once, as one block; '' for none."""
+    return "\n".join(line for moments, line in CONDITIONS if set(moments) & set(when))
+
+
+def first_write(plan_path, session):
+    """True once per session and plan: the first time this window writes it. False with no session id."""
+    if not session:
+        return False
+    seen = _seen()
+    key = "first::%s::%s" % (session, os.path.realpath(plan_path))
+    if key in seen:
+        return False
+    _remember(seen | {key})
+    return True
+
+
 def anchor(text, plan_path, when=()):
     """For a write that moves the plan on (the caller decides that), as parts for fit(): `text`, the plan as the write
     leaves it, has a frame with a STATE block: both, echoed, then the conditions named in `when`. It has not: the ask,
     once per plan per day."""
     parts = anchor_parts(text, plan_path)
     if parts:
-        return [(ANCHOR_ECHO, NEVER, plan_path)] + parts + [(ANCHOR_WHEN[w], NEVER, plan_path) for w in when]
+        return [(ANCHOR_ECHO, NEVER, plan_path)] + parts + [(t, NEVER, plan_path) for t in [ANCHOR_WHEN[w] for w in when if w in ANCHOR_WHEN] + [conditions(when)] if t]
     seen = _seen()
     key = "anchor::%s::%s" % (os.path.realpath(plan_path), datetime.date.today().isoformat())
     if key in seen:
         return []
     _remember(seen | {key})
-    return [(ANCHOR_ASK, NEVER, plan_path)]
+    first = conditions({"first"} & set(when))
+    return [(ANCHOR_ASK, NEVER, plan_path)] + ([(first, NEVER, plan_path)] if first else [])
 
 
 MAX_KINDS = 3

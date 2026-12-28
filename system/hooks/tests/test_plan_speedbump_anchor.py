@@ -270,6 +270,42 @@ for i, (name, plan, old, new, gone) in enumerate((
         ("his quote in a done list changed", ONE_LINE, '"lead on"', '"carry on"', "lead on"))):
     check("fix 3: %s -> named" % name, change(plan_file("f3n%d" % i, plan), old, new), noted(gone))
 
+# ── the seven conditions, each only at its moment, on text shaped like real plans ──
+ONLY = {"first": ["No separate brief"], "handoff": ["copy his ask word for word", "say in one line whether"],
+        "tests": ["names the frame line it answers", "only after running it", "quick win does not close"],
+        "data": ["separate verifier has checked"]}
+MOMENTS = (("### HAND-OFF 2026-12-28 (build window to build window)", "handoff"), ("## LAB 4: THE TEST LADDER (LIVE)", "tests"),
+           ("### The tests", "tests"), ("- DONE LINES CLOSED (Phase 1): 1, 4", "tests"),
+           ("DATA (Phase 1): results/round-1.md", "data"), ("## Phase 2: next", None))
+
+
+def only(want, o):
+    return all((mark in (o or "")) == (kind == want) for kind, marks in ONLY.items() for mark in marks)
+
+
+for i, (body, want) in enumerate(MOMENTS):
+    for j, shape in enumerate((ONE_LINE, LISTED)):
+        check("moment %r, shape %d: its lines only, under the limit" % (body, j), edit(plan_file("m%d_%d" % (i, j), shape), body),
+              lambda o, want=want: bool(o) and o.count(ECHO) == 1 and only(want, o) and len(o) <= 9500)
+check("a DONE LINES CLOSED template is not a round close", edit(plan_file("mt", ONE_LINE), "DONE LINES CLOSED (Phase N): <ids> | none"), quiet)
+
+
+def session_edit(path, sid, body="a note"):
+    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], capture_output=True, text=True,
+                       input=json.dumps({"tool_name": "Edit", "cwd": T, "session_id": sid,
+                                         "tool_input": {"file_path": path, "old_string": "END", "new_string": body + "\nEND"}}),
+                       env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json"))
+    return json.loads(r.stdout)["hookSpecificOutput"].get("additionalContext", "") if r.stdout.strip() else None
+
+
+p = plan_file("fw", ONE_LINE)
+check("first write of a session: the echo with its line", session_edit(p, "s1"),
+      lambda o: bool(o) and o.count(ECHO) == 1 and "latest ask" in o and only("first", o))
+check("...the second write is quiet", session_edit(p, "s1"), lambda o: o is None)
+check("...another window's first write gets it", session_edit(p, "s2"), lambda o: bool(o) and only("first", o))
+check("first write with no STATE block: the ask, with the line", session_edit(plan_file("fwn"), "s1"),
+      lambda o: asks(o) and "No separate brief" in o)
+
 fails = 0
 for name, out, ok in cases:
     good = bool(ok(out))

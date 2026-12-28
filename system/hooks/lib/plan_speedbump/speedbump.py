@@ -598,6 +598,7 @@ DATA_ADDED = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?DATA \(
 HANDOFF_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\bHAND[- ]?OFF\b", re.I)
 
 
+CLOSED_ADDED = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?DONE LINES CLOSED \((?![^\n]*:[*_]*[ \t]*<)")
 TESTS_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\b(?:TESTS|TEST LIST)\b", re.I)
 
 
@@ -648,9 +649,10 @@ def anchor_write(tool, ti, path, cwd):
     return path, after, added_lines(before, after, records=True), after
 
 
-def anchor_text(tool, ti, path, cwd, call_id):
+def anchor_text(tool, ti, path, cwd, call_id, session=None):
     """The anchor parts (kinds.py, for fit) for this write: a note when it changes or removes one of his earlier lines, and the
-    echo or ask when it adds a phase, a lab, round or tests heading, a DATA line or a hand-off heading; [] for any
+    echo or ask when it adds a phase, a lab, round or tests heading, a DATA or DONE LINES CLOSED line or a hand-off
+    heading, or is the session's first write of this plan; [] for any
     other write and on any error. Adds text only, once per tool call."""
     try:
         write = anchor_write(tool, ti, path, cwd)
@@ -662,9 +664,12 @@ def anchor_text(tool, ti, path, cwd, call_id):
         known = {kinds.phase_key(path, h) for h, _ in kinds.new_sections(before, "")}
         phase = any(kinds.phase_key(path, h) not in known for h, _ in kinds.new_sections("\n".join(lines), ""))
         when = [w for w, found in (("handoff", (HANDOFF_HEADING,)), ("tests", (ROUND_HEADING, TESTS_HEADING)),
-                                   ("data", (DATA_ADDED,)))
+                                   ("data", (DATA_ADDED,)),
+                                   ("close", (CLOSED_ADDED,)))
                 if any(r.match(l) for l in lines for r in found)]
         changed = kinds.anchor_changed(before, edited)
+        if kinds.first_write(path, session):
+            when.insert(0, "first")
         if not (phase or when or changed) or (call_id and not first_flag("anchor-%s" % call_id)):
             return []
         echo = kinds.anchor(after, path, when) if phase or when else []
@@ -836,7 +841,7 @@ def main():
                 if stop_text:   # a stop the plan wrote for itself
                     stop = stop_text
                     log(tool, "selfmade", flagged)
-                anchor = anchor_text(tool, ti, path, p.get("cwd"), call)   # first, so length cannot bury it
+                anchor = anchor_text(tool, ti, path, p.get("cwd"), call, p.get("session_id"))   # first, so length cannot bury it
                 if anchor:
                     log(tool, "anchor")
                 answer["additionalContext"] = joined([], anchor, [
@@ -856,7 +861,7 @@ def main():
                         front = owed
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
-            anchor = anchor_text(tool, ti, path, p.get("cwd"), call)
+            anchor = anchor_text(tool, ti, path, p.get("cwd"), call, p.get("session_id"))
             text = joined([], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
                                        (extra, "CUT_KINDS", lists)])
             settle(marks, front, text)

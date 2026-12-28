@@ -10,9 +10,10 @@
 #      words per write and per phase, the rest at the next edit. With no line it is asked once per phase (the whole menu once per plan), and a scheduled-job or
 #      cleanup-migration phase is still recognised by its words.
 #      It also speaks (never blocks) when a plan write adds a stop for the person that shows no approval.
-#      A new phase, LAB / ROUND heading, DATA line or HAND-OFF heading also echoes the plan's frame (FRAME / DESIRED OUTCOME / DONE)
+#      A new phase, LAB / ROUND / TESTS heading, DATA or DONE LINES CLOSED line, HAND-OFF heading, or a session's first
+#      write of a plan also echoes the plan's frame (FRAME / DESIRED OUTCOME / DONE)
 #      and the STATE block under it (newest words first,
-#      then the rest of STATE, then the frame) with the check that fits the moment or, with none, asks once per plan per day for them. A write
+#      then the rest of STATE, then the frame) with the lines that fit the moment or, with none, asks once per plan per day for them. A write
 #      that changes or removes existing text in the newest words or the frame gets a note. Text only.
 #      All one call adds stays under 9,500 characters; over it, the frame is cut first, then the lists,
 #      the rest of STATE, the front page, and the newest words last (their oldest end). A front page that was cut is
