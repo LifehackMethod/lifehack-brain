@@ -675,31 +675,51 @@ READER_MOMENTS = ("data", "close", "handoff")
 PHASE_LABEL = re.compile(r"(?:DATA|DONE LINES CLOSED) \(([^)\n]*)\)")
 READER = ('AUTO READER (never blocks; after this write): spawn a helper (model sonnet) with "Follow {dir}/READER.md on '
           '{plan}". If it flags anything, spawn a second, new sonnet helper with "Follow {dir}/VERIFIER.md on {plan}. '
-          'Findings: <paste them>". Act only on VERIFIED findings; in the plan ledger log each finding and whether you '
-          'acted (or "reader: nothing to flag").')
+          'Findings: <paste them>". Act only on VERIFIED findings; in the plan ledger log each and whether you acted, on a '
+          'line starting "READER DONE:" (also when nothing is flagged). If a helper limit, load cap or pause order blocks it '
+          'now, never skip it: add a line "READER DEFERRED: <why>" and run it as soon as they allow.')
+OWED = ('READER OWED since {since} (never blocks): if it is not already running and no helper limit, load cap or pause order '
+        'blocks it now, spawn a sonnet helper with "Follow {dir}/READER.md on {plan}", any findings to a second new one with '
+        '"Follow {dir}/VERIFIER.md on {plan}. Findings: <paste them>"; act only on VERIFIED, then add a "READER DONE:" line.')
+READ_DONE = re.compile(r"\bREADER DONE:")   # the declared line that pays an owed reading
 
 
 def reader_text(write, when, call_id, session=None):
-    """The one line asking for a reading, or ''. A hand-off is always read; a result or round close once per plan
-    and phase in a session. A plan with no frame and STATE block gets none (there is nothing to read against, and the
-    anchor part asks for one). Once per tool call."""
+    """The one line asking for a reading, the one line saying a reading is still owed, or ''.
+    A hand-off is always asked for; a result or round close once per plan and phase in a session. A reading asked for stays
+    owed, on every later write of the plan, until a write adds a "READER DONE:" line: a blocked reading waits, it is never
+    dropped. A plan with no frame and STATE block gets none (there is nothing to read against). Once per tool call."""
     try:
-        if not write or not set(when) & set(READER_MOMENTS):
+        if not write:
             return ""
         path, after, lines, _ = write
         import kinds
-        if not kinds.anchor_parts(after, path):
+        seen = kinds._seen()
+        prefix = "owed::%s::" % os.path.realpath(path)
+        owed = {k for k in seen if k.startswith(prefix)}
+        done = len(READ_DONE.findall(after)) > len(READ_DONE.findall(current(path)))
+        moment = bool(set(when) & set(READER_MOMENTS)) and bool(kinds.anchor_parts(after, path))
+        if not (owed or moment) or (call_id and not first_flag("reader-%s" % call_id)):
             return ""
-        if call_id and not first_flag("reader-%s" % call_id):
-            return ""
-        if session and "handoff" not in when:
-            seen = kinds._seen()
+        paid = set()
+        if done:
+            paid, owed = owed, set()
+        if moment and session and "handoff" not in when:
             keys = {"reader::%s::%s::%s" % (session, os.path.realpath(path), m.group(1).strip().lower())
                     for line in lines for m in [PHASE_LABEL.search(line)] if m}
-            if keys and keys <= seen:
-                return ""
-            kinds._remember(seen | keys)
-        return READER.format(dir=os.path.join(HERE, "reader"), plan=path)
+            moment = not keys or not keys <= seen
+            seen = seen | keys
+        since = min(owed)[len(prefix):] if owed else None
+        if moment and not owed:
+            first = next((l.strip(" -*#")[:50] for l in lines
+                          if any(r.match(l) for r in (HANDOFF_HEADING, DATA_ADDED, CLOSED_ADDED))), "this write")
+            seen = seen | {"%s%s, \u00ab%s\u00bb" % (prefix, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), first)}
+        kinds._remember(seen - paid)
+        here = os.path.join(HERE, "reader")
+        if moment:
+            return READER.format(dir=here, plan=path) + (" A reading is already owed since %s: one run covers both." % since
+                                                         if since else "")
+        return OWED.format(since=since, dir=here, plan=path) if owed else ""
     except Exception as e:
         log("reader", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
