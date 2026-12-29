@@ -61,48 +61,56 @@ def asked(out, path):
             and "model sonnet" in t and "VERIFIED" in t and "ledger" in t and "permissionDecision" not in out)
 
 
-for i, (name, body) in enumerate((("DATA line", DATA), ("DATA none", "DATA (Phase 1): none"),
-                                   ("round close", CLOSE), ("hand-off", HANDOFF))):
+for i, (name, body) in enumerate((("round close", CLOSE), ("round close with none", CLOSE[:-1] + "none"),
+                                   ("adopted label", "ADOPTED: version B"), ("adopted after a sentence", "**Lab ended.** ADOPTED: B"),
+                                   ("adopted heading", "## Version B is adopted"), ("hand-off", HANDOFF))):
     p = plan_file("m%d" % i)
     out = edit(p, body, sid="s")
     check("%s -> asked, first, never a decision" % name, asked(out, p))
     check("%s -> within the limits" % name, len(text(out)) <= 9500)
 p = plan_file("ho")
 check("a hand-off with its echo stays under 3,000", len(text(edit(p, HANDOFF, sid="s"))) <= 3000)
-check("a heredoc DATA line -> asked", asked(run("Bash", {"command": "cat >> '%s' <<'E'\n%s\nE" % (plan_file("bh"), DATA)}), PLANS + "/bh.plan.md"))
-check("a phase write carrying a DATA line -> asked", asked(edit(plan_file("ph"), "DATA (Phase 1): none\n\n## DATA RUN Phase 2: next"), PLANS + "/ph.plan.md"))
+check("a heredoc close line -> asked", asked(run("Bash", {"command": "cat >> '%s' <<'E'\n%s\nE" % (plan_file("bh"), CLOSE)}), PLANS + "/bh.plan.md"))
+check("a phase write carrying a close line -> asked", asked(edit(plan_file("ph"), CLOSE + "\n\n## DATA RUN Phase 2: next"), PLANS + "/ph.plan.md"))
 
 for name, body in (("ordinary text", "a note"), ("a new phase", "## Phase 2: next"), ("a ROUND heading", "### ROUND 3"),
-                   ("a DATA template", "DATA (Phase N): <result file> | none"), ("DATA mid-line", "write the DATA (Phase 1) line")):
+                   ("a DATA line", DATA), ("a DATA none line", "DATA (Phase 1): none"),
+                   ("a close template", "DONE LINES CLOSED (Phase N): <ids or none>"),
+                   ("a close mid-line", "write the DONE LINES CLOSED (Phase 1) line"), ("adopted in prose", "the adopted recipe runs next"),
+                   ("NOT ADOPTED", "**Reviewed.** NOT ADOPTED: B"), ("a NOT ADOPTED heading", "## B is NOT ADOPTED")):
     check("%s -> not asked" % name, LINE not in text(edit(plan_file("q%d" % len(cases)), body, sid="s")))
-check("no frame and STATE -> not asked", LINE not in text(edit(plan_file("na", ""), DATA, sid="s")))
+check("no frame and STATE -> not asked", LINE not in text(edit(plan_file("na", ""), CLOSE, sid="s")))
 
 p = plan_file("once")
-check("first result of a phase -> asked", asked(edit(p, DATA, sid="a"), p))
-check("...its round close -> not again", LINE not in text(edit(p, CLOSE, sid="a")))
-check("...the next phase's result -> asked", asked(edit(p, "DATA (Phase 2): none", sid="a"), p))
+NONE = "DONE LINES CLOSED (Phase 1): none"
+check("first close of a phase -> asked", asked(edit(p, NONE, sid="a"), p))
+check("...the same close again -> not again", LINE not in text(edit(p, NONE, sid="a")))
+check("...a DATA line -> not asked", LINE not in text(edit(p, DATA, sid="a")))
+check("...the phase's line later naming a done line (a win) -> asked", asked(edit(p, CLOSE, sid="a"), p))
+check("...the next phase's close -> asked", asked(edit(p, "DONE LINES CLOSED (Phase 2): none", sid="a"), p))
 check("...a hand-off is always read", asked(edit(p, HANDOFF, sid="a"), p) and asked(edit(p, HANDOFF + " 2", sid="a"), p))
+check("...an adoption is always read", asked(edit(p, "ADOPTED: B", sid="a"), p) and asked(edit(p, "ADOPTED: C", sid="a"), p))
 check("...another session is asked", asked(edit(p, CLOSE, sid="b"), p))
 p = plan_file("twice")
-check("a hook registered twice asks once", asked(edit(p, DATA, call="c1"), p) and LINE not in text(edit(p, DATA, call="c1")))
+check("a hook registered twice asks once", asked(edit(p, CLOSE, call="c1"), p) and LINE not in text(edit(p, CLOSE, call="c1")))
 
 p = plan_file("deny", ANCHOR + "DATA (Phase 1): none\n\n")
-out = edit(p, "## Phase 2: next\n\nDATA (Phase 2): none")
+out = edit(p, "## Phase 2: next\n\n" + CLOSE)
 check("a refused write carries no reader line", out.get("permissionDecision") == "deny" and LINE not in json.dumps(out))
 
 # ── a reading asked for is owed until it is logged: never dropped ──
 OWE = "READER OWED since"
 p = plan_file("owed")
-ask = text(edit(p, DATA, sid="a"))
+ask = text(edit(p, CLOSE, sid="a"))
 check("the ask says defer, never skip, and how to log it", all(m in ask for m in ("never skip", "READER DEFERRED:", "READER DONE:")))
 apply = lambda body: open(p, "r+", encoding="utf-8").write(open(p, encoding="utf-8").read().replace("END\n", body + "\nEND\n", 1))
-apply(DATA)
+apply(CLOSE)
 out = edit(p, "READER DEFERRED: pause order", sid="a")
-check("a deferred reading is carried as one line", OWE in text(out) and "DATA (Phase 1)" in text(out) and LINE not in text(out))
+check("a deferred reading is carried as one line", OWE in text(out) and "DONE LINES CLOSED (Phase 1)" in text(out) and LINE not in text(out))
 apply("READER DEFERRED: pause order")
 check("...on every later write", OWE in text(edit(p, "a note", sid="a")))
 check("...in another window too", OWE in text(edit(p, "a note", sid="b")))
-out = edit(p, "DATA (Phase 2): none", sid="a")
+out = edit(p, "DONE LINES CLOSED (Phase 2): none", sid="a")
 check("...a new moment asks again and keeps the old date", asked(out, p) and "already owed since" in text(out))
 check("...through a Bash write as well", OWE in text(run("Bash", {"command": "echo 'x' >> '%s'" % p})))
 check("...reading the plan says nothing", not text(run("Bash", {"command": "grep x '%s'" % p})))
@@ -112,14 +120,19 @@ check("the DONE line pays it", OWE not in text(edit(p, "- 12-28 READER DONE: not
 apply("- 12-28 READER DONE: nothing to flag")
 check("...and it stays paid", OWE not in text(edit(p, "a note", sid="a")))
 p = plan_file("both")
-edit(p, DATA, sid="a")
-out = edit(p, "READER DONE: fine\nDATA (Phase 2): none", sid="a")
+edit(p, CLOSE, sid="a")
+out = edit(p, "READER DONE: fine\nDONE LINES CLOSED (Phase 2): none", sid="a")
 check("a write that pays and marks a new moment asks again, owing nothing older", asked(out, p) and "already owed" not in text(out))
-check("a plan with no frame is never owed", not any(OWE in text(edit(q, b, sid="a")) for q in [plan_file("nf", "")] for b in (DATA, "a note")))
+check("a plan with no frame is never owed", not any(OWE in text(edit(q, b, sid="a")) for q in [plan_file("nf", "")] for b in (CLOSE, "a note")))
 
 for f in ("READER.md", "VERIFIER.md"):
     body = open(LIB + "/reader/" + f, encoding="utf-8").read()
     check("%s ships and names no person or path" % f, body and not re.search(r"Enver|/Users/|~/", body))
+reader = open(LIB + "/reader/READER.md", encoding="utf-8").read()
+check("READER.md carries the two new questions and the permission", all(q in reader for q in (
+    "Is any target one that no version, the starting version included, has ever met?",
+    "Is something that needs judgment being counted, or a judgment turned into a pass line?",
+    "If nothing is wrong, say NOTHING-TO-FLAG; most reads should.")))
 
 fails = 0
 for name, ok in cases:

@@ -7,6 +7,7 @@ HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(HOOKS, "lib", "plan_speedbump")
 TARGET = sys.argv[1] if len(sys.argv) > 1 else HERE + "/speedbump.py"
 T = tempfile.mkdtemp()
+os.environ["SPEEDBUMP_KINDS"] = "1"   # off by default; these tests cover the switched-on path
 NOTES = T + "/My Notes"
 PLANS = NOTES + "/plans"
 os.makedirs(PLANS)
@@ -415,6 +416,13 @@ lists = lambda f: open(os.path.join(HERE, "lists", f), encoding="utf-8").read()
 check("6: the canon-change list names no tool students lack", lists("canon-change.md"), lambda o: "check_landing" not in o)
 check("6: the plan list assumes no gender", lists("spec-or-plan-doc.md"), lambda o: not re.search(r"\bhis\b", o))
 check("6: the menu has no comment lines", lists("menu.tsv"), lambda o: not any(l.startswith("#") for l in o.splitlines()))
+
+del os.environ["SPEEDBUMP_KINDS"]
+check("switch off (the default): a declared kind delivers no list and no ask", edit(plan_file("off1"), phase("Kinds: alpha")),
+      lambda o: o and "SPEED BUMP" in o and LIST not in o and ASKED not in o)
+check("switch off: a job phase with no line gets no list and no ask", edit(plan_file("off2"), phase("", "the scheduled job")),
+      lambda o: o and LIST not in o and ASKED not in o)
+os.environ["SPEEDBUMP_KINDS"] = "1"
 
 shutil.copy(LIB + "/kinds.py", T + "/kinds.keep")
 open(LIB + "/kinds.py", "w", encoding="utf-8").write("this is not python (\n")

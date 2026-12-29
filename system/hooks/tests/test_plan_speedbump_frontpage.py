@@ -87,7 +87,15 @@ sop("## Front page (read in full every time)\n\n" + "\n".join(["a " * 50] * 50))
 t = add(plan("long"), "## Phase 1: go")[1]
 t = t.split("Name this phase's build kinds")[0]   # the kinds ask follows the page and is not part of it
 t = t[t.index("SPEED BUMP"):]   # the frame/STATE ask comes first and is not part of it either
-check("a long page is cut near 1560 words", "cut here" in t and 1600 < len(t.split()) < 1710)
+check("a long page is cut near 1650 words", "cut here" in t and 1690 < len(t.split()) < 1800)
+# a page of exactly 1,640 words (heading included), short words, beside a newest-words line on a phase write
+body = ["w%03d" % (i % 1000) for i in range(1640 - 7)]
+sop("## Front page (read in full every time)\n\n" + "\n".join(" ".join(body[i:i + 20]) for i in range(0, len(body), 20)))
+WORDS = '- **His newest words:** 12-29 "make it lighter, and count the runs before the next round"'
+f = plan("fit1640", '## THE FRAME\n\n"make it lighter"\n\n### STATE\n\nthe open line\n\n' + WORDS + "\n")
+t = add(f, "## Phase 1: go")[1]
+check("a 1,640-word page and the newest words go out whole on a phase write, under the limit",
+      len(t) <= 9500 and "cut here" not in t and body[-1] in t and WORDS in t)
 sop("## Something else\n\nnothing")
 m = plan("m")
 d, t, rc = add(m, "## Phase 1: go")
@@ -168,8 +176,8 @@ d, t, rc = add(s, "## LAB 2: again")
 check("lab heading in a plan with two 'none' records: not refused, gets the page", d is None and PAGE in t and "STOP" not in t.split(PAGE)[0])
 d, t, rc = add(s, "DATA (Phase 2): none")
 check("DATA line there: not refused, gets the check", d is None and LINE in t)
-d, t, rc = add(s, "## Phase 3: more")
-check("a new Phase heading there is still refused, as before", d == "deny" and "STALL STOP" in t and PAGE not in t and LINE not in t)
+d, t, rc = add(s, "## Phase 3: DATA RUN, more")
+check("a new Phase heading there is not refused: the stall note and the check", d is None and "Two rounds have closed nothing." in t and LINE in t)
 
 # edits made by Python or sed -i: the new text is inside the command (invented plans and text)
 OLD = "## LAB 1: kites\n\n- step one\nDONE LINES CLOSED (Lab 1): none\n"

@@ -1,13 +1,14 @@
 #!/usr/bin/env python3
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
-Blocks on a counted stall (stall_check.py) with no stall brief, and on a new phase after a DATA line with no real result
-unless its heading says DATA RUN. Any error lets the write through.
+Blocks on a new phase after a DATA line with no real result unless its heading says DATA RUN. A counted stall
+(stall_check.py) never blocks: it adds one short note at the closing line and at a new phase. Any error lets the write through.
 A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the method's front page or its one-line check
 only: it never refuses, and asks for no kinds.
 A new phase, lab or round heading, DATA line or hand-off heading also echoes the plan's frame and STATE block, or asks for
 them (once per plan per day). A write that changes or removes one of the person's quoted lines in the frame is noted.
-At a DATA line, round close or hand-off it also asks the window to spawn a reader and a separate verifier (reader/).
+At a round close (a DONE LINES CLOSED line), an adoption line or a hand-off it also asks the window to spawn a reader and a
+separate verifier (reader/); a plain DATA line does not.
 All of it is text only."""
 import collections
 import datetime
@@ -47,6 +48,11 @@ N = PLANS = None   # set by main(): no notes folder, nothing to watch
 
 TEXT = ("SPEED BUMP ({plan}): New phase: data first \u2014 produce a real result before adding checks; checks scale to the stakes.\n"
         "End each phase with `DATA (Phase N): <result file> | none` and `DONE LINES CLOSED (Phase N): <ids> | none`.")
+
+# said when two phase-end records in a row closed no done line; it never blocks
+STALL_NOTE = ("Two rounds have closed nothing. Before the next round, write in the plan how many runs of the starting version "
+              "pass each done line that is still open, counted from files. If the starting version does not pass its own test, "
+              "the job is finding a first working version, not improving one.")
 
 # the data rule: the phase-end line naming the real result file, and the heading words that answer "none"
 DATA_LINE = re.compile(r"^[ \t]*(?:- )?(DATA \(Phase ([^)\n]+)\):[ \t]*(\S[^\n]*?))[ \t]*$")
@@ -249,7 +255,8 @@ def data_check(plan, before, after, cmd):
 
 
 def stall_response(plan, path, after, cmd=None):
-    """The hook's answer for a phase write into this plan: the reminder, or a refusal (stall, then data)."""
+    """The hook's answer for a phase write into this plan: the reminder (with the stall note when stalled), or the data
+    refusal."""
     out = {"hookEventName": "PreToolUse", "additionalContext": TEXT.replace("{plan}", plan)}
     try:
         import stall_check
@@ -260,14 +267,8 @@ def stall_response(plan, path, after, cmd=None):
         if status == "UNKNOWN":
             out["additionalContext"] += (' STALL COUNT: fewer than two phase-end records in this plan. At the end of each phase write, '
                                          'on its own line in the ledger: "' + stall_check.FORMAT + '" (lessons do not count).')
-        elif status == "STALLED" and not stall_check.brief_for(path, last[-1][1]):
-            brief = os.path.join(os.path.dirname(path), "%s.STALL-%s.md" % (stall_check.stem(path), datetime.date.today().isoformat()))
-            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": (
-                "STALL STOP: Phase %s and Phase %s of %s both closed no done line (%d phase-end records read). The new phase is "
-                "not written yet. Way forward: (1) with the Write tool, create %s saying what is stuck, what was tried and one "
-                "recommendation, and quoting this line exactly: %s  (2) send that brief to the coordinator. (3) Then repeat this "
-                "write; the block lifts once the brief exists. Writing the brief is never blocked."
-                % (last[0][0], last[1][0], plan, len(found), brief, last[-1][1]))}
+        elif status == "STALLED":
+            out["additionalContext"] += " " + STALL_NOTE
     except Exception as e:
         log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     try:
@@ -279,6 +280,20 @@ def stall_response(plan, path, after, cmd=None):
     except Exception as e:
         log("data", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return out
+
+
+def stall_note(write, when, call_id):
+    """STALL_NOTE when this write adds the closing line that makes the last two records both say none; else ''."""
+    try:
+        if not write or "close" not in when or (call_id and not first_flag("stall-%s" % call_id)):
+            return ""
+        path, after, _, _ = write
+        import stall_check
+        status, last = stall_check.verdict(stall_check.records(after))
+        return STALL_NOTE if status == "STALLED" and last[-1][1] not in current(path) else ""
+    except Exception as e:
+        log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return ""
 
 
 # the stop list: item 7 of the method's front page, read live; this copy only when it cannot be read
@@ -600,6 +615,12 @@ HANDOFF_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\bHAND[- ]?OFF\b", re.I)
 
 
 CLOSED_ADDED = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?DONE LINES CLOSED \((?![^\n]*:[*_]*[ \t]*<)")
+# a claim that a version is adopted: an "ADOPTED:" label (at the start of a line or of a sentence), or a heading that
+# says ADOPTED or "is adopted". The plan's own structure only; "NOT ADOPTED" and an unfilled template are no claim
+ADOPTED_LINE = re.compile(
+    r"^(?: {0,3}#{1,6}[ \t]+(?:(?!\b(?:NOT|[Nn]ot)\b).)*?(?:\bADOPTED\b|\b(?:is|are) (?:now )?adopted\b)"
+    r"|[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:.*?[.)](?:\*\*|__)?[ \t]+)?(?:\*\*|__)?(?:ADOPTED|Adopted)(?:\*\*|__)?"
+    r"[ \t]*(?:\([^)\n]*\))?[ \t]*:(?![*_]*[ \t]*(?:<|none\b|nothing\b)))")
 TESTS_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\b(?:TESTS|TEST LIST)\b", re.I)
 
 
@@ -662,7 +683,8 @@ def moments(tool, ti, path, cwd):
         known = {kinds.phase_key(plan, h) for h, _ in kinds.new_sections(before, "")}
         phase = any(kinds.phase_key(plan, h) not in known for h, _ in kinds.new_sections("\n".join(lines), ""))
         when = [w for w, found in (("handoff", (HANDOFF_HEADING,)), ("tests", (ROUND_HEADING, TESTS_HEADING)),
-                                   ("data", (DATA_ADDED,)), ("close", (CLOSED_ADDED,)))
+                                   ("data", (DATA_ADDED,)), ("close", (CLOSED_ADDED,)),
+                                   ("adopt", (ADOPTED_LINE,)))
                 if any(r.match(l) for l in lines for r in found)]
         return write, phase, when
     except Exception as e:
@@ -670,9 +692,9 @@ def moments(tool, ti, path, cwd):
     return None, False, []
 
 
-# the auto reader: at a result, a round close or a hand-off, ask the window for a fresh reader and a separate verifier
-READER_MOMENTS = ("data", "close", "handoff")
-PHASE_LABEL = re.compile(r"(?:DATA|DONE LINES CLOSED) \(([^)\n]*)\)")
+# the auto reader: at a round close, an adoption or a hand-off, ask the window for a fresh reader and a separate verifier
+READER_MOMENTS = ("close", "handoff", "adopt")
+PHASE_LABEL = re.compile(r"DONE LINES CLOSED \(([^)\n]*)\):[ \t*_]*(none\b)?", re.I)
 READER = ('AUTO READER (never blocks; after this write): spawn a helper (model sonnet) with "Follow {dir}/READER.md on '
           '{plan}". If it flags anything, spawn a second, new sonnet helper with "Follow {dir}/VERIFIER.md on {plan}. '
           'Findings: <paste them>". Act only on VERIFIED findings; in the plan ledger log each and whether you acted, on a '
@@ -686,7 +708,8 @@ READ_DONE = re.compile(r"\bREADER DONE:")   # the declared line that pays an owe
 
 def reader_text(write, when, call_id, session=None):
     """The one line asking for a reading, the one line saying a reading is still owed, or ''.
-    A hand-off is always asked for; a result or round close once per plan and phase in a session. A reading asked for stays
+    A hand-off or an adoption is always asked for; a round close once per plan and phase in a session, and once more if the
+    phase's line later names a done line (a win). A reading asked for stays
     owed, on every later write of the plan, until a write adds a "READER DONE:" line: a blocked reading waits, it is never
     dropped. A plan with no frame and STATE block gets none (there is nothing to read against). Once per tool call."""
     try:
@@ -704,15 +727,16 @@ def reader_text(write, when, call_id, session=None):
         paid = set()
         if done:
             paid, owed = owed, set()
-        if moment and session and "handoff" not in when:
-            keys = {"reader::%s::%s::%s" % (session, os.path.realpath(path), m.group(1).strip().lower())
+        if moment and session and not {"handoff", "adopt"} & set(when):
+            keys = {"reader::%s::%s::%s%s" % (session, os.path.realpath(path), m.group(1).strip().lower(),
+                                             "" if m.group(2) else "::win")
                     for line in lines for m in [PHASE_LABEL.search(line)] if m}
             moment = not keys or not keys <= seen
             seen = seen | keys
         since = min(owed)[len(prefix):] if owed else None
         if moment and not owed:
             first = next((l.strip(" -*#")[:50] for l in lines
-                          if any(r.match(l) for r in (HANDOFF_HEADING, DATA_ADDED, CLOSED_ADDED))), "this write")
+                          if any(r.match(l) for r in (HANDOFF_HEADING, CLOSED_ADDED, ADOPTED_LINE))), "this write")
             seen = seen | {"%s%s, \u00ab%s\u00bb" % (prefix, datetime.datetime.now().strftime("%Y-%m-%d %H:%M"), first)}
         kinds._remember(seen - paid)
         here = os.path.join(HERE, "reader")
@@ -735,6 +759,7 @@ def anchor_text(write, phase, when, page, call_id, session=None, taken=0):
             return []
         path, after, _, edited = write
         import kinds
+        when = [w for w in when if w != "adopt"]   # an adoption line asks for a reader only; it brings no echo
         changed = kinds.anchor_changed(current(path), edited)
         if kinds.first_write(path, session):
             when = ["first"] + when
@@ -962,12 +987,16 @@ def main():
                                write if owed_now(phase, when, page) else None)
             reader = reader_text(write, when, call, p.get("session_id"))
             anchor = anchor_text(write, phase, when, page, call, p.get("session_id"), len(reader))
-            text = joined([(reader, "NEVER", "")], anchor, [(front, "CUT_FRONT", method_sop(N) or ""), (stop_text, "NEVER", ""),
+            stall = stall_note(write, when, call)
+            text = joined([(reader, "NEVER", "")], anchor, [(stall, "NEVER", ""), (front, "CUT_FRONT", method_sop(N) or ""),
+                                       (stop_text, "NEVER", ""),
                                        ("" if page else extra, "CUT_KINDS", lists)])
             settle(marks, front, text)
             settle_lists(sent, text)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
+                if stall:
+                    log(tool, "stall")
                 if stop_text:
                     log(tool, "selfmade", flagged)
                 if extra and not page:

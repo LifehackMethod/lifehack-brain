@@ -10,7 +10,9 @@ ONLY that kind's known-mistakes list (lists/<kind>.md), with one check-after ins
 plan (a retitle or a repeated edit does not attach it again).
 
 Signals are kind-specific words only (no generic "daily", "archive", "delete"); a kind needs at least two distinct
-signals and more than any other kind. Unknown or mixed: nothing is added. The lists are build evidence, not canon."""
+signals and more than any other kind. Unknown or mixed: nothing is added. The lists are build evidence, not canon.
+
+OFF BY DEFAULT since 2026-12-29: no list and no "name your Kinds" ask goes out unless SPEEDBUMP_KINDS=1 is set."""
 import datetime
 import hashlib
 import json
@@ -18,6 +20,7 @@ import os
 import re
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+KINDS_ON = os.environ.get("SPEEDBUMP_KINDS") == "1"   # the known-mistakes lists and the Kinds ask: off by default
 SEEN = os.environ.get("KINDS_SEEN") or os.path.expanduser("~/.cache/plan-speedbump/kinds-seen.json")
 SIGNALS = {
     "scheduled-job": [r"\bscheduled[- ]jobs?\b", r"\bcron(tab)?\b", r"\blaunchd\b|\blaunchctl\b|\bLaunchAgents?\b|\.plist\b",
@@ -146,7 +149,7 @@ FRONT_HEAD = "## Front page (read in full every time)"
 FRONT_INTRO = ("THE METHOD'S FRONT PAGE. Plan this job by it: name the real thing, the mode, "
                "the rounds and what earns the next round.")
 FRONT_LINE = "Front page check: does this phase produce the real thing itself, in a round that earned its spend? %s"
-FRONT_CAP = 1560   # words
+FRONT_CAP = 1650   # words
 
 
 def front_section(sop):
@@ -585,6 +588,8 @@ def block(written, before="", plan="", after=None, sent=None, owed_now=True):
     no room for waits for the next edit of the plan.
     sent: a list that takes what would be recorded, for settle_lists() once it is known which lists went out whole;
     None records at once. owed_now: whether this write is a moment for what an earlier call could not send."""
+    if not KINDS_ON:
+        return ""
     seen = _seen()
     said_by, ask, body, guessed = {}, [], "", None
     for heading, section in new_sections(written, before):

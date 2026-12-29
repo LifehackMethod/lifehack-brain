@@ -13,13 +13,10 @@ THE LINE, written in the plan's ledger (in the plan file) at the end of every ph
   - one record per phase: a later line for the same phase corrects it, in place.
 
 STALLED = the last two records (file order) both say none. UNKNOWN = fewer than two records.
-The block lifts when a stall brief beside the plan (<plan-stem>.STALL-<YYYY-MM-DD>.md) quotes the
-last record line exactly; quoting it is what shows the brief is newer than that line.
+The speed bump adds a note when STALLED; it never refuses a write for it.
 
 Usage: stall_check.py <plan file>
 """
-import glob
-import os
 import re
 import sys
 
@@ -48,20 +45,6 @@ def verdict(found):
     return ("STALLED" if all(r[2] for r in last) else "OK"), last
 
 
-def stem(plan_path):
-    return os.path.basename(plan_path)[:-len(".plan.md")]
-
-
-def brief_for(plan_path, line):
-    """A stall brief beside the plan that quotes this record line, or None."""
-    pattern = os.path.join(glob.escape(os.path.dirname(plan_path)), glob.escape(stem(plan_path)) + ".STALL-*.md")
-    for path in sorted(glob.glob(pattern)):  # empty-ok: no brief found returns None, which keeps the block on
-        with open(path, encoding="utf-8", errors="replace") as fh:
-            if re.search(re.escape(line) + r"(?![\w,])", fh.read()):
-                return path
-    return None
-
-
 def main():
     if len(sys.argv) != 2:
         sys.exit("usage: stall_check.py <plan file>")
@@ -71,8 +54,6 @@ def main():
     print("%s: %d phase-end record(s) read, %d saying none" % (status, len(found), sum(v[1] for v in found.values())))
     for _, line, _ in last:
         print("  " + line)
-    if status == "STALLED":
-        print("  stall brief: " + (brief_for(sys.argv[1], last[-1][1]) or "none found"))
 
 
 if __name__ == "__main__":

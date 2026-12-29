@@ -4,7 +4,8 @@
 #      done line, and past build kinds kept repeating the same mistakes, because nothing spoke at the moment a
 #      new phase was written.
 # GUARDS: a Write/Edit/MultiEdit/Bash call that adds a phase heading to <notes>/plans/*.plan.md. It adds a short
-#      reminder (and, when set up, the method document's front page). The new phase may name its build kinds on a
+#      reminder (and, when set up, the method document's front page). OFF BY DEFAULT (SPEEDBUMP_KINDS=1 turns it on):
+#      the new phase may name its build kinds on a
 #      "Kinds: a, b" line ("Kinds: none" for none): it gets those known-mistakes lists (lists/, at most 3, capped),
 #      also when the line is added or corrected after the ask; 3 lists and 900
 #      words per write and per phase, the rest at the next edit. With no line it is asked once per phase (the whole menu once per plan), and a scheduled-job or
@@ -19,25 +20,27 @@
 #      page); at a moment, at most 3,000 characters (no frame on a hand-off); an ordinary edit adds nothing. All one
 #      call adds stays under 9,500; a page or list that did not go out whole is not recorded as shown, and a list
 #      waits for a later phase, result or round-close write.
-#      A DATA or DONE LINES CLOSED line (once per plan and phase in a session) or a HAND-OFF heading, on a plan with a
+#      A DONE LINES CLOSED line (once per plan and phase in a session, again if it later names a done line), a line or
+#      heading stating a version is adopted, or a HAND-OFF heading (not a plain DATA line), on a plan with a
 #      frame and STATE block, also leads with one line asking the window to spawn a reader and then a separate verifier
 #      (briefs: lib/plan_speedbump/reader/), act only on verified findings and log them in the ledger. It never blocks;
 #      a reading asked for stays owed (one line on every later write of that plan) until a "READER DONE:" line is added.
 #      the line counts inside the echo's 3,000 and the call's 9,500.
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
-#      or sed -i edit). Refuses the
-#      write in two counted cases: two phase ends in a row that closed no done line with no stall brief, and a
-#      last DATA line that names no real result unless the new heading says DATA RUN.
-# REDIRECT: every refusal states its own way forward: write <plan>.STALL-<date>.md beside the plan, or put
-#      DATA RUN in the new phase heading, or name an existing result file on the DATA line.
+#      or sed -i edit). Two phase ends
+#      in a row that closed no done line add one short note (at the closing line and at a new phase), never a refusal.
+#      Refuses the write in one counted case: a last DATA line that names no real result unless the new heading says
+#      DATA RUN.
+# REDIRECT: the refusal states its own way forward: put DATA RUN in the new phase heading, or name an existing
+#      result file on the DATA line.
 # SIGNPOST: the logic is system/hooks/lib/plan_speedbump/ (speedbump.py, kinds.py, stall_check.py, lists/); the
 #      suites are system/hooks/tests/test_plan_speedbump_*.py. A change to a refusal goes to the person.
 #      The method document is the person's own: <notes>/config/method-sop.md names it (optional).
 # FAIL_POSTURE: open, because the matcher is broad: no notes folder set, or any error, lets the write through;
 #      errors are logged to ~/.cache/plan-speedbump/fires.log (override: SPEEDBUMP_LOG). Always exit 0; a
 #      refusal is the JSON deny.
-# UPDATED: 2026-12-28
+# UPDATED: 2026-12-29
 # ─────────────────────────────────────────────────────────────────────────────
 # LHB fire-journal (B4.1): observes only; never alters this hook's decision/exit/stdout/stderr.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }
