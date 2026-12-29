@@ -26,7 +26,8 @@
 #      (briefs: lib/plan_speedbump/reader/), act only on verified findings and log them in the ledger. It never blocks;
 #      a reading asked for stays owed (one line on every later write of that plan) until a "READER DONE:" line is added.
 #      the line counts inside the echo's 3,000 and the call's 9,500.
-#      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
+#      The front page goes, on ANY write or edit of a plan, to each session and each sub-agent (session_id + agent_id)
+#      that has not had its current text, whatever headings the plan uses, and again when the text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Two phase ends
 #      in a row that closed no done line ("(Phase N)" or "(Round N)" records) add one short note once, at the write

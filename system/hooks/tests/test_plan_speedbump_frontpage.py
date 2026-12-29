@@ -267,6 +267,38 @@ check("long newest words: the page waits whole, the words go", HEAD_LINE not in 
 t = put(f, "a note")
 check("...then comes whole on a plain edit", page in t and len(t) <= 9500)
 
+# every reader gets the page on its first plan write, whatever headings the plan uses
+def fire(tool, session, agent=None, /, **ti):
+    payload = {"tool_name": tool, "cwd": T, "tool_input": ti, "session_id": session}
+    if agent:
+        payload.update(agent_id=agent, agent_type="general-purpose")
+    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps(payload), capture_output=True,
+                       text=True, env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json"))
+    return json.loads(r.stdout)["hookSpecificOutput"].get("additionalContext", "") if r.stdout.strip() else ""
+
+
+sop("## Front page (read in full every time)\n\nREAD-ONE")
+NEW = "# t\n\n## FRAME\n\n## STATE\n\n## Method\n\n1. Round 1\n2. Final\n\n## Ledger\n"
+new = PLANS + "/fresh.plan.md"
+t = fire("Write", "S1", file_path=new, content=NEW)
+open(new, "w", encoding="utf-8").write(NEW)
+check("no Phase/Round/Lab heading: the first write delivers the page", PAGE in t and "READ-ONE" in t)
+t = fire("Edit", "S1", file_path=new, old_string="## Ledger", new_string="## Ledger\n\n- a line")
+check("a second write repeats nothing", PAGE not in t and LINE not in t)
+other = plan("other")
+check("same session, another plan: not repeated", PAGE not in fire("Edit", "S1", file_path=other, old_string="END", new_string="x\nEND"))
+t = fire("Edit", "S1", "agent-a", file_path=new, old_string="## Ledger", new_string="## Ledger\n\n- sub")
+u = fire("Edit", "S1", "agent-a", file_path=new, old_string="## Ledger", new_string="## Ledger\n\n- sub 2")
+check("a sub-agent of a session that saw it gets the page, once", PAGE in t and PAGE not in u)
+check("a second sub-agent gets its own", PAGE in fire("Edit", "S1", "agent-b", file_path=new, old_string="## Ledger", new_string="## Ledger\n- b"))
+check("another session editing the same plan gets it", PAGE in fire("Edit", "S2", file_path=new, old_string="## Ledger", new_string="## Ledger\n- s2"))
+check("Bash write by a new reader delivers", PAGE in fire("Bash", "S3", command="echo 'a note' >> '%s'" % new))
+check("Bash read by a new reader is quiet", fire("Bash", "S4", command="grep -n FRAME '%s'" % new) == "")
+sop("## Front page (read in full every time)\n\nREAD-TWO")
+t = fire("Edit", "S1", file_path=new, old_string="## Ledger", new_string="## Ledger\n- changed")
+u = fire("Edit", "S1", file_path=new, old_string="## Ledger", new_string="## Ledger\n- after")
+check("a changed page is re-delivered, once", PAGE in t and "READ-TWO" in t and PAGE not in u)
+
 os.remove(SOP)
 q = plan("gone")
 put(q, "DATA (Phase 0): none")   # spends this plan's once-a-day frame/STATE ask, which is not the front page's text

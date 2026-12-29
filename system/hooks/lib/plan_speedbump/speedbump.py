@@ -3,7 +3,8 @@
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
 Blocks on a new phase after a DATA line with no real result unless its heading says DATA RUN. A counted stall
 (stall_check.py) never blocks: it adds one short note, once per stall, at the write that records the second "none".
-The method's front page is never sent cut: when it does not fit whole it is held, and goes on a later write of the plan.
+The method's front page goes on any plan write by a reader (session, or sub-agent) that has not had the current text.
+It is never sent cut: when it does not fit whole it is held, and goes on a later write of the plan.
 Any error lets the write through.
 A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the method's front page or its one-line check
 only: it never refuses, and asks for no kinds.
@@ -798,12 +799,12 @@ def joined(before, anchor, after):
     return "\n\n".join(t.strip() for t, _, _ in before + anchor + after if t.strip())
 
 
-def front_text(headings, path, round_end, marks):
+def front_text(headings, path, round_end, marks, who=""):
     """kinds.front for this write; '' on any error."""
     try:
         import kinds
         sop = method_sop(N)
-        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end, marks)
+        return kinds.front(headings, path, sop, lambda: stop_list(sop), stop_item(sop), round_end, marks, who)
     except Exception as e:
         log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
@@ -843,13 +844,13 @@ def page_gate(front, write, words_must, *must):
     return "", False
 
 
-def owed_page(front, write, marks, call_id):
+def owed_page(front, write, marks, call_id, who=""):
     """`front`, or the page an earlier write of this plan held back."""
     try:
         import kinds
         if front or not write or not kinds.page_owed(write[0]) or (call_id and not first_flag("page-%s" % call_id)):
             return front
-        return front_text(None, write[0], False, marks)
+        return front_text(None, write[0], False, marks, who)
     except Exception as e:
         log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return front
@@ -1012,6 +1013,8 @@ def main():
             plan = None
         ended = round_plan(tool, ti, path, p.get("cwd"))
         call = p.get("tool_use_id")
+        # who holds the method page in its context: a sub-agent shares its parent's session id but not its context
+        who = "/".join(str(x) for x in (p.get("session_id"), p.get("agent_id")) if x) if p.get("session_id") else ""
         flagged, stop_text = self_made_check(tool, ti, path, p.get("cwd"))
         if stop_text and not first_flag(p.get("tool_use_id")):
             stop_text = ""
@@ -1027,13 +1030,13 @@ def main():
                 try:   # the method's front page (kinds.py); adds text only
                     cmd = (ti.get("command") or "") if tool == "Bash" else None
                     ends = ended == path and first_flag(call and "front-%s" % call)
-                    front = front_text(new_phases(current(path), after, cmd), path, ends, marks)
+                    front = front_text(new_phases(current(path), after, cmd), path, ends, marks, who)
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
                 write, phase, when = moments(tool, ti, path, p.get("cwd"))
                 stall = stall_note(write, when, call)
                 reader = reader_text(write, when, call, p.get("session_id"))
-                front = owed_page(front, write, marks, call)
+                front = owed_page(front, write, marks, call, who)
                 words_must = bool(phase or when)
                 front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text)
                 # known-mistakes list for the build kind being planned (kinds.py)
@@ -1062,11 +1065,14 @@ def main():
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
-            front = front_text(None, ended, True, marks) if ended and first_flag(call and "front-%s" % call) else ""
             write, phase, when = moments(tool, ti, path, p.get("cwd"))
+            # any write of a plan brings the page to a reader that has not had it, whatever headings the plan uses
+            target = ended or (write[0] if write and who else None)
+            front = (front_text(None, target, bool(ended), marks, who)
+                     if target and first_flag(call and "front-%s" % call) else "")
             stall = stall_note(write, when, call)
             reader = reader_text(write, when, call, p.get("session_id"))
-            front = owed_page(front, write, marks, call)
+            front = owed_page(front, write, marks, call, who)
             words_must = bool(phase or when)
             front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text)
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent,
@@ -1087,7 +1093,7 @@ def main():
                 if extra and not page:
                     log(tool, "kind", "late")
                 if front:
-                    log(tool, "front", "round")
+                    log(tool, "front", "round" if ended else "write")
                 if anchor:
                     log(tool, "anchor")
                 if reader:

@@ -171,8 +171,9 @@ def front_section(sop):
     return "\n".join(out).strip()
 
 
-def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None):
-    """The method text for this write. The SOP front page goes to a plan file once per VERSION of its text; after that,
+def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None, who=""):
+    """The method text for this write. The SOP front page goes once per VERSION of its text to each reader (`who`: the
+    session id, plus the agent id inside a sub-agent; with none, to each plan file); after that,
     one check once per new phase (`headings`: the phase headings this write newly adds) or per write that ends a round
     (`round_end`), with the stop list written out (stops() returns it; item is the live paragraph or '', added to a page
     that the length cap cut before reaching it). headings None: the write adds no phase heading. No method document
@@ -196,7 +197,7 @@ def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None)
         page += "\n\n" + item
     seen = _seen()
     plan = "front::" + os.path.realpath(plan_path)
-    version = "%s::page %s" % (plan, hashlib.sha256(page.encode("utf-8")).hexdigest()[:12])
+    version = "%s::page %s" % ("front-read::" + who if who else plan, hashlib.sha256(page.encode("utf-8")).hexdigest()[:12])
     keys = [phase_key(plan, h) for h in headings or [] if NUM.search(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
     new = [k for k in keys if k not in seen]
     if version not in seen:
