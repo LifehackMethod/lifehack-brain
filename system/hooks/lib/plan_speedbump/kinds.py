@@ -423,6 +423,29 @@ def latest(words, room):
     return "%s\n%s\n%s" % (head, note, sep.join(kept))
 
 
+def newest(text, plan_path):
+    """The newest words (or, with none, the STATE block) as a phase write or the method page shows them; "" with none."""
+    by = {rank: part for part, rank, _ in anchor_parts(text, plan_path)}
+    if CUT_WORDS in by:
+        return latest(by[CUT_WORDS], PHASE_WORDS)
+    return cut(by.get(CUT_STATE, ""), PHASE_WORDS, plan_path)
+
+
+def _page_key(plan_path):
+    return "page-owed::" + os.path.realpath(plan_path)
+
+
+def page_owed(plan_path):
+    """Whether the method page was held back from an earlier write of this plan because it did not fit whole."""
+    return _page_key(plan_path) in _seen()
+
+
+def owe_page(plan_path, owed):
+    seen, key = _seen(), _page_key(plan_path)
+    if owed != (key in seen):
+        _remember(seen | {key} if owed else seen - {key})
+
+
 def anchor(text, plan_path, when=(), shape="moment", taken=0):
     """The echo as parts for fit(), from `text`, the plan as the write leaves it. shape "phase" (a new phase) and
     "page" (the method page goes out in this call): the newest words only. "moment": the STATE block, newest words and
@@ -433,9 +456,7 @@ def anchor(text, plan_path, when=(), shape="moment", taken=0):
         head = [(ANCHOR_ECHO, NEVER, plan_path)]
         by = {rank: part for part, rank, _ in parts}
         if shape != "moment":
-            if CUT_WORDS in by:
-                return head + [(latest(by[CUT_WORDS], PHASE_WORDS), CUT_WORDS, plan_path)]
-            return head + [(cut(by.get(CUT_STATE, ""), PHASE_WORDS, plan_path), CUT_STATE, plan_path)]
+            return head + [(newest(text, plan_path), CUT_WORDS if CUT_WORDS in by else CUT_STATE, plan_path)]
         lines = [(t, NEVER, plan_path) for t in [ANCHOR_WHEN[w] for w in when if w in ANCHOR_WHEN] + [conditions(when)] if t]
         body = [p for p in parts if p[1] != CUT_FRAME]
         frame = [p for p in parts if p[1] == CUT_FRAME]

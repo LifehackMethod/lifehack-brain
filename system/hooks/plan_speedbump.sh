@@ -29,7 +29,9 @@
 #      The front page comes again when its text changes. A new LAB / LABORATORY / ROUND heading, or a new
 #      "DATA (" / "DONE LINES CLOSED (" line, also brings the page or its one-line check, and nothing else (also when the text sits inside a Python
 #      or sed -i edit). Two phase ends
-#      in a row that closed no done line add one short note (at the closing line and at a new phase), never a refusal.
+#      in a row that closed no done line ("(Phase N)" or "(Round N)" records) add one short note once, at the write
+#      recording the second, never a refusal. The method page is never sent cut: one that does not fit whole beside
+#      what this moment needs is held and sent on a later write of the plan.
 #      Refuses the write in one counted case: a last DATA line that names no real result unless the new heading says
 #      DATA RUN.
 # REDIRECT: the refusal states its own way forward: put DATA RUN in the new phase heading, or name an existing

@@ -177,7 +177,7 @@ check("lab heading in a plan with two 'none' records: not refused, gets the page
 d, t, rc = add(s, "DATA (Phase 2): none")
 check("DATA line there: not refused, gets the check", d is None and LINE in t)
 d, t, rc = add(s, "## Phase 3: DATA RUN, more")
-check("a new Phase heading there is not refused: the stall note and the check", d is None and "Two rounds have closed nothing." in t and LINE in t)
+check("a new Phase heading there is not refused: the check, no second stall note", d is None and "Two rounds have" not in t and LINE in t)
 
 # edits made by Python or sed -i: the new text is inside the command (invented plans and text)
 OLD = "## LAB 1: kites\n\n- step one\nDONE LINES CLOSED (Lab 1): none\n"
@@ -224,6 +224,48 @@ for i, (name, body) in enumerate((("two bullet fences", "- ```\n  x\n  ```\n\nLA
                                   ("a lone indented fence", "    ```\n\nLAB\n"),
                                   ("an unclosed fence", "```\nstray\n\nLAB\n"))):
     check("lab heading seen with %s" % name, PAGE in put(plan("fence%d" % i), body.replace("LAB", "## LAB 1")))
+
+# the page goes whole or not at all: 1,645 words and 9,146 characters of real-length sentences
+HEAD_LINE = "## Front page (read in full every time)"
+PARA = ("Name the real thing before anything else, in the words the person used for it, and say which mode this job is in. "
+        "A round earns its spend only when it produces that thing from real material and someone can look at it. "
+        "Count what the starting version already passes before trying to improve it.")
+words = (PARA.split() * 40)[:1645 - len(HEAD_LINE.split()) - 1] + ["LAST-MARK"]
+spare = 9146 - len(HEAD_LINE) - 2
+lengths = lambda: len(" ".join(words))
+i = 0
+while lengths() != spare:   # nudge word lengths until the page is exactly the size wanted
+    long = lengths() > spare
+    if long and len(words[i % 1600]) > 2:
+        words[i % 1600] = words[i % 1600][:-1]
+    elif not long:
+        words[i % 1600] += "s"
+    i += 1
+page = HEAD_LINE + "\n\n" + " ".join(words)
+sop(page)
+check("fixture: the page is 1,645 words and 9,146 characters", (len(page.split()), len(page)) == (1645, 9146))
+ANCH = '## THE FRAME\n\n"make it lighter"\n\n### STATE\n\nthe open line\n\n%s\n'
+WORDS = '- **His newest words:** 12-29 "count the runs first"'
+f = plan("real", ANCH % WORDS)
+d, t, rc = add(f, "## Phase 1: go")
+print("      plain phase start, 9,146-character page: %d characters" % len(t))
+check("plain phase start: the whole page and the newest words, under the limit",
+      page in t and WORDS in t and len(t) <= 9500 and "cut here" not in t)
+check("...and it is not owed: the next write adds nothing", put(f, "a note") == "")
+f = plan("stall-real", ANCH % WORDS + "DONE LINES CLOSED (Phase 1): none\n")
+d, t, rc = add(f, "DONE LINES CLOSED (Phase 2): none\n\n## Phase 3: DATA RUN, go")
+check("stalled phase start: the note, the reader request and the newest words go now",
+      d is None and "Two rounds have closed nothing." in t and "AUTO READER" in t and WORDS in t)
+check("...and no part of the page, under the limit", PARA[:40] not in t and HEAD_LINE not in t and "cut here" not in t and len(t) <= 9500)
+t = put(f, "a note")
+check("...the whole page arrives on the next write", page in t and "cut here" not in t and len(t) <= 9500)
+t = put(f, "another note")
+check("...once; the still-owed reading line returns after it", HEAD_LINE not in t and t.startswith("READER OWED"))
+f = plan("long-words", ANCH % ('- **His newest words:** 12-29 "' + "and count the runs " * 40 + '"'))
+t = add(f, "## Phase 1: go")[1]
+check("long newest words: the page waits whole, the words go", HEAD_LINE not in t and "count the runs" in t)
+t = put(f, "a note")
+check("...then comes whole on a plain edit", page in t and len(t) <= 9500)
 
 os.remove(SOP)
 q = plan("gone")

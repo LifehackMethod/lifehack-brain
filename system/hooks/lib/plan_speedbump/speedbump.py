@@ -2,7 +2,9 @@
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
 Blocks on a new phase after a DATA line with no real result unless its heading says DATA RUN. A counted stall
-(stall_check.py) never blocks: it adds one short note at the closing line and at a new phase. Any error lets the write through.
+(stall_check.py) never blocks: it adds one short note, once per stall, at the write that records the second "none".
+The method's front page is never sent cut: when it does not fit whole it is held, and goes on a later write of the plan.
+Any error lets the write through.
 A new LAB / LABORATORY / ROUND heading or a new end-of-round line brings the method's front page or its one-line check
 only: it never refuses, and asks for no kinds.
 A new phase, lab or round heading, DATA line or hand-off heading also echoes the plan's frame and STATE block, or asks for
@@ -255,8 +257,7 @@ def data_check(plan, before, after, cmd):
 
 
 def stall_response(plan, path, after, cmd=None):
-    """The hook's answer for a phase write into this plan: the reminder (with the stall note when stalled), or the data
-    refusal."""
+    """The hook's answer for a phase write into this plan: the reminder, or the data refusal."""
     out = {"hookEventName": "PreToolUse", "additionalContext": TEXT.replace("{plan}", plan)}
     try:
         import stall_check
@@ -267,8 +268,6 @@ def stall_response(plan, path, after, cmd=None):
         if status == "UNKNOWN":
             out["additionalContext"] += (' STALL COUNT: fewer than two phase-end records in this plan. At the end of each phase write, '
                                          'on its own line in the ledger: "' + stall_check.FORMAT + '" (lessons do not count).')
-        elif status == "STALLED":
-            out["additionalContext"] += " " + STALL_NOTE
     except Exception as e:
         log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     try:
@@ -283,14 +282,14 @@ def stall_response(plan, path, after, cmd=None):
 
 
 def stall_note(write, when, call_id):
-    """STALL_NOTE when this write adds the closing line that makes the last two records both say none; else ''."""
+    """STALL_NOTE when this write starts a stall (the last two records did not both say none, and now do); else ''."""
     try:
         if not write or "close" not in when or (call_id and not first_flag("stall-%s" % call_id)):
             return ""
         path, after, _, _ = write
         import stall_check
-        status, last = stall_check.verdict(stall_check.records(after))
-        return STALL_NOTE if status == "STALLED" and last[-1][1] not in current(path) else ""
+        verdict = lambda text: stall_check.verdict(stall_check.records(text))[0]
+        return STALL_NOTE if verdict(after) == "STALLED" and verdict(current(path)) != "STALLED" else ""
     except Exception as e:
         log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     return ""
@@ -810,12 +809,88 @@ def front_text(headings, path, round_end, marks):
     return ""
 
 
-def settle(marks, front, text):
-    """Tell kinds.py whether the front-page text is in `text` whole; on any error nothing is recorded."""
+def page_body(front):
+    """The method page inside this front text, without its intro line; "" when the text is not the page."""
+    if not has_page(front):
+        return ""
+    import kinds
+    return front.strip()[len(kinds.FRONT_INTRO):].strip()
+
+
+def asking(reader):
+    """The reader line when it asks for a reading now; "" for the repeated line that only says one is still owed."""
+    return "" if reader.startswith("READER OWED") else reader
+
+
+def page_gate(front, write, words_must, *must):
+    """(the front text to send, whether the page goes). The page goes only whole: with the texts that must go now (`must`,
+    a changed-words note, and the newest words when this write is a phase or a moment) it has to fit the limit, else it is
+    held and owed to the plan. A page too long to ever go whole is the one that is still sent cut."""
+    try:
+        body = page_body(front)
+        if not body:
+            return front, False
+        import kinds
+        if len(body) <= kinds.LIMIT and write:
+            path, after, _, edited = write
+            texts = [kinds.anchor_changed(current(path), edited), kinds.newest(after, path) if words_must else ""]
+            if len("\n\n".join(t.strip() for t in list(must) + texts + [body] if t.strip())) > kinds.LIMIT:
+                kinds.owe_page(path, True)
+                return "", False
+        return front, True
+    except Exception as e:
+        log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return "", False
+
+
+def owed_page(front, write, marks, call_id):
+    """`front`, or the page an earlier write of this plan held back."""
+    try:
+        import kinds
+        if front or not write or not kinds.page_owed(write[0]) or (call_id and not first_flag("page-%s" % call_id)):
+            return front
+        return front_text(None, write[0], False, marks)
+    except Exception as e:
+        log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return front
+
+
+def make_room(front, reader, reminder, anchor, others, words_must):
+    """(front, reader, reminder, anchor) with what may be left out beside a whole page dropped, in this order, until all
+    fits: the still-owed reader line, the reminder, the page's intro line, the anchor's heading, and the newest words when
+    nothing calls for them now."""
+    try:
+        import kinds
+        body = page_body(front)
+        over = lambda: len("\n\n".join(t.strip() for t in [a[0] for a in anchor] + [reader, reminder, front] + others
+                                        if t.strip())) > kinds.LIMIT
+        if not body or len(body) > kinds.LIMIT:
+            return front, reader, reminder, anchor
+        if over() and not asking(reader):
+            reader = ""
+        if over():
+            reminder = ""
+        if over():
+            front = "\n\n" + body
+        if over():
+            anchor = [a for a in anchor if a[0] != kinds.ANCHOR_ECHO]
+        if over() and not words_must:
+            anchor = [a for a in anchor if a[1] not in (kinds.CUT_WORDS, kinds.CUT_STATE)]
+    except Exception as e:
+        log("fit", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return front, reader, reminder, anchor
+
+
+def settle(marks, front, text, path=None):
+    """Tell kinds.py whether the whole page (or the one-line check) is in `text`; a page that went whole is no longer
+    owed. On any error nothing is recorded."""
     try:
         import kinds
         if front.strip():
-            kinds.settle(marks, front.strip() in text)
+            whole = (page_body(front) or front.strip()) in text
+            kinds.settle(marks, whole)
+            if whole and path and page_body(front):
+                kinds.owe_page(path, False)
     except Exception as e:
         log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
 
@@ -956,7 +1031,11 @@ def main():
                 except Exception as e:
                     log("front", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
                 write, phase, when = moments(tool, ti, path, p.get("cwd"))
-                page = has_page(front)
+                stall = stall_note(write, when, call)
+                reader = reader_text(write, when, call, p.get("session_id"))
+                front = owed_page(front, write, marks, call)
+                words_must = bool(phase or when)
+                front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text)
                 # known-mistakes list for the build kind being planned (kinds.py)
                 extra = kinds_text(tool, ti, path, p.get("cwd"), True, call, sent,
                                    write if owed_now(phase, when, page) else None)
@@ -966,32 +1045,38 @@ def main():
                 if stop_text:   # a stop the plan wrote for itself
                     stop = stop_text
                     log(tool, "selfmade", flagged)
-                reader = reader_text(write, when, call, p.get("session_id"))
                 anchor = anchor_text(write, phase, when, page, call, p.get("session_id"), len(reader))
                 if anchor:
                     log(tool, "anchor")
                 if reader:
                     log(tool, "reader")
+                if stall:
+                    log(tool, "stall")
+                front, reader, reminder, anchor = make_room(front, reader, answer["additionalContext"], anchor,
+                                                            [stall, stop], words_must)
                 answer["additionalContext"] = joined([(reader, "NEVER", path)], anchor, [   # beside the method page, the lists wait
-                    (answer["additionalContext"], "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
+                    (stall, "NEVER", path), (reminder, "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
                     ("" if page else extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
-                settle(marks, front, answer["additionalContext"])
+                settle(marks, front, answer["additionalContext"], path)
                 settle_lists(sent, answer["additionalContext"])
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             front = front_text(None, ended, True, marks) if ended and first_flag(call and "front-%s" % call) else ""
             write, phase, when = moments(tool, ti, path, p.get("cwd"))
-            page = has_page(front)
+            stall = stall_note(write, when, call)
+            reader = reader_text(write, when, call, p.get("session_id"))
+            front = owed_page(front, write, marks, call)
+            words_must = bool(phase or when)
+            front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text)
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent,
                                write if owed_now(phase, when, page) else None)
-            reader = reader_text(write, when, call, p.get("session_id"))
             anchor = anchor_text(write, phase, when, page, call, p.get("session_id"), len(reader))
-            stall = stall_note(write, when, call)
+            front, reader, _, anchor = make_room(front, reader, "", anchor, [stall, stop_text], words_must)
             text = joined([(reader, "NEVER", "")], anchor, [(stall, "NEVER", ""), (front, "CUT_FRONT", method_sop(N) or ""),
                                        (stop_text, "NEVER", ""),
                                        ("" if page else extra, "CUT_KINDS", lists)])
-            settle(marks, front, text)
+            settle(marks, front, text, write[0] if write else None)
             settle_lists(sent, text)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))

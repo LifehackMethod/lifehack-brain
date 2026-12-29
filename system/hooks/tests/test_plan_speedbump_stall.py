@@ -53,23 +53,27 @@ def check(label, got, want):
 
 stalled = plan("zz-stalled", rec("1", "none", "none (lessons written: 4)"))
 verdict, text = add(stalled)
-check("stalled: Edit adds a phase -> note, not refused", verdict, "note")
-check("the note comes once", text.count(NOTE), 1)
+check("already stalled: a new phase is not refused and gets no second note", (verdict, NOTE in text), ("pass", False))
+check("...by Bash append", hook("Bash", command="printf '\\n### Phase 9\\n' >> %s" % stalled)[0], "pass")
 check("no refusal and no brief asked for", "STALL STOP" in text or ".STALL-" in text, False)
-check("stalled: Bash append of a phase", hook("Bash", command="printf '\\n### Phase 9\\n' >> %s" % stalled)[0], "note")
-check("stalled: MultiEdit", hook("MultiEdit", file_path=stalled, edits=[{"old_string": "END", "new_string": "## PHASE 9"}])[0], "note")
-check("stalled: Write of the whole plan without the records", hook("Write", file_path=stalled, content="## Phase 9\n")[0], "note")
-check("second none added in the same write as the phase",
+check("second none added in the same write as the phase -> note",
       hook("Edit", file_path=plan("zz-same", rec("none")), old_string="END", new_string=rec("x", "none").split("\n")[1] + "\n### Phase 3")[0], "note")
 
 second = rec("x", "none").split("\n")[1]
 verdict, text = hook("Edit", file_path=plan("zz-close", rec("none")), old_string="END", new_string=second + "\nEND")
-check("closing line that makes it two nones -> note", (verdict, text.count(NOTE)), ("note", 1))
+check("closing line that makes it two nones -> note, once", (verdict, text.count(NOTE)), ("note", 1))
 check("...the same by Bash append",
       hook("Bash", command="echo '%s' >> %s" % (second, plan("zz-close-b", rec("none"))))[0], "note")
-check("first none closes: no note", NOTE in hook("Edit", file_path=plan("zz-first", ""), old_string="END", new_string=rec("none") + "END")[1], False)
-check("a closing line that closes a done line: no note",
-      NOTE in hook("Edit", file_path=plan("zz-win", rec("none")), old_string="END", new_string="DONE LINES CLOSED (Phase 2): 1\nEND")[1], False)
+check("a third none is the same stall: no note",
+      NOTE in hook("Edit", file_path=plan("zz-third", rec("none", "none")), old_string="END", new_string="DONE LINES CLOSED (Phase 3): none\nEND")[1], False)
+rounds = "DONE LINES CLOSED (Round 1): none\n"
+two = lambda name, ledger, line: NOTE in hook("Edit", file_path=plan(name, ledger), old_string="END", new_string=line + "\nEND")[1]
+check("Round lines are records", two("zz-rounds", rounds, "DONE LINES CLOSED (Round 2): none"), True)
+check("Round 1 and Phase 1 are two records", two("zz-mixed", rounds, "DONE LINES CLOSED (Phase 1): none"), True)
+check("a pending 'none yet' is no record", two("zz-yet", rounds, "DONE LINES CLOSED (Round 2): none yet"), False)
+check("a Lab line is no record", two("zz-labline", rounds, "DONE LINES CLOSED (Lab 2): none"), False)
+check("first none closes: no note", two("zz-first", "", rec("none").strip()), False)
+check("a closing line that closes a done line: no note", two("zz-win", rec("none"), "DONE LINES CLOSED (Phase 2): 1"), False)
 check("a plain edit of a stalled plan says nothing", hook("Edit", file_path=stalled, old_string="END", new_string="note")[0], "silent")
 
 check("OK: last phase closed a line", add(plan("zz-ok", rec("none", "none", "2")))[0], "pass")

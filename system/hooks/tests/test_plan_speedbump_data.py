@@ -104,7 +104,7 @@ check("reminder is two lines", len(add(plan("zz-two", "DATA (Phase 1): records/r
 
 st = plan("zz-stall", "DATA (Phase 1): records/result one.md\nDONE LINES CLOSED (Phase 1): none\nDONE LINES CLOSED (Phase 2): none")
 v, r = add(st)
-check("stall never blocks with good data: the note only", v != "deny" and "Two rounds have closed nothing." in r, True)
+check("stall never blocks with good data", v != "deny" and "STALL STOP" not in r, True)
 brief = "%s/zz-stall.STALL-%s.md" % (PLANS, datetime.date.today())
 check("a stall brief write is still untouched", hook("Write", file_path=brief, content="DONE LINES CLOSED (Phase 2): none\n## Phase 3")[0], "silent")
 

@@ -3,14 +3,14 @@
 
 THE LINE, written in the plan's ledger (in the plan file) at the end of every phase:
 
-    DONE LINES CLOSED (Phase <N>): <ids or none>
+    DONE LINES CLOSED (Phase <N>): <ids or none>      (or "(Round <N>)"; a lab line is not a record, as a lab is no phase)
 
   - starts the line; only spaces or one "- " bullet may come before it. No bold, no table cell.
   - <N> is the phase's label (2, 3b). <ids> are the frame's done lines shown met in that phase
     (for example: 1, 4). If none closed, the value starts with the word none.
   - lessons and notes never count: nothing but these lines is read.
-  - lines inside ``` fences, and the unfilled template (a value with "<"), are ignored.
-  - one record per phase: a later line for the same phase corrects it, in place.
+  - lines inside ``` fences, the unfilled template (a value with "<") and a pending "none yet" are ignored.
+  - one record per phase or round: a later line for the same one corrects it, in place.
 
 STALLED = the last two records (file order) both say none. UNKNOWN = fewer than two records.
 The speed bump adds a note when STALLED; it never refuses a write for it.
@@ -21,7 +21,7 @@ import re
 import sys
 
 FORMAT = "DONE LINES CLOSED (Phase <N>): <ids or none>"
-RECORD = re.compile(r"^[ \t]*(?:- )?(DONE LINES CLOSED \(Phase ([^)\n]+)\):[ \t]*(\S[^\n]*?))[ \t]*$")
+RECORD = re.compile(r"^[ \t]*(?:- )?(DONE LINES CLOSED \(((?:Phase|Round) [^)\n]+)\):[ \t]*(\S[^\n]*?))[ \t]*$")
 
 
 def records(text):
@@ -32,7 +32,7 @@ def records(text):
             fence = not fence
             continue
         m = None if fence else RECORD.match(line)
-        if m and "<" not in m.group(3):
+        if m and "<" not in m.group(3) and not re.match(r"none yet\b", m.group(3), re.I):
             found[m.group(2).strip().lower()] = (m.group(1), bool(re.match(r"none\b", m.group(3), re.I)))
     return found
 
