@@ -160,9 +160,12 @@ logged = lambda: open(T + "/log", encoding="utf-8").read()
 
 # what must stay quiet comes first: an ordinary edit gets nothing new
 for name, body in (("ordinary text", "a note"), ("a DATA line", DATA), ("a LAB heading", "## LAB 2: try"),
-                   ("a deep Round heading", "#### Round 9"), ("a phase already in the plan, retitled", "## Phase 1: start again"),
+                   ("a deep Round heading", "#### Round 9"), ("a heading that only mentions a phase", "## What Phase 2 will not do"),
+                   ("another that names one at its end", "## THE ALTITUDES FOR PHASE 5"),
                    ("a phase heading inside a fence", "```\n## Phase 9: example\n```"), ("a container heading", "## LATER PHASES")):
     check("frame check quiet: %s" % name, FC not in text(edit(plan_file("fq%d" % len(cases)), body, sid="f")))
+retitle = lambda path, old, new, **kw: run("Edit", {"file_path": path, "old_string": old, "new_string": new}, **kw)
+check("frame check quiet: a phase already in the plan, retitled", FC not in text(retitle(plan_file("fqr"), "## Phase 1: start", "## Phase 1: start again", sid="f")))
 q = plan_file("fnone", "")
 check("no frame in the plan -> no frame check at a new phase, nothing recorded",
       FC not in text(fire(q, "## Phase 2: next", sid="f")) and FC not in text(edit(q, "a note", sid="f"))
@@ -197,7 +200,8 @@ check("FRAME-CHECK.md ships and names no person or path", not re.search(r"Enver|
 check("the three briefs call it the frame, its one name", not any(re.search(r"(?i)north star", open(LIB + "/reader/" + f, encoding="utf-8").read())
                                                             for f in ("FRAME-CHECK.md", "READER.md", "VERIFIER.md")))
 put(p, "## Phase 2: next\n\nDo the next thing.")
-check("...the same phase again -> not asked again", FC not in text(edit(p, "## Phase 2: next, retitled", sid="f")))
+check("...the same phase retitled -> not asked again", FC not in text(retitle(p, "## Phase 2: next", "## Phase 2: next, retitled", sid="f")))
+check("...a line added under it -> not asked again", FC not in text(retitle(p, "Do the next thing.", "Do the next thing.\n- and one more step", sid="f")))
 check("...an ordinary edit after it -> nothing", FC not in text(edit(p, "a note", sid="f")) and FC not in text(edit(p, "a note", sid="g")))
 
 for i, (name, body, label) in enumerate((("a round heading", "### ROUND 3", "(Phase 1, Round 3)"), ("a lettered phase", "## Phase B: more", "(Phase B)"),
@@ -239,8 +243,64 @@ open(LIB + "/reader/FRAME-CHECK.md", "a", encoding="utf-8").write("\nAlways repl
 t = text(edit(plan_file("fhash"), "## Phase 2: next", sid="f"))
 check("a changed fixed brief is refused: no brief written, and the ask says so",
       "NO BRIEF WAS WRITTEN" in t and "Follow the brief at" not in t and not os.path.exists(T + "/frame-check/fhash.phase-2.md"))
+put(PLANS + "/fhash.plan.md", "## Phase 2: next")
+check("...said once: a later write does not repeat it", "NO BRIEF" not in text(edit(PLANS + "/fhash.plan.md", "a note", sid="f")))
 shutil.copy(T + "/fixed.keep", LIB + "/reader/FRAME-CHECK.md")
-check("...restored, the next plan is briefed again", bool(brief_of(text(edit(plan_file("fhash2"), "## Phase 2: next", sid="f")))))
+t = text(edit(PLANS + "/fhash.plan.md", "a note", sid="f"))
+check("...restored: the ask that was owed arrives with the next write of that plan", t.count(FC) == 1 and "(Phase 2)" in t and bool(brief_of(t)))
+check("...and the next plan is briefed as usual", bool(brief_of(text(edit(plan_file("fhash2"), "## Phase 2: next", sid="f")))))
+# the same fixed brief checked out with CRLF line ends (git autocrlf on Windows) is the same text
+open(LIB + "/reader/FRAME-CHECK.md", "wb").write(FIXED.replace("\n", "\r\n").encode("utf-8"))
+t = text(edit(plan_file("fcrlf"), "## Phase 2: next", sid="f"))
+check("a CRLF copy of the fixed brief is used: the brief is written, with LF line ends",
+      "NO BRIEF" not in t and brief_text(t).startswith(FIXED.rstrip("\n") + "\n\n") and "\r" not in brief_text(t))
+shutil.copy(T + "/fixed.keep", LIB + "/reader/FRAME-CHECK.md")
+# no brief can be written (its folder is not a folder): said once, never lost, asked when it can be
+os.rename(T + "/frame-check", T + "/frame-check.keep")
+open(T + "/frame-check", "w", encoding="utf-8").close()
+p = plan_file("fnobrief")
+t = text(fire(p, "## Phase 2: next\n\nFRAME CHECK DONE (Phase 1): CANNOT TELL", sid="f"))
+check("a brief that cannot be written: the window is told, and the rest of the hook's lines still go",
+      "NO BRIEF COULD BE WRITTEN" in t and "Follow the brief at" not in t and "CANNOT TELL: supply what the reader named" in t)
+check("...told once", "NO BRIEF" not in text(fire(p, "a note", sid="f")))
+os.remove(T + "/frame-check")
+os.rename(T + "/frame-check.keep", T + "/frame-check")
+t = text(fire(p, "another note", sid="f"))
+check("...and the ask arrives once the brief can be written", t.count(FC) == 1 and "(Phase 2)" in t and bool(brief_of(t)))
+check("...the log says why", re.search(r"framecheck\tno-brief\tfnobrief\.plan\.md Phase 2 \w+Error", logged()) is not None)
+
+# a phase or round planned again under the same number is checked again, never silently skipped
+p = plan_file("freplan")
+fire(p, "## Phase 2: first plan\n\n- step a\n- step b", sid="f")
+kept = open(p, encoding="utf-8").read().replace("## Phase 2: first plan\n\n- step a\n- step b\n", "")   # archived away
+open(p, "w", encoding="utf-8").write(kept)
+edit(p, "a note", sid="f")   # a write while the phase is gone
+t = text(fire(p, "## Phase 2: planned again\n\n- step c", sid="f"))
+check("a phase archived away and written again under the same number -> asked again", t.count(FC) == 1 and "(Phase 2)" in t)
+t = text(fire(p, "## Phase 1: a second Phase 1, after the first\n\n- new work", sid="f"))
+check("a second heading with a number the plan already holds -> asked (a re-plan, not a repeat)", t.count(FC) == 1 and "(Phase 1)" in t
+      and "> ## Phase 1: a second Phase 1, after the first" in brief_text(t))
+p = plan_file("frewrite")
+fire(p, "## Phase 2: go\n\n- step a\n- step b\n- step c", sid="f")
+check("one line of a phase changed -> not asked again", FC not in text(retitle(p, "- step b", "- step b, done", sid="f")))
+t = text(retitle(p, "- step a\n- step b\n- step c", "- a different route\n- with other steps", sid="f"))
+check("everything under a phase's heading replaced (the phase written again) -> asked again", t.count(FC) == 1 and "(Phase 2)" in t)
+p = plan_file("frounds")
+fire(p, "### Round 1\n\n- try one", sid="f")
+t = text(fire(p, "## ARCHIVE\n\n### Round 1\n\n- the new first round", sid="f"))
+check("rounds that start again at Round 1 -> asked again", t.count(FC) == 1 and "Round 1" in t)
+p = plan_file("fround0")
+fire(p, "### ROUND: the first try\n\n- x", sid="f")
+check("a round with no number, retitled -> not asked again", FC not in text(retitle(p, "### ROUND: the first try", "### ROUND: the first try, renamed", sid="f")))
+p = plan_file("fmention")
+fire(p, "## What Phase 2 will not do\n\n- nothing", sid="f")
+t = text(fire(p, "### Round 1", sid="f"))
+check("a round under a heading that only mentions Phase 2 is a round of Phase 1", t.count(FC) == 1 and "(Phase 1, Round 1)" in t)
+big = plan_file("fbig", ANCHOR.replace("the open line", "the open line\n" + "- a long state line that is not his words\n" * 400))
+body = brief_text(text(edit(big, "## Phase 2: next", sid="f")))
+check("a very long STATE block is cut in the brief; his newest words stay whole",
+      '> - **His newest words:** "make it lighter"' in body and "(cut here; read the rest in the plan)" in body and len(body) < 16000)
+
 
 # a reading not logged before the next phase is named there once; whether it was done is recorded
 p = plan_file("flate")
@@ -282,6 +342,10 @@ t = said("FRAME CHECK DONE (Phase 3): CANNOT TELL, the result file is missing")
 check("cannot tell -> name what is missing, read once more, then an open line and go on",
       "CANNOT TELL: supply what the reader named as missing and have it read once more." in t and "log an open line" in t and "go on" in t)
 check("a verdict line with no verdict word is asked for one", "names no verdict" in said("FRAME CHECK DONE (Phase 3): fine"))
+t = said("FRAME CHECK DONE (Phase 4): DRIFTED (outcome; the wording of the target was changed and the bar lowered; line: other work)")
+check("a drift that only mentions wording is a confirmed drift, not 'go on'", "CONFIRMED DRIFT, FIRST ON THIS LINE" in t and "WORDING ONLY" not in t)
+check("'NOT ON TRACK' is a drift, not on track", "CONFIRMED DRIFT" in said("FRAME CHECK DONE (Phase 4): NOT ON TRACK; line: a third thing"))
+check("'drifted, in wording alone' is wording only", "DRIFT IN WORDING ONLY" in said("FRAME CHECK DONE (Phase 4): drifted, in wording alone"))
 check("'ON TRACK (not drifted)' is on track", not said("FRAME CHECK DONE (Phase 3): ON TRACK (not drifted)"))
 t = text(run("Bash", {"command": "echo '- 2027-01-01 FRAME CHECK DONE (Phase 3): CANNOT TELL' >> '%s'" % p}))
 check("a dated verdict appended by a shell command is read too", "CANNOT TELL: supply what the reader named" in t)

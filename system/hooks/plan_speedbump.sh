@@ -39,7 +39,11 @@
 #      reader/FRAME-CHECK.md, used only while its recorded hash matches, then the plan's frame, STATE block, say-back
 #      and the two phases, every line quoted. The reader looks forward and back, by the meaning of the desired outcome
 #      (which outranks a criterion that can be met without serving it), and answers ON TRACK, DRIFTED (how far) or
-#      CANNOT TELL. The ask never blocks. The verdict is logged on a plan line "FRAME CHECK DONE (...)"; a reading not
+#      CANNOT TELL. The ask never blocks. A phase heading STARTS with "Phase <number or capital letter>"; one that
+#      only mentions a phase is not one. A phase or round written again is asked again: a second heading with a number
+#      the plan holds, one whose number had left the plan, or one whose text under the heading was replaced. If no
+#      brief can be written (the fixed text fails its hash, CRLF line ends aside, or the file cannot be written) the
+#      window is told once and the ask stays owed. The verdict is logged on a plan line "FRAME CHECK DONE (...)"; a reading not
 #      logged by the next phase write is named once there, and fires.log records asked / held / done / not-done.
 #      A logged verdict gets the one line that follows it: wording-only drift, go on; a first and a second confirmed
 #      drift on a line, stop spending on it and rewrite the phase; the third goes to the person; cannot tell, supply

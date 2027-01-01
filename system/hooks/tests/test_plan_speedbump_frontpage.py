@@ -471,8 +471,8 @@ f = plan("lq")
 note(f, "first note", "L1")   # spends the page
 check("phase card: an ordinary edit says nothing", note(f, "a note", "L1") == "")
 check("phase card: a round heading says nothing", LAUNCH not in put(f, "### Round 3"))
-t, u = put(f, "## Phase 1: go"), put(f, "## Phase 1: go, retitled")
-check("phase card: said at the new phase, not again for the same phase", named(t) == sorted(BASE) and LAUNCH not in u)
+t, u = put(f, "## Phase 1: go"), hook("Edit", file_path=f, old_string="## Phase 1: go", new_string="## Phase 1: go, retitled")[1]
+check("phase card: said at the new phase, not again when that phase is retitled", named(t) == sorted(BASE) and LAUNCH not in u)
 check("phase card: said again at the next new phase while still missing", named(put(f, "## Phase 2: more")) == sorted(BASE))
 put(f, "## Card\n\n" + card())
 check("phase card: silent once it is written", LAUNCH not in put(f, "## Phase 3: more"))
