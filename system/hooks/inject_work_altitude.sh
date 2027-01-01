@@ -46,7 +46,7 @@ trap 'lhb_journal_fire "$?" "inject_work_altitude.sh" "UserPromptSubmit" "" 2>/d
 #      sentence, and (d) past ~600k context only, the fresh-session line (moved here from the retired
 #      scratch_sweep_nudge.sh; same token measure, a condition inside this fire, not a second schedule; env
 #      ALTITUDE_FRESH_AT).
-#      2027-01-01: also warns once when hooks/hooks.json changed after this session started (block below).
+#      2027-01-01: also warns once when hooks/hooks.json changed after this window started (block below).
 # KNOWN EXCEPTION (size): ~396 tokens per fire (~449 past 600k), about once per 50k tokens, accepted by the V2
 #      coordinator on 2026-11-29: the tested helper tree alone is ~192 tokens; trimming would cut tested wording.
 #      Over hook-sop 3.3's ~150; do NOT 'fix' without the owner's word. MAX_CHARS below still caps the altitude part only.
@@ -109,39 +109,75 @@ except Exception:
 # A window registers hooks only at start, so a hook added later never runs there, silently. This hook has
 # been registered since the first ship and its script is read fresh on every call, so it can say so.
 # Runs on EVERY prompt, before the bucket exits. One line, once per session per hooks.json version
-# (mark: ~/.cache/lifehack/stale-hooks/<session>). Session start = earliest transcript timestamp, else the
-# file's birth time. Fail-open: any error prints nothing.
+# (mark: ~/.cache/lifehack/stale-hooks/<session>). Fail-open: any error prints nothing.
+# Window start = startedAt in the parent Claude process's own record (~/.claude/sessions/<pid>.json, an
+# undocumented internal). Checked 2.1.358: /clear keeps it, --resume gets a new one. Without it: earliest
+# transcript timestamp, else the file's birth time.
+# Changed = touched after that start AND, in a git checkout, not the content HEAD held then (reflog).
+# Not covered: a marketplace install, whose update lands in a new version folder.
 python3 - "$SID" "$TP" "$HOOKDIR/../../hooks/hooks.json" 2>/dev/null <<'STALE_EOF'
 try:
-    import datetime, hashlib, json, os, sys
+    import datetime, hashlib, json, os, subprocess, sys
     sid, tp, hj = sys.argv[1:4]
     if not sid or os.path.basename(sid) != sid:
         raise SystemExit
-    stamps = []
-    with open(tp, encoding="utf-8", errors="replace") as fh:
-        for line in fh:
-            try:
-                t = json.loads(line)["timestamp"]
-                stamps.append(datetime.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp())
-            except Exception:
-                continue
-            if len(stamps) >= 20:
-                break
-    start = min(stamps) if stamps else os.stat(tp).st_birthtime
+    def run(*cmd):
+        return subprocess.run(cmd, capture_output=True, text=True, timeout=2, check=True).stdout.strip()
     changed = os.path.getmtime(hj)
-    if changed <= start:
-        raise SystemExit
     with open(hj, "rb") as fh:
         version = hashlib.sha1(fh.read()).hexdigest()
-    mdir = os.path.expanduser("~/.cache/lifehack/stale-hooks")
-    os.makedirs(mdir, exist_ok=True)
-    with open(os.path.join(mdir, sid), "a+") as fh:
-        fh.seek(0)
-        if version in fh.read().split():
+    mark = os.path.expanduser("~/.cache/lifehack/stale-hooks/" + sid)
+    try:
+        with open(mark) as fh:
+            if version in fh.read().split():
+                raise SystemExit
+    except OSError:
+        pass
+    def record_start():
+        try:
+            conf = os.environ.get("CLAUDE_CONFIG_DIR") or os.path.expanduser("~/.claude")
+            pid = os.getppid()
+            for _ in range(8):
+                if pid <= 1:
+                    break
+                try:
+                    with open(os.path.join(conf, "sessions", "%d.json" % pid)) as fh:
+                        rec = json.load(fh)
+                    if rec["sessionId"] == sid:
+                        return rec["startedAt"] / 1000.0
+                except Exception:
+                    pass
+                pid = int(run("ps", "-o", "ppid=", "-p", str(pid)))
+        except Exception:
+            pass
+        return None
+    start = record_start()
+    if start is None:
+        stamps = []
+        with open(tp, encoding="utf-8", errors="replace") as fh:
+            for line in fh:
+                try:
+                    t = json.loads(line)["timestamp"]
+                    stamps.append(datetime.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp())
+                except Exception:
+                    continue
+                if len(stamps) >= 20:
+                    break
+        start = min(stamps) if stamps else os.stat(tp).st_birthtime
+    if changed <= start:
+        raise SystemExit
+    try:
+        root = os.path.dirname(os.path.dirname(os.path.abspath(hj)))
+        then = run("git", "-C", root, "rev-parse", "HEAD@{%d}:hooks/hooks.json" % start)
+        if then == run("git", "-C", root, "hash-object", "hooks/hooks.json"):
             raise SystemExit
+    except Exception:
+        pass
+    os.makedirs(os.path.dirname(mark), exist_ok=True)
+    with open(mark, "a") as fh:
         fh.write(version + "\n")
     when = datetime.datetime.fromtimestamp(changed).strftime("%Y-%m-%d %H:%M")
-    print("HOOKS CHANGED SINCE THIS WINDOW OPENED (%s): this window is missing hooks added since then. "
+    print("HOOKS CHANGED SINCE THIS WINDOW OPENED (%s): this window still runs the hook list it opened with. "
           "Tell the person to close and reopen it." % when)
 except Exception:
     pass
