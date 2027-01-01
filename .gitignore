@@ -89,3 +89,19 @@ system/organism/generated/
 # It is the only copy anywhere (absent from every local and remote-tracking ref) and contains
 # real personal material. Not deleted or moved, only kept out of version control.
 system/parked/2026-08-23-donor-spillover/
+
+# Secret-shaped files, never committed (a backstop beside the gitleaks pre-commit check).
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+id_rsa*
+id_ed25519*
+credentials*.json
+client_secret*.json
+token*.json
+service-account*.json
+*.secret
