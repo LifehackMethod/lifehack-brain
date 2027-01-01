@@ -493,6 +493,21 @@ import kinds as KM
 keys = [KM.phase_key("p", h) for h, _ in KM.new_sections("## Phase B: a\n\n## Phase B2: b\n\n## Phase B3: c\n", "")]
 check("letter phases: Phase B, B2 and B3 are three sections with three keys", len(keys) == 3 and len(set(keys)) == 3 and keys[1] == "p::phase b2")
 
+# only the heading's LEADING label names the phase; a later mention of another phase does not
+LIVE = "## Phase C: DATA RUN, the pilot, rewritten (written 2027-01-01; replaces PHASE B2 and its amendment; nothing was spent under B2)"
+check("leading label: a Phase C that says it replaces PHASE B2 keys as phase c", KM.phase_key("p", LIVE) == "p::phase c")
+check("leading label: ...and is still new beside the real B2", [h for h, _ in KM.new_sections("## PHASE B2: DATA RUN\n\n" + LIVE, "## PHASE B2: DATA RUN")] == [LIVE]
+      and KM.phase_key("p", LIVE) != KM.phase_key("p", "## PHASE B2: DATA RUN"))
+for head, want in (("## PHASE B2: x", "b2"), ("## Phase B2 \u2014 x", "b2"), ("## DATA RUN, the Phase C1a: x", "c1a"), ("## Phase B: x", "b")):
+    check("leading label: %r keys as phase %s" % (head, want), KM.phase_key("p", head) == "p::phase " + want)
+for head in ("## LATER PHASES, after phase B2", "## DONE for phase B2", "## Two-phase V2 merge", "## Phase B2B outreach", "## Phase A2P texting"):
+    check("not a phase: %r" % head, not KM.new_sections(head + "\n", "") and KM.phase_key("p", head) == "p::" + head.lower())
+import speedbump as SM
+check("not a phase: B2B and A2P have no data-rule label", not SM.LABEL.match("## Phase B2B x") and not SM.LABEL.match("## Phase A2P x") and SM.LABEL.match("## Phase C1a: x").group(1) == "C1a")
+g = plan("business", STAR % "")
+put(g, "first note")
+check("not a phase: a Phase B2B heading gets no frame check", FC not in put(g, "## Phase B2B outreach"))
+
 os.remove(SOP)
 q = plan("gone")
 put(q, "DATA (Phase 0): none")   # spends this plan's once-a-day frame/STATE ask, which is not the front page's text

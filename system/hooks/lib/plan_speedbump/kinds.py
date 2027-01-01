@@ -35,7 +35,16 @@ INTRO = ("KNOWN MISTAKES for this build kind ({kind}), repeated by past builds. 
          "handles it, or why it does not apply. This list is project evidence, not canon.\n\n")
 HEAD = re.compile(r"(?m)^ {0,3}#{1,3}[ \t]+.*(?:PHASE|Phase).*$")
 ANY_HEAD = re.compile(r"(?m)^ {0,3}#{1,3}[ \t]+\S")
-NUM = re.compile(r"[*_\[]*phase[ \t]+([a-z]?\d+[a-z]?(?:\.\d+)*)\b", re.I)   # 2, 2a, 2.1, B2, C1a; a bare letter is not here
+NUM = re.compile(r"[*_\[]*phase[ \t]+((?:[a-z]\d+(?-i:[a-z])?|\d+[a-z]?)(?:\.\d+)*)\b", re.I)   # 2, 2a, 2.1, B2, C1a, not B2B
+MENTION = re.compile(r"phase[ \t]+(\d+[a-z]?(?:\.\d+)*)\b", re.I)   # a number anywhere in a heading
+# the heading's OWN leading label, where a letter counts (B, B2): a later "replaces PHASE B2" names another phase
+LEAD = re.compile(r"[^A-Za-z\n]*(?:data run[ \t,:;-]*)?(?:the[ \t]+)?phase[ \t]+"
+                  r"((?-i:[A-Z](?:\d+[a-z]?(?:\.\d+)*)?)|\d+[a-z]?(?:\.\d+)*)\b", re.I)
+
+
+def label(heading):
+    m = LEAD.match(heading) or MENTION.search(heading)
+    return m.group(1).lower() if m else None
 
 
 TITLE = {"scheduled-job": r"\bscheduled[- ]jobs?\b|\bcron\b|\blaunchd\b|\bnightly job\b|\bjob door\b",
@@ -107,7 +116,7 @@ def new_sections(written, before):
     out = []
     for m in HEAD.finditer(bare):
         h = m.group(0).strip()
-        if h in old or not NUM.search(h) and not re.search(r"(?i)\bphase [A-Z]\b", h):
+        if h in old or not label(h) and not re.search(r"(?i)\bphase [A-Z]\b", h):
             continue   # a container heading ("THE PHASES", "LATER PHASES") is not a phase
         level = len(h) - len(h.lstrip("#"))
         end = len(written)
@@ -121,8 +130,8 @@ def new_sections(written, before):
 
 
 def phase_key(plan, heading):
-    m = NUM.search(heading)
-    return "%s::phase %s" % (plan, m.group(1).lower()) if m else "%s::%s" % (plan, heading.lower())
+    n = label(heading)
+    return "%s::phase %s" % (plan, n) if n else "%s::%s" % (plan, heading.lower())
 
 
 def _seen():
@@ -198,7 +207,7 @@ def front(headings, plan_path, sop, stops, item="", round_end=False, marks=None,
     seen = _seen()
     plan = "front::" + os.path.realpath(plan_path)
     version = "%s::page %s" % ("front-read::" + who if who else plan, hashlib.sha256(page.encode("utf-8")).hexdigest()[:12])
-    keys = [phase_key(plan, h) for h in headings or [] if NUM.search(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
+    keys = [phase_key(plan, h) for h in headings or [] if label(h) or re.search(r"(?i)\bphase [A-Z]\b", h)]
     new = [k for k in keys if k not in seen]
     if version not in seen:
         out, new = "\n\n" + FRONT_INTRO + "\n\n" + page, new + [version]
