@@ -1084,13 +1084,16 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent, write=None):
     return ""
 
 
+LOG_WHO = ["-", "-"]   # the session id and the plan's file name, the last two columns of every log line
+
+
 def log(tool, status, note=""):
     try:
         path = os.environ.get("SPEEDBUMP_LOG") or os.path.expanduser("~/.cache/plan-speedbump/fires.log")
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         now = datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
         with open(path, "a", encoding="utf-8") as fh:
-            fh.write("\t".join([now, tool, status] + ([note] if note else [])) + "\n")
+            fh.write("\t".join([now, tool, status, note] + [re.sub(r"\s", " ", w) for w in LOG_WHO]) + "\n")
     except Exception:  # allow-silence: this is the logger itself; a log that cannot be written must not change the hook's answer
         pass
 
@@ -1101,6 +1104,7 @@ def main():
         p = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         tool = str(p.get("tool_name") or "?")
         ti = p.get("tool_input") or {}
+        LOG_WHO[0] = str(p.get("session_id") or "-")
         global N, PLANS
         N = notes_root()
         if not N:
@@ -1116,6 +1120,7 @@ def main():
         else:
             plan = None
         ended = round_plan(tool, ti, path, p.get("cwd"))
+        LOG_WHO[1] = os.path.basename(path or ended or "-")
         call = p.get("tool_use_id")
         # who holds the method page in its context: a sub-agent shares its parent's session id but not its context
         who = "/".join(str(x) for x in (p.get("session_id"), p.get("agent_id")) if x) if p.get("session_id") else ""
@@ -1175,6 +1180,8 @@ def main():
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             write, phase, when = moments(tool, ti, path, p.get("cwd"))
+            if write:
+                LOG_WHO[1] = os.path.basename(write[0])
             # any write of a plan brings the page to a reader that has not had it, whatever headings the plan uses
             target = ended or (write[0] if write and who else None)
             front = (front_text(None, target, bool(ended), marks, who)

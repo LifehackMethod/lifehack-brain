@@ -428,6 +428,16 @@ check("a new phase and a new question in one write -> one ask, the brief keeps t
 
 check("every frame-check text is under the limit and nothing errored", "framecheck\terror" not in logged())
 
+# the log's last two columns: the session id and the plan's file name, after a note column that may be empty
+edit(plan_file("logged"), "## Phase 2: next", sid="sess-9")
+rows = [l.split("\t") for l in logged().splitlines()]
+mine = [r for r in rows if r[-1] == "logged.plan.md"]
+check("every log line has six columns", rows and all(len(r) == 6 for r in rows))
+check("...ending in the session id and the plan's name",
+      mine and all(r[4] == "sess-9" for r in mine) and any(r[2] == "fired" and r[3] == "" for r in mine))
+edit(plan_file("nosid"), "a note\n" + CLOSE)
+check("...and '-' for a call with no session id", logged().splitlines()[-1].split("\t")[4:] == ["-", "nosid.plan.md"])
+
 for f in ("READER.md", "VERIFIER.md"):
     body = open(LIB + "/reader/" + f, encoding="utf-8").read()
     check("%s ships and names no person or path" % f, body and not re.search(r"Enver|/Users/|~/", body))
