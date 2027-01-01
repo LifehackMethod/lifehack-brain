@@ -12,6 +12,14 @@ A new phase, lab or round heading, DATA line or hand-off heading also echoes the
 them (once per plan per day). A write that changes or removes one of the person's quoted lines in the frame is noted.
 At a round close (a DONE LINES CLOSED line), an adoption line or a hand-off it also asks the window to spawn a reader and a
 separate verifier (reader/); a plain DATA line does not.
+A new phase or round heading in a plan that has a frame asks for ONE frame-check reader (frame_check.py): its brief is
+written by code from the fixed text in reader/FRAME-CHECK.md plus the plan's frame and STATE block, never by the window.
+The ask is made once; a reading not logged on a "FRAME CHECK DONE" line by the next phase write is named once there.
+A logged verdict gets the one line that follows it. A new phase also gets one line naming what the plan lacks of the
+phase card (the frame with its precedence line, real thing and mode, what checks each thing, the launch contract, findings page, done
+line; frame_check.ITEMS) when a method document is named. The gated goal-inference rule goes out with the method page.
+Beside the whole page the ask (in its short form), then the rule, go only if each fits whole, and the phase-card line
+only in the room everything else leaves; the rest waits for a later write of the plan.
 All of it is text only."""
 import collections
 import datetime
@@ -856,6 +864,101 @@ def owed_page(front, write, marks, call_id, who=""):
     return front
 
 
+def plan_template(sop):
+    """The name of the person's plan template: a file ending PLAN-TEMPLATE.md in the folder of their method document
+    (the one whose name starts most like the method document's). '' with none."""
+    try:
+        folder, name = os.path.split(sop)
+        found = [f for f in os.listdir(folder) if f.upper().endswith("PLAN-TEMPLATE.MD")]
+        return max(found, key=lambda f: len(os.path.commonprefix([f, name])))[:120] if found else ""
+    except (OSError, TypeError):
+        return ""
+
+
+def frame_due(tool, ti, write, call_id, reader="", front=""):
+    """frame_check.due() for this write: the frame check to ask for at a new phase or round heading, the launch-items
+    line at a new phase, and the line that follows a verdict the write logs. None when it writes no plan, when this tool
+    call was already answered, and on any error.
+    When the auto reader asks in the same call (`reader`), the two asks are made one reading. When the whole method page
+    is in the call (`front`) and the ask would not fit beside it and the newest words, fewer of the newest words are
+    shown in this call (never under 200 characters), so the ask is made at the write that adds the phase."""
+    try:
+        if not write or (call_id and not first_flag("frame-%s" % call_id)):
+            return None
+        import kinds
+        import frame_check
+        sop = method_sop(N)
+        said = (ti.get("command") or "").replace("\\n", "\n").split("\n") if tool == "Bash" else ()
+        hints = [m.group(0) for line in said for m in [re.search(r"FRAME CHECK DONE[^\"']*", line)] if m]
+        due = frame_check.due(write[0], current(write[0]), write[1], bool(sop and os.path.isfile(sop)), hints,
+                              plan_template(sop))
+        if asking(reader):
+            due.with_reader()
+        body = page_body(front)
+        if due.asks and body:
+            room = kinds.LIMIT - len(body) - len(due.asks[-1]) - 8
+            if 200 <= room < kinds.PHASE_WORDS:
+                due.words_cap, kinds.PHASE_WORDS = kinds.PHASE_WORDS, room
+        return due
+    except Exception as e:
+        log("framecheck", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return None
+
+
+def frame_beside(due, front, page, write, words_must, reader, *must):
+    """(the goal-inference rule, the frame-check ask, the launch-items line) for this call. With no method page in the
+    call all of them go. Beside the whole page the ask in its short form, then the rule (the page's own text already
+    carries it), go only if each fits whole with the page and what this moment must say; the launch-items line is
+    settled later, by with_launch(). What does not go waits for a later write of the plan. The rule is due when the
+    page goes, or when an earlier page left it behind."""
+    try:
+        if not due:
+            return "", "", ""
+        import kinds
+        import frame_check
+        path, after, _, edited = write
+        due.rule = frame_check.rule(after, path) if page or due.rule_owed else ""
+        if not page:
+            kinds.PHASE_WORDS = getattr(due, "words_cap", kinds.PHASE_WORDS)   # the page is not in this call after all
+            return due.rule, due.asks[0] if due.asks else "", due.launch
+        texts = [asking(reader)] + list(must) + [kinds.anchor_changed(current(path), edited),
+                                                 kinds.newest(after, path) if words_must else "", page_body(front)]
+        used, out = len("\n\n".join(t.strip() for t in texts if t.strip())), []
+        for pick in (due.asks[-1] if due.asks else "", due.rule):
+            pick = pick if pick and used + 2 + len(pick) <= kinds.LIMIT else ""
+            used += len(pick) + 2 if pick else 0
+            out.append(pick)
+        return out[1], out[0], due.launch
+    except Exception as e:
+        log("framecheck", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return "", "", ""
+
+
+def with_launch(build, launch, page):
+    """All the text of this call: build(launch), or build("") when the launch-items line does not fit whole beside a
+    method page. Beside the page it takes only the room everything else leaves; it never pushes another text out."""
+    text = build("")
+    if not launch:
+        return text
+    try:
+        import kinds
+        if page and len(text) + 2 + len(launch) > kinds.LIMIT:
+            return text
+    except Exception as e:
+        log("framecheck", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+        return text
+    return build(launch)
+
+
+def frame_settle(due, text):
+    """Record which of the frame-check texts went out whole in `text`, and log what was asked, held, done or not done."""
+    try:
+        for status, note in (due.settle(text) if due else ()):
+            log("framecheck", status, note)
+    except Exception as e:
+        log("framecheck", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+
+
 def make_room(front, reader, reminder, anchor, others, words_must):
     """(front, reader, reminder, anchor) with what may be left out beside a whole page dropped, in this order, until all
     fits: the still-owed reader line, the reminder, the page's intro line, the anchor's heading, and the newest words when
@@ -1037,8 +1140,11 @@ def main():
                 stall = stall_note(write, when, call)
                 reader = reader_text(write, when, call, p.get("session_id"))
                 front = owed_page(front, write, marks, call, who)
+                due = frame_due(tool, ti, write, call, reader, front)
+                verdict = due.verdict if due else ""
                 words_must = bool(phase or when)
-                front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text)
+                front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text, verdict)
+                rule, ask, launch = frame_beside(due, front, page, write, words_must, reader, stall, stop_text, verdict)
                 # known-mistakes list for the build kind being planned (kinds.py)
                 extra = kinds_text(tool, ti, path, p.get("cwd"), True, call, sent,
                                    write if owed_now(phase, when, page) else None)
@@ -1056,12 +1162,14 @@ def main():
                 if stall:
                     log(tool, "stall")
                 front, reader, reminder, anchor = make_room(front, reader, answer["additionalContext"], anchor,
-                                                            [stall, stop], words_must)
-                answer["additionalContext"] = joined([(reader, "NEVER", path)], anchor, [   # beside the method page, the lists wait
+                                                            [stall, stop, verdict, ask, rule], words_must)
+                answer["additionalContext"] = with_launch(lambda line: joined(   # beside the method page, the lists wait
+                    [(reader, "NEVER", path), (verdict, "NEVER", path), (ask, "NEVER", path), (line, "NEVER", path)], anchor, [
                     (stall, "NEVER", path), (reminder, "NEVER", path), (front, "CUT_FRONT", method_sop(N) or path),
-                    ("" if page else extra, "CUT_KINDS", lists), (stop, "NEVER", path)])
+                    (rule, "NEVER", path), ("" if page else extra, "CUT_KINDS", lists), (stop, "NEVER", path)]), launch, page)
                 settle(marks, front, answer["additionalContext"], path)
                 settle_lists(sent, answer["additionalContext"])
+                frame_settle(due, answer["additionalContext"])
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
@@ -1073,17 +1181,22 @@ def main():
             stall = stall_note(write, when, call)
             reader = reader_text(write, when, call, p.get("session_id"))
             front = owed_page(front, write, marks, call, who)
+            due = frame_due(tool, ti, write, call, reader, front)
+            verdict = due.verdict if due else ""
             words_must = bool(phase or when)
-            front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text)
+            front, page = page_gate(front, write, words_must, asking(reader), stall, stop_text, verdict)
+            rule, ask, launch = frame_beside(due, front, page, write, words_must, reader, stall, stop_text, verdict)
             extra = kinds_text(tool, ti, path, p.get("cwd"), False, call, sent,
                                write if owed_now(phase, when, page) else None)
             anchor = anchor_text(write, phase, when, page, call, p.get("session_id"), len(reader))
-            front, reader, _, anchor = make_room(front, reader, "", anchor, [stall, stop_text], words_must)
-            text = joined([(reader, "NEVER", "")], anchor, [(stall, "NEVER", ""), (front, "CUT_FRONT", method_sop(N) or ""),
-                                       (stop_text, "NEVER", ""),
-                                       ("" if page else extra, "CUT_KINDS", lists)])
+            front, reader, _, anchor = make_room(front, reader, "", anchor, [stall, stop_text, verdict, ask, rule], words_must)
+            text = with_launch(lambda line: joined(
+                [(reader, "NEVER", ""), (verdict, "NEVER", ""), (ask, "NEVER", ""), (line, "NEVER", "")], anchor,
+                [(stall, "NEVER", ""), (front, "CUT_FRONT", method_sop(N) or ""), (rule, "NEVER", ""),
+                 (stop_text, "NEVER", ""), ("" if page else extra, "CUT_KINDS", lists)]), launch, page)
             settle(marks, front, text, write[0] if write else None)
             settle_lists(sent, text)
+            frame_settle(due, text)
             if text:
                 print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
                 if stall:

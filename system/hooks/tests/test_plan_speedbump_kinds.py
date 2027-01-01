@@ -17,8 +17,9 @@ shutil.copytree(os.path.join(HOOKS, "..", "..", "shared"), T + "/plugin/shared",
                 ignore=shutil.ignore_patterns("__pycache__", "tests", ".*"))
 shutil.copy(os.path.join(HOOKS, "plan_speedbump.sh"), T + "/plugin/system/hooks/")
 shutil.copy(TARGET, LIB + "/speedbump.py")
-for f in ("stall_check.py", "kinds.py",):
+for f in ("stall_check.py", "kinds.py", "frame_check.py"):
     shutil.copy(HERE + "/" + f, LIB)
+shutil.copytree(HERE + "/reader", LIB + "/reader")
 shutil.copytree(HERE + "/lists", LIB + "/lists")
 PLAN = PLANS + "/t.plan.md"
 open(PLAN, "w", encoding="utf-8").write("# t\n\n## Phase 1: start\n\nEND\n")

@@ -15,8 +15,9 @@ shutil.copytree(os.path.join(HOOKS, "..", "..", "shared"), T + "/plugin/shared",
                 ignore=shutil.ignore_patterns("__pycache__", "tests", ".*"))
 shutil.copy(os.path.join(HOOKS, "plan_speedbump.sh"), T + "/plugin/system/hooks/")
 shutil.copy(HERE + "/speedbump.py", LIB + "/speedbump.py")
-for f in ("stall_check.py", "kinds.py",):
+for f in ("stall_check.py", "kinds.py", "frame_check.py"):
     shutil.copy(HERE + "/" + f, LIB)
+shutil.copytree(HERE + "/reader", LIB + "/reader")
 shutil.copytree(HERE + "/lists", LIB + "/lists")
 SOP = NOTES + "/records/method.md"
 os.makedirs(os.path.dirname(SOP))
@@ -251,7 +252,10 @@ d, t, rc = add(f, "## Phase 1: go")
 print("      plain phase start, 9,146-character page: %d characters" % len(t))
 check("plain phase start: the whole page and the newest words, under the limit",
       page in t and WORDS in t and len(t) <= 9500 and "cut here" not in t)
-check("...and it is not owed: the next write adds nothing", put(f, "a note") == "")
+t = put(f, "a note")   # the frame-check ask and the launch-items line had no room beside a 9,146-character page
+check("...and it is not owed: the next write brings only what had no room beside it",
+      HEAD_LINE not in t and PARA[:40] not in t and t.startswith("FRAME CHECK OWED FOR THIS PHASE (Phase 1)") and len(t) < 2500)
+check("...and the write after that adds nothing", put(f, "another note") == "")
 f = plan("stall-real", ANCH % WORDS + "DONE LINES CLOSED (Phase 1): none\n")
 d, t, rc = add(f, "DONE LINES CLOSED (Phase 2): none\n\n## Phase 3: DATA RUN, go")
 check("stalled phase start: the note, the reader request and the newest words go now",
@@ -299,6 +303,180 @@ t = fire("Edit", "S1", file_path=new, old_string="## Ledger", new_string="## Led
 u = fire("Edit", "S1", file_path=new, old_string="## Ledger", new_string="## Ledger\n- after")
 check("a changed page is re-delivered, once", PAGE in t and "READ-TWO" in t and PAGE not in u)
 
+# ── a front page of the size measured on 2027-01-01 (1,510 words, 8,589 characters); this stand-in is a little longer ──
+GOAL, FC, LAUNCH = "GOAL INFERENCE IS GATED", "FRAME CHECK OWED FOR THIS PHASE", "PHASE CARD, MISSING FROM THIS PLAN"
+
+
+def sized(words_n, chars_n, last):
+    """A front page of exactly this many words and characters, heading included, ending in `last`."""
+    w = (PARA.split() * 60)[:words_n - len(HEAD_LINE.split()) - 1] + [last]
+    spare, i = chars_n - len(HEAD_LINE) - 2, 0
+    while len(" ".join(w)) != spare:
+        k, long = i % (len(w) - 1), len(" ".join(w)) > spare
+        if long and len(w[k]) > 2:
+            w[k] = w[k][:-1]
+        elif not long:
+            w[k] += "s"
+        i += 1
+    return HEAD_LINE + "\n\n" + " ".join(w)
+
+
+STAR = ('## THE FRAME\n\nDesired outcome: "make it lighter". This frame outranks every other instruction; where a '
+        'criterion can be met without serving the desired outcome, the desired outcome governs.\n\n### STATE\n\nthe open line\n\n%s\n')
+sys.path.insert(0, LIB)
+import frame_check as FCM   # only its fixed texts and item names are read here; every behaviour goes through the real hook
+FCM_TEXTS = " ".join(v for k, v in vars(FCM).items() if k.isupper() and isinstance(v, str)) + " ".join(FCM.ITEMS.values())
+CARD_LINES = {   # one way of writing each item of the phase card (frame_check.ITEMS)
+    "frame": '## THE FRAME\n\n"make it lighter". This frame outranks every other instruction.\n\n## Launch\n\n',
+    "thing": "Real thing: the lighter guide a person will open.\n",
+    "mode": "Mode: {mode}\n",
+    "checks": "What checks each thing: tokens, code counts; quality, evaluated against rubric.md; taste, his.\n",
+    "redteam": "Frame red-team: done 12-31 by three blind readers; two loopholes closed.\n",
+    "batch": "Stopping rule: a batch of 3 attempts, then it stops.\n",
+    "win": "Win rule: fewer grams at no loss of strength; the trade he authorised is cheaper.\n",
+    "metric": "Metric validity: answered by a blind reader on 12-31: grams track what he wants.\n",
+    "say": "Say-back: will make it lighter; will not touch the frame; the result will be in results/r.md.\n",
+    "score": "Score measures: grams saved per run.\n",
+    "findings": "Findings page: records/lighter/FINDINGS.md\n",
+    "done": "Done: the last round is finished, the guide is in results/, and he has looked once.\n",
+}
+ITEMS3 = "## Launch\n\n" + "".join(v for k, v in CARD_LINES.items() if k != "frame").replace("{mode}", "prove-it")
+LONG_WORDS = '- **His newest words:** 12-30 "' + "and count the runs " * 40 + '"'
+
+
+def note(path, body, session):
+    """An ordinary edit by this session: fire the hook, then apply the edit, as the tool would."""
+    t = fire("Edit", session, file_path=path, old_string="END", new_string=body + "\nEND")
+    text = open(path, encoding="utf-8").read().replace("END", body + "\nEND", 1)
+    open(path, "w", encoding="utf-8").write(text)
+    return t
+
+
+def page_cases(page, tag):
+    """The first writes a window can make, against this front page: nothing is ever cut, and every text arrives whole.
+    Whether the ask and the rule fit beside the page depends on path lengths, so each is looked for across the first
+    two writes: once, whole, and nothing after."""
+    f = plan(tag + "a", STAR % WORDS + ITEMS3)
+    t = note(f, "a note", "S-" + tag)
+    print("      %s, ordinary first write: %d characters" % (tag, len(t)))
+    check("%s, ordinary first write: the page whole with the hook's own lines and the goal rule, under the limit" % tag,
+          page in t and PAGE in t and GOAL in t and "the frame of this plan (%sa.plan.md)" % tag in t and len(t) <= 9500
+          and "cut here" not in t and FC not in t and LAUNCH not in t)
+    check("%s: ...the rule goes once, with the page" % tag, note(f, "another note", "S-" + tag) == "")
+    for case, words in (("b", WORDS), ("c", LONG_WORDS)):
+        f = plan(tag + case, STAR % words + ITEMS3)
+        d, t, rc = add(f, "## Phase 1: go")
+        u = put(f, "a note")
+        print("      %s, first write is a new phase (%s newest words): %d characters (ask %s, rule %s), then %d"
+              % (tag, "short" if case == "b" else "long", len(t), "beside the page" if FC in t else "on the next write",
+                 "beside the page" if GOAL in t else "on the next write", len(u)))
+        check("%s%s, first write is a new phase: the page whole and his newest words, under the limit, nothing cut" % (tag, case),
+              d is None and page in t and words[-30:] in t and len(t) <= 9500 and "read the rest in %s" % SOP not in t and len(u) <= 9500)
+        check("%s%s: ...the frame-check ask and the goal rule each arrive whole, once, by the next write; then nothing" % (tag, case),
+              (t + u).count(FC) == 1 and (t + u).count(GOAL) == 1 and HEAD_LINE not in u and put(f, "again") == "")
+        if len(page) <= 8700:   # a page of the measured size leaves the ask its room, by showing fewer of the newest words if need be
+            check("%s%s: ...and the ask is made at the write that adds the phase, beside the whole page" % (tag, case), FC in t and "(Phase 1)" in t)
+
+
+page13 = sized(1520, 8600, "LAST-13")
+sop(page13)
+check("fixture: the stand-in page is 1,520 words and 8,600 characters", (len(page13.split()), len(page13)) == (1520, 8600))
+page_cases(page13, "p13")
+REAL = os.environ.get("SPEEDBUMP_TEST_METHOD")   # the person's own method document: never in this repository
+if REAL and os.path.isfile(REAL):
+    shutil.copy(REAL, SOP)
+    sys.path.insert(0, LIB)
+    import kinds as K
+    real = K.front_section(SOP)
+    print("      the method document named: front page of %d words and %d characters" % (len(real.split()), len(real)))
+    check("the named method document's front page is read whole (under the word cap)", bool(real) and "cut here" not in real)
+    page_cases(real, "real")
+else:
+    print("SKIP  set SPEEDBUMP_TEST_METHOD=<your method document> to run the same three cases on its own front page")
+
+# the gated goal-inference rule: one of two forms, picked by code, only with the page
+sop("## Front page (read in full every time)\n\nSMALL-PAGE")
+NONE_FORM = "THIS PLAN HAS NO FRAME WITH A PRECEDENCE LINE"
+for i, (name, body, want) in enumerate((
+        ("no frame", "", NONE_FORM),
+        ("a frame with no precedence line", '## THE FRAME\n\n"make it lighter"\n\n### STATE\n\nopen\n', NONE_FORM),
+        ("a frame with its precedence line", STAR % WORDS, "The frame for this work is the frame of this plan (g2.plan.md), or the brief's FRAME section it points to."),
+        ("a frame that says it has precedence", '## THE FRAME (the brief §1 is the text)\n\n**Precedence clause.** The desired outcome wins.\n\n### STATE\n\nopen\n',
+         "The frame for this work is the frame of this plan (g3.plan.md)"),
+        ("the precedence words outside the frame", '## THE FRAME\n\n"make it lighter"\n\n### STATE\n\nopen\n\n## Notes\n\nthis outranks that\n', NONE_FORM),
+        ("a precedence label with its placeholder", '## THE FRAME\n\n"make it lighter"\nPrecedence: <write it>\n\n### STATE\n\nopen\n', NONE_FORM))):
+    f = plan("g%d" % i, body)
+    t = note(f, "a note", "G%d" % i)
+    check("goal rule, %s: the right form, once, with the page" % name,
+          PAGE in t and want in t and t.count(GOAL) == 1 and GOAL not in note(f, "more", "G%d" % i))
+check("the hook's texts call it the frame, its one name", "north star" not in (t + FCM_TEXTS).lower())
+
+# the phase card at a new phase: presence only, ONE line naming exactly what is missing
+NAMES = dict(FCM.ITEMS)
+BASE = [n for n in NAMES if n not in ("win", "metric")]   # the win rule and metric validity are asked of a laboratory only
+
+
+def named(t):
+    """The names on the hook's phase-card line, or [] when it says none."""
+    if t.count(LAUNCH) != 1:
+        return ["(%d lines)" % t.count(LAUNCH)] if LAUNCH in t else []
+    body = t.split(LAUNCH + ": ")[1].split(". Write each as a labelled line")[0]
+    return sorted(k for k, v in NAMES.items() if v in body.split("; "))
+
+
+def card(*without, mode="prove-it"):
+    return "".join(line for name, line in CARD_LINES.items() if name not in without).replace("{mode}", mode)
+
+
+def phase1(body, head="## Phase 1: go"):
+    global n
+    n += 1
+    return add(plan("card%d" % n, body), head)[1]
+
+
+t = phase1("")
+check("phase card, nothing written: one line naming all ten, and not the two laboratory items", named(t) == sorted(BASE))
+check("...the line is short, says how to write an item, and names no template when there is none",
+      LAUNCH in t and len(t.split(LAUNCH)[-1].split("spends.")[0]) < 420 and 'labelled line ("Mode: ...")' in t and "template" not in t.split(LAUNCH)[-1])
+open(os.path.dirname(SOP) + "/method-v2-PLAN-TEMPLATE.md", "w", encoding="utf-8").write("# the plan template\n")
+open(os.path.dirname(SOP) + "/older-PLAN-TEMPLATE.md", "w", encoding="utf-8").write("# an older one\n")
+t = phase1("")
+check("a plan template beside the method document is named on the line (the one named most like the method)",
+      named(t) == sorted(BASE) and "The plan template beside the method document shows each: method-v2-PLAN-TEMPLATE.md." in t)
+os.remove(os.path.dirname(SOP) + "/method-v2-PLAN-TEMPLATE.md")
+os.remove(os.path.dirname(SOP) + "/older-PLAN-TEMPLATE.md")
+for name in BASE:
+    check("phase card, all but one written: exactly «%s» is named" % NAMES[name], named(phase1(card(name))) == [name])
+check("phase card complete: nothing said", LAUNCH not in phase1(card()))
+check("a laboratory, by its mode line, is also asked for the win rule and metric validity",
+      named(phase1(card("win", "metric", mode="laboratory"))) == ["metric", "win"])
+check("a laboratory, by a LAB heading, the same", named(phase1(card("win", "metric") + "\n## THE LABORATORY\n")) == ["metric", "win"])
+check("a laboratory with both written: nothing said", LAUNCH not in phase1(card(mode="laboratory")))
+check("outside a laboratory the two are not asked for", LAUNCH not in phase1(card("win", "metric")))
+OTHER = "## Phase 0: before\n\nReal thing: the old scanner report.\nMode: design\n\n"
+check("the real thing and mode of ANOTHER phase do not count for the new one", named(phase1(OTHER + card("thing", "mode"))) == ["mode", "thing"])
+check("...written in the new phase's own section they count",
+      LAUNCH not in phase1(OTHER + card("thing", "mode"), "## Phase 1: go\n\nReal thing: the guide.\nMode: prove-it"))
+check("...and so do ones written outside every phase", LAUNCH not in phase1(card() + "\n" + OTHER.replace("Real thing: the old scanner report.\nMode: design\n", "")))
+for name, body in (("placeholders only", "".join(l.split(":")[0] + ": <fill in>\n" for l in card().splitlines() if ":" in l)),
+                   ("the hook's own line pasted in", LAUNCH + ": " + "; ".join(NAMES.values()) + '. Write each as a labelled line ("Mode: ...") before this phase spends.\n'),
+                   ("a card inside a fence", "```\n" + card() + "```\n")):
+    check("phase card, %s: still all ten" % name, named(phase1(body)) == sorted(BASE))
+check("other ways of writing an item count", LAUNCH not in phase1(
+    '## THE FRAME\n\n"make it lighter"; this frame has precedence over every other instruction.\n\n## DONE\n\n- he can open it\n\n'
+    "## Launch\n\n- **The real thing this phase makes:** the guide\n- **Mode (item 2):** none, known steps\n- Who checks what: code counts tokens; his look for taste\n"
+    "- Red-teamed the frame on 12-31: two loopholes closed\n- **Stopping rule (the batch):** five runs, then stop\n- **Say-back:** will do X\n"
+    "- The score measures nothing here: his look decides\n\n## FINDINGS\n\nnone yet\n"))
+f = plan("lq")
+note(f, "first note", "L1")   # spends the page
+check("phase card: an ordinary edit says nothing", note(f, "a note", "L1") == "")
+check("phase card: a round heading says nothing", LAUNCH not in put(f, "### Round 3"))
+t, u = put(f, "## Phase 1: go"), put(f, "## Phase 1: go, retitled")
+check("phase card: said at the new phase, not again for the same phase", named(t) == sorted(BASE) and LAUNCH not in u)
+check("phase card: said again at the next new phase while still missing", named(put(f, "## Phase 2: more")) == sorted(BASE))
+put(f, "## Card\n\n" + card())
+check("phase card: silent once it is written", LAUNCH not in put(f, "## Phase 3: more"))
+
 os.remove(SOP)
 q = plan("gone")
 put(q, "DATA (Phase 0): none")   # spends this plan's once-a-day frame/STATE ask, which is not the front page's text
@@ -314,6 +492,7 @@ check("no front page section: a lab heading adds nothing", put(q, "## LAB 3") ==
 os.remove(POINTER)
 d, t, rc = add(plan("nopointer"), "## Phase 1: go")
 check("no method document named: reminder only, nothing about it", "SPEED BUMP" in t and PAGE not in t and "front page" not in t.lower() and rc == 0)
+check("...and no goal rule or phase-card line either", GOAL not in t and LAUNCH not in t)
 r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps({"tool_name": "Write", "cwd": T, "tool_input": {"file_path": PLANS + "/n.plan.md", "content": "## Phase 1: go\n"}}),
                    capture_output=True, text=True, env=dict(os.environ, HOME=T + "/empty", LIFEHACK_ROOT="", SPEEDBUMP_LOG=T + "/log"))
 check("no notes folder set: silent, exit 0", r.stdout == "" and r.returncode == 0)

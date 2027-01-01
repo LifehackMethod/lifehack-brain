@@ -235,7 +235,8 @@ LIMIT = 9500        # characters of all the text one call adds; Claude Code's ow
 # what is cut first when a call's text is over LIMIT (lowest first); NEVER is not cut
 NEVER, CUT_FRAME, CUT_KINDS, CUT_STATE, CUT_WORDS, CUT_FRONT = 0, 1, 2, 3, 4, 5
 ECHO_LIMIT = 3000   # characters of an echo at its moment (hand-off, tests, round close, result, a session's first write)
-PHASE_WORDS = 600   # characters of the newest words beside a phase write or the method page
+PHASE_WORDS = 600   # characters of the newest words beside a phase write or the method page (speedbump.frame_due()
+                    # lowers it for one call, never under 200, when a frame-check ask needs the room beside the page)
 # the label of the person's newest words inside a STATE block, and where the next item of that block starts
 WORDS_LABEL = re.compile(r"^[ \t]*(?:(?:[-*+]|#{1,6})[ \t]+)?(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:(?:his|her|their|the)[ \t]+)?newest words\b", re.I)
 NEXT_ITEM = re.compile(r"^(?:(?:[-*+][ \t]+)?(?:\*\*|__)| {0,3}#{1,6}[ \t])")

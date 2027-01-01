@@ -33,17 +33,38 @@
 #      in a row that closed no done line ("(Phase N)" or "(Round N)" records) add one short note once, at the write
 #      recording the second, never a refusal. The method page is never sent cut: one that does not fit whole beside
 #      what this moment needs is held and sent on a later write of the plan.
+#      THE FRAME CHECK (2027-01-01; an overnight reader passed a narrowed job because one success criterion was met
+#      to the letter): a new phase or round heading in a plan that has a frame also asks, once, for ONE fresh
+#      frame-check reader. CODE writes its brief (lib/plan_speedbump/frame_check.py), never the window: the fixed text
+#      reader/FRAME-CHECK.md, used only while its recorded hash matches, then the plan's frame, STATE block, say-back
+#      and the two phases, every line quoted. The reader looks forward and back, by the meaning of the desired outcome
+#      (which outranks a criterion that can be met without serving it), and answers ON TRACK, DRIFTED (how far) or
+#      CANNOT TELL. The ask never blocks. The verdict is logged on a plan line "FRAME CHECK DONE (...)"; a reading not
+#      logged by the next phase write is named once there, and fires.log records asked / held / done / not-done.
+#      A logged verdict gets the one line that follows it: wording-only drift, go on; a first and a second confirmed
+#      drift on a line, stop spending on it and rewrite the phase; the third goes to the person; cannot tell, supply
+#      what is missing, read once more, then an open line and go on.
+#      A new phase also gets ONE line naming what the plan lacks of the phase card, by presence only and only when a
+#      method document is named: the frame with its precedence line; the real thing and the mode (in
+#      the phase's own section or outside every phase); what checks each thing; the frame red-team, the stopping
+#      rule (batch), in a laboratory the win rule and the metric-validity answer, the say-back and what the score
+#      measures; a findings page and a done line. Silent when all are there; it names the person's plan template
+#      (a file ending PLAN-TEMPLATE.md beside the method document) when there is one. The gated goal-inference rule goes out
+#      with the method page. Beside the whole page the ask goes in a short form (fewer of the newest words are shown
+#      when that makes it fit), then the rule, each only if it fits whole; the phase-card line only in the room left.
+#      What did not go is sent on the next write of the plan. An ordinary edit gets none of this.
 #      Refuses the write in one counted case: a last DATA line that names no real result unless the new heading says
 #      DATA RUN.
 # REDIRECT: the refusal states its own way forward: put DATA RUN in the new phase heading, or name an existing
 #      result file on the DATA line.
-# SIGNPOST: the logic is system/hooks/lib/plan_speedbump/ (speedbump.py, kinds.py, stall_check.py, lists/); the
+# SIGNPOST: the logic is system/hooks/lib/plan_speedbump/ (speedbump.py, kinds.py, stall_check.py, frame_check.py,
+#      lists/, reader/); the
 #      suites are system/hooks/tests/test_plan_speedbump_*.py. A change to a refusal goes to the person.
 #      The method document is the person's own: <notes>/config/method-sop.md names it (optional).
 # FAIL_POSTURE: open, because the matcher is broad: no notes folder set, or any error, lets the write through;
 #      errors are logged to ~/.cache/plan-speedbump/fires.log (override: SPEEDBUMP_LOG). Always exit 0; a
 #      refusal is the JSON deny.
-# UPDATED: 2026-12-29
+# UPDATED: 2027-01-01
 # ─────────────────────────────────────────────────────────────────────────────
 # LHB fire-journal (B4.1): observes only; never alters this hook's decision/exit/stdout/stderr.
 . "$(cd "$(dirname "${BASH_SOURCE[0]}")" 2>/dev/null && pwd)/lib/journal.sh" 2>/dev/null || lhb_journal_fire() { :; }

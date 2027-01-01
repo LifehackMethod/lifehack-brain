@@ -17,8 +17,9 @@ shutil.copytree(os.path.join(HOOKS, "..", "..", "shared"), T + "/plugin/shared",
                 ignore=shutil.ignore_patterns("__pycache__", "tests", ".*"))
 shutil.copy(os.path.join(HOOKS, "plan_speedbump.sh"), T + "/plugin/system/hooks/")
 shutil.copy(TARGET, LIB + "/speedbump.py")
-for f in ("stall_check.py", "kinds.py",):
+for f in ("stall_check.py", "kinds.py", "frame_check.py"):
     shutil.copy(HERE + "/" + f, LIB)
+shutil.copytree(HERE + "/reader", LIB + "/reader")
 shutil.copytree(HERE + "/lists", LIB + "/lists")
 PLAN = PLANS + "/t.plan.md"
 open(PLAN, "w", encoding="utf-8").write("# t\n\n## Phase 1: start\n\nEND\n")
@@ -236,7 +237,7 @@ o = fire(p, "## Phase 2: next\n\n" + KINDS_LINE)
 check("phase write: the page whole and the newest words; no STATE, frame or lists", o,
       lambda o: bool(o) and len(o) <= 9500 and "PAGE-END" in o and "latest ask" in o and "item 000" not in o
       and "earlier ones are in the plan" in o and "STATE-TAIL" not in o and "frame frame" not in o and "[HIGH]" not in o
-      and "SPEED BUMP (m1.plan.md)" in o)
+      and "FRAME CHECK OWED FOR THIS PHASE (Phase 2)" in o)   # since the frame check: its ask takes the reminder's room
 check("...a status edit after it adds nothing", change(p, "Text.", "Text one."), lambda o: o is None)
 check("...a hand-off carries no lists and no page", fire(p, HANDOFF),
       lambda o: bool(o) and len(o) <= 3000 and "[HIGH]" not in o and "PAGE-END" not in o)
@@ -251,7 +252,8 @@ method(1300)   # 14,300 characters: cannot go out whole
 p = plan_file("m3", ONE_LINE)
 o = fire(p, "## Phase 2: next")
 check("a page over the limit is cut", o, lambda o: bool(o) and len(o) <= 9500 and "THE METHOD'S FRONT PAGE" in o and "PAGE-END" not in o)
-check("...never rides on an ordinary edit", change(p, "Text.", "Text one."), lambda o: o is None)
+check("...never rides on an ordinary edit", change(p, "Text.", "Text one."),   # the frame-check ask it left no room for does
+      lambda o: bool(o) and "THE METHOD'S FRONT PAGE" not in o and "methodword" not in o and "FRAME CHECK OWED" in o)
 check("...and is not recorded as shown: the next phase sends it again", edit(p, "## Phase 3: more"),
       lambda o: bool(o) and "THE METHOD'S FRONT PAGE" in o)
 method(386, "page page page method ")   # 1,550 words, about 5.5 characters a word, as the real page
