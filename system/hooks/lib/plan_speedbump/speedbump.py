@@ -68,7 +68,9 @@ STALL_NOTE = ("Two rounds have closed nothing. Before the next round, write in t
               "the job is finding a first working version, not improving one.")
 
 # the data rule: the phase-end line naming the real result file, and the heading words that answer "none"
-DATA_LINE = re.compile(r"^[ \t]*(?:- )?(DATA \(Phase ([^)\n]+)\):[ \t]*(\S[^\n]*?))[ \t]*$")
+# also bold, numbered, "Round" and "DATA (...) :" lines; group 2 is "Phase 3" or "Round 2"
+DATA_LINE = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:\*\*|__)?(DATA \(((?:Phase|Round) [^)\n]+)\)"
+                       r"(?:\*\*|__)?[ \t]*:(?:\*\*|__)?[ \t]*(\S[^\n]*?))[ \t]*$")
 DATA_RUN = re.compile(r"\bDATA RUN\b", re.I)
 LABEL = re.compile(r"^ {0,3}#{1,3}[ \t]+[*_\[]*phase[ \t]+((?:[a-z]\d+(?-i:[a-z])?|\d+[a-z]?)(?:\.\d+)*)\b", re.I)
 
@@ -209,18 +211,35 @@ def data_lines(text):
             continue
         m = None if fence else DATA_LINE.match(line)
         if m and "<" not in m.group(3):
-            found.append((m.group(1), m.group(2).strip(), m.group(3)))
+            found.append((m.group(1), m.group(2).strip(), m.group(3).rstrip("*")))
     return found
 
 
-def result_file(value):
-    """(True if the DATA value names an existing file, where it was looked for)."""
+def result_paths(value):
+    """Where the file a DATA value names could be."""
     quoted = re.search(r"`([^`]+)`", value) or re.search(r"\]\(<?([^)>]+)>?\)", value)
     v = (quoted.group(1) if quoted else value).strip().strip("\"'")
     # the whole value first (paths hold spaces and brackets), then without a trailing note
     tries = [v, re.split(r"[ \t]+(?:\(|\u2014|\u2013|--|#)", v)[0].strip().rstrip(".,;")]
-    full = [os.path.join(N, os.path.expanduser(t)) for t in tries if t]
+    return [os.path.join(N, os.path.expanduser(t)) for t in tries if t]
+
+
+def result_file(value):
+    """(True if the DATA value names an existing file, where it was looked for)."""
+    full = result_paths(value)
     return any(os.path.isfile(f) for f in full), (full[-1] if full else N)
+
+
+def real_results(text, plan):
+    """{(phase, file)} for the DATA lines that record a real result: a file that is there, holds something, sits in
+    the notes folder (the plan's project is inside it) and is not the plan itself."""
+    home, own = os.path.realpath(N) + os.sep, os.path.realpath(plan)
+    found = set()
+    for _, phase, value in data_lines(text):
+        for f in map(os.path.realpath, result_paths(value)):
+            if f.startswith(home) and f != own and os.path.isfile(f) and os.path.getsize(f):
+                found.add((phase.lower(), f))
+    return found
 
 
 def command_headings(cmd):
@@ -263,13 +282,48 @@ def data_check(plan, before, after, cmd):
         "DATA STOP: the last DATA line of %s %s: %s  The new phase is not written yet. Way forward, either one: "
         "(1) make this phase a data run: repeat this write with DATA RUN in the new phase's heading (for example "
         "`## Phase N: DATA RUN, <what it produces>`); or (2) if a real result file exists, FIRST, as its own edit, change that "
-        "line to `DATA (Phase %s): <path to the file, full or relative to %s>`, then repeat this write. "
+        "line to `DATA (%s): <path to the file, full or relative to %s>`, then repeat this write. "
         "Editing a DATA line is never blocked." % (plan, why, line, phase, N))
 
 
-DATA_FIRST = ("DATA FIRST: this is the third test design since the last real result in this plan. Run the smallest real "
-              "thing first: write a phase headed 'DATA RUN' that produces a result, and end it with DATA (Phase <x>): "
-              "<result file>. Then design.")
+DATA_FIRST = ("DATA FIRST: this is the third test design since the last real result in this plan, so nothing was written. "
+              "Run the smallest real thing first. %s Then design. A roadmap counts once only when written in a single edit.")
+RESULT_LINE = "end it with `DATA (Phase %s): <result file>` (an existing, non-empty file in the notes folder)."
+NEXT_STEP = ("A DATA RUN may be added alone: in one edit that adds only this phase, write a heading of the form "
+             "`## Phase <x>: DATA RUN, <what it produces>`, run it, and " + RESULT_LINE % "<x>")
+OPEN_STEP = "Phase %s is already an open DATA RUN: do not add another. Run it and " + RESULT_LINE
+# a string a Bash command only looks for, never writes
+LITERAL_ARG = r'''("(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')'''
+LOOKED_FOR = re.compile(LITERAL_ARG + r"(?=[ \t]+(?:not[ \t]+)?in\b)")
+COMPARED = re.compile(r"(\bre\.\w+\([ \t]*r?|[=!]=[ \t]*|\.(?:count|find|rfind|index|startswith|endswith|split)\([ \t]*r?)" + LITERAL_ARG)
+OPENED_TO_WRITE = re.compile(r"\bopen\([ \t]*([^,\n]+?),[ \t]*(?:mode=)?[\"'][wax]")
+
+
+def writes_elsewhere(cmd, cwd):
+    """True when every file a command opens to write is spelled out and is no plan, and no shell line pours into one."""
+    targets = OPENED_TO_WRITE.findall(cmd)
+    return (bool(targets) and all(re.fullmatch(r"[\"'][^\"']*(?<!\.plan\.md)[\"']", t) for t in targets)
+            and not re.search(r"write_text|shutil\.|os\.(?:replace|rename)", cmd) and not bash_added(cmd, cwd, True)[0])
+
+
+def phase_sections(text):
+    """[(label, the words under the heading)] for every phase heading, fences left out of the headings."""
+    import kinds
+    lines = text.split("\n")
+    heads = [(i, m.group(1).lower()) for i, line in enumerate(kinds.unfenced(text).split("\n"))
+             if HEADING.match(line) for m in [kinds.LEAD.match(line)] if m]
+    ends = [i for i, _ in heads[1:]] + [len(lines)]
+    return [(label, " ".join(lines[i + 1:end]).split()) for (i, label), end in zip(heads, ends)]
+
+
+def renamed(before, after):
+    """{old label: new label} for headings relabelled in place: same position, same words under them, the old label
+    gone and the new one not there before. A phase rewritten under a new label is a new design, not a rename."""
+    old, new = phase_sections(before), phase_sections(after)
+    held, kept = {l for l, _ in old}, {l for l, _ in new}
+    return {a: b for (a, body), (b, now) in zip(old, new) if a not in kept and b not in held and body == now}
+
+
 def phase_heads(text):
     """[(label, says DATA RUN)] for the phase headings of this text, fences left out."""
     import kinds
@@ -280,22 +334,28 @@ def phase_heads(text):
 def design_count(tool, ti, path, cwd):
     """(refusal or None, record) for DATA FIRST. Counted at write time, per plan, in a small file beside the seen
     file: one for each write that adds phases, however many it lays out; back to 0 at a write that adds a DATA line
-    naming an existing file. A write adding only DATA RUN phases is free while no earlier one lacks its DATA line.
+    naming a real result (real_results). A write adding only DATA RUN phases is free while no earlier one lacks its DATA line.
     No state, or state that cannot be read, is 0, so a plan's history never counts. record() saves the new count;
     it is called only when the write is not refused."""
     nothing = None, lambda: None
+    if tool == "Bash":
+        cmd = ti.get("command") or ""
+        if writes_elsewhere(cmd, cwd):
+            return nothing
+        ti = {"command": COMPARED.sub(r"\1''", LOOKED_FOR.sub("''", cmd))}
     write = anchor_write(tool, ti, path, cwd)
     if not write:
         return nothing
     plan, _, lines, after = write
     before = current(plan)
-    real = lambda text: {line for line, _, value in data_lines(text) if result_file(value)[0]}
-    recorded = (real(after) | real("\n".join(lines))) - real(before)
+    recorded = (real_results(after, plan) | real_results("\n".join(lines), plan)) - real_results(before, plan)
     held = {label for label, _ in phase_heads(before)}
-    # a Bash write may have no readable after-text: what it adds is read from the command
-    written = "\n".join(command_headings(ti.get("command") or "")) if tool == "Bash" else after
-    new = [(label, run) for label, run in phase_heads(written) if label not in held]
-    if not recorded and not new:
+    # Bash: only what the command puts in counts (its added lines and the edit as read), never what it mentions
+    written = "\n".join(lines) + "\n" + after if tool == "Bash" else after
+    moved = renamed(before, after)
+    new = list(dict((label, run) for label, run in phase_heads(written)
+                    if label not in held and label not in moved.values()).items())
+    if not recorded and not new and not moved:
         return nothing
     store = os.path.join(os.path.dirname(os.environ.get("KINDS_SEEN")
                                          or os.path.expanduser("~/.cache/plan-speedbump/kinds-seen.json")), "data-first.json")
@@ -313,6 +373,7 @@ def design_count(tool, ti, path, cwd):
         count, runs = int(load()[key]["designs"]), [str(r) for r in load()[key]["runs"]]
     except (KeyError, TypeError, ValueError):
         count, runs = 0, []
+    runs = [moved.get(r, r) for r in runs]
 
     def record(value):
         def save():
@@ -329,15 +390,14 @@ def design_count(tool, ti, path, cwd):
 
     if recorded:
         return None, record({"designs": 0, "runs": []})
-    closed = {m.group().lower() for _, phase, _ in data_lines(after) or data_lines(before)
-              for m in [re.match(r"[\w.\-]*\w", phase)] if m}
+    closed = {m.group(1).lower() for _, phase, _ in data_lines(after) or data_lines(before)
+              for m in [re.match(r"Phase ([\w.\-]*\w)", phase)] if m}
     open_runs = [r for r in runs if r not in closed]
     added_runs = [label for label, run in new if run]
     design = len(added_runs) < len(new) or len(added_runs) > (0 if open_runs else 1)
     if design and count + 1 >= 3:
-        tail = (" Phase %s is already an open DATA RUN: run it and write its DATA line." % open_runs[0].upper()
-                if open_runs else "")
-        return DATA_FIRST + tail, lambda: None
+        step = OPEN_STEP % ((open_runs[0].upper(),) * 2) if open_runs else NEXT_STEP
+        return DATA_FIRST % step, lambda: None
     return None, record({"designs": count + design, "runs": runs + added_runs})
 
 

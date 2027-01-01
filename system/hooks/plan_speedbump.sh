@@ -58,11 +58,12 @@
 #      when that makes it fit), then the rule, each only if it fits whole; the phase-card line only in the room left.
 #      What did not go is sent on the next write of the plan. An ordinary edit gets none of this.
 #      Refuses the write in two counted cases: (1) it adds phases and is the third such write since the last write
-#      that added a DATA line naming an existing result file (DATA FIRST; 2027-01-01 a window wrote six test designs
+#      that added a DATA line naming a real result (a non-empty file in the notes folder, not the plan) (DATA FIRST; 2027-01-01 a window wrote six test designs
 #      in a row and ran none, each replaced before its phase ever ended). Counted at write time in data-first.json
 #      beside the seen file: one write is one, however many phases; a write of one DATA RUN phase is free while no
 #      earlier one lacks its DATA line; no state is 0. (2) the last DATA line names no real result, unless the new
 #      heading says DATA RUN.
+#      A heading relabelled in place is not new; what a Bash command only reads or searches does not count.
 # REDIRECT: each refusal states its own way forward: run the smallest real thing in a phase headed DATA RUN and
 #      record its file on a DATA line, or name an existing result file on the DATA line.
 # SIGNPOST: the logic is system/hooks/lib/plan_speedbump/ (speedbump.py, kinds.py, stall_check.py, frame_check.py,

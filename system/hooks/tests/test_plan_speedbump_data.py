@@ -183,6 +183,75 @@ open(STATE, "w", encoding="utf-8").write("not json")
 p = fresh("zz-unread", "## Phase A: a")
 check("unreadable state is 0", (refused(p, "## Phase B: b"), count(p)), (False, 1))
 
+# a real line in any of its forms resets
+for i, line in enumerate(("**DATA (Phase B):** records/result one.md", "**DATA (Phase B): records/result one.md**",
+                          "1. DATA (Phase B): records/result one.md", "- DATA (Round 2): records/result one.md",
+                          "DATA (Phase B) : records/result one.md")):
+    p = fresh("zz-form%d" % i)
+    write(p, "## Phase A: a"); write(p, "## Phase B: b")
+    check("resets: %s" % line, (refused(p, line), count(p)), (False, 0))
+# only a real result resets
+open(NOTES + "/records/empty.md", "w", encoding="utf-8").close()
+open(T + "/outside.md", "w", encoding="utf-8").write("x\n")
+for label, value in (("an empty file", "records/empty.md"), ("a file outside the notes", T + "/outside.md"),
+                     ("the plan itself", "plans/zz-fake3.plan.md"), ("/dev/null", "/dev/null")):
+    p = fresh("zz-fake%d" % ("empty", "outside", "itself", "null").index(
+        "empty" if "empty" in value else "outside" if "outside" in value else "itself" if "plans" in value else "null"))
+    if label == "the plan itself":
+        value = "plans/" + os.path.basename(p)
+    write(p, "## Phase A: a"); write(p, "## Phase B: b"); write(p, "DATA (Phase B): " + value)
+    check("%s does not reset" % label, (count(p), refused(p, "## Phase C: c")), (2, True))
+p = fresh("zz-note", "DATA (Phase A): records/result one.md")
+write(p, "## Phase B: b"); write(p, "## Phase C: c")
+hook("Edit", file_path=p, old_string="result one.md", new_string="result one.md (old)")
+check("a note added to an old DATA line does not reset", count(p), 2)
+
+
+# renames
+def relabel(path, old, new):
+    answer = hook("Edit", file_path=path, old_string=old, new_string=new)
+    if answer[0] != "deny":
+        held = open(path, encoding="utf-8").read()
+        open(path, "w", encoding="utf-8").write(held.replace(old, new, 1))
+    return answer[0] == "deny"
+
+
+p = fresh("zz-ren")
+write(p, "## Phase 1: a\nbody one"); write(p, "## Phase 2: b\nbody two")
+check("a relabelled heading is not a new design", (relabel(p, "## Phase 2: b", "## Phase 3: b"), count(p)), (False, 2))
+check("...a phase rewritten under a new label still is",
+      relabel(p, "## Phase 3: b\nbody two", "## Phase 4: other\nanother design"), True)
+p = fresh("zz-ren-run")
+write(p, "## Phase 1: a"); write(p, "## Phase 3: DATA RUN\nsteps")
+check("a renamed open DATA RUN does not block",
+      (relabel(p, "## Phase 3: DATA RUN", "## Phase 3b: DATA RUN"), count(p)), (False, 1))
+check("...and the new name is the open one", (refused(p, "## Phase 4: DATA RUN"), count(p)), (False, 2))
+answer = write(p, "## Phase 5: x")
+check("...named so in the refusal", "Phase 3B is already an open DATA RUN" in answer[1], True)
+
+# the refusal says the next step
+p = fresh("zz-msg")
+write(p, "## Phase A: a"); write(p, "## Phase B: b")
+answer = write(p, "## Phase C: c")[1]
+for words in ("nothing was written", "## Phase <x>: DATA RUN", "run it", "DATA (Phase <x>): <result file>",
+              "added alone", "only when written in a single edit"):
+    check("the refusal says: %s" % words, words in answer, True)
+check("...and that step is allowed", refused(p, "## Phase C: DATA RUN, real job"), False)
+
+# a Bash command that only reads or searches never counts
+p = fresh("zz-read")
+write(p, "## Phase A: a"); write(p, "## Phase B: b")
+for label, cmd in (
+        ("grep", "grep -n '## Phase 7' '%s'"),
+        ("grep into another file", "grep '## Phase 7' '%s' > /tmp/out.txt"),
+        ("sed -n", "sed -n '/## Phase 7/p' '%s'"),
+        ("python search then a note", "python3 - <<'EOF'\np='%s'\ns=open(p).read()\nif '## Phase 7' not in s:\n    open(p,'a').write('note')\nEOF"),
+        ("python re.search and ==", "python3 - <<'EOF'\np='%s'\ns=open(p).read()\nx=re.search('## Phase 7', s) or s == '## Phase 8'\nopen(p,'a').write('note')\nEOF"),
+        ("python reads, writes elsewhere", "python3 - <<'EOF'\ns=open('%s').read()\nopen('/tmp/o.txt','w').write('## Phase 7')\nEOF")):
+    check("never counts: %s" % label, (hook("Bash", command=cmd % p)[1].startswith("DATA FIRST"), count(p)), (False, 2))
+check("...a python write of a new phase still does",
+      hook("Bash", command="python3 - <<'EOF'\nopen('%s','a').write('\\n## Phase 7: x')\nEOF" % p)[1].startswith("DATA FIRST"), True)
+
 check("bystander: non-heading edit of a none plan", hook("Edit", file_path=none, old_string="END", new_string="note")[0], "silent")
 check("bystander: non-plan file", hook("Write", file_path=T + "/x.md", content="## Phase 9")[0], "silent")
 check("bystander: Bash grep of a none plan", hook("Bash", command="grep -n '## Phase' '%s'" % none)[0], "silent")
