@@ -46,6 +46,7 @@ trap 'lhb_journal_fire "$?" "inject_work_altitude.sh" "UserPromptSubmit" "" 2>/d
 #      sentence, and (d) past ~600k context only, the fresh-session line (moved here from the retired
 #      scratch_sweep_nudge.sh; same token measure, a condition inside this fire, not a second schedule; env
 #      ALTITUDE_FRESH_AT).
+#      2027-01-01: also warns once when hooks/hooks.json changed after this session started (block below).
 # KNOWN EXCEPTION (size): ~396 tokens per fire (~449 past 600k), about once per 50k tokens, accepted by the V2
 #      coordinator on 2026-11-29: the tested helper tree alone is ~192 tokens; trimming would cut tested wording.
 #      Over hook-sop 3.3's ~150; do NOT 'fix' without the owner's word. MAX_CHARS below still caps the altitude part only.
@@ -103,6 +104,48 @@ except Exception:
 [ "$SID" = "-" ] && SID=""
 [ "$TP" = "-" ] && TP=""
 [ -n "$SID" ] || SID="$CLAUDE_CODE_SESSION_ID"
+
+# ── hooks changed since this window opened? ─────────────────────────────────
+# A window registers hooks only at start, so a hook added later never runs there, silently. This hook has
+# been registered since the first ship and its script is read fresh on every call, so it can say so.
+# Runs on EVERY prompt, before the bucket exits. One line, once per session per hooks.json version
+# (mark: ~/.cache/lifehack/stale-hooks/<session>). Session start = earliest transcript timestamp, else the
+# file's birth time. Fail-open: any error prints nothing.
+python3 - "$SID" "$TP" "$HOOKDIR/../../hooks/hooks.json" 2>/dev/null <<'STALE_EOF'
+try:
+    import datetime, hashlib, json, os, sys
+    sid, tp, hj = sys.argv[1:4]
+    if not sid or os.path.basename(sid) != sid:
+        raise SystemExit
+    stamps = []
+    with open(tp, encoding="utf-8", errors="replace") as fh:
+        for line in fh:
+            try:
+                t = json.loads(line)["timestamp"]
+                stamps.append(datetime.datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp())
+            except Exception:
+                continue
+            if len(stamps) >= 20:
+                break
+    start = min(stamps) if stamps else os.stat(tp).st_birthtime
+    changed = os.path.getmtime(hj)
+    if changed <= start:
+        raise SystemExit
+    with open(hj, "rb") as fh:
+        version = hashlib.sha1(fh.read()).hexdigest()
+    mdir = os.path.expanduser("~/.cache/lifehack/stale-hooks")
+    os.makedirs(mdir, exist_ok=True)
+    with open(os.path.join(mdir, sid), "a+") as fh:
+        fh.seek(0)
+        if version in fh.read().split():
+            raise SystemExit
+        fh.write(version + "\n")
+    when = datetime.datetime.fromtimestamp(changed).strftime("%Y-%m-%d %H:%M")
+    print("HOOKS CHANGED SINCE THIS WINDOW OPENED (%s): this window is missing hooks added since then. "
+          "Tell the person to close and reopen it." % when)
+except Exception:
+    pass
+STALE_EOF
 
 # ── session key — MUST match pm_flag.sh:19-24 derivation exactly ─────────────
 if [ -n "$SID" ]; then KEY="sess-$SID"
