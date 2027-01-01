@@ -1109,8 +1109,8 @@ class DiaryEntry(Base):
 
     def test_f1_his_recorded_answers_are_a_labelled_file_with_the_header_and_the_rule_is_in_the_rules(self):
         self._answer(self.key(self.eli), "Eli is only a client for the coaching goal this month.")
-        self._answer(None, "Saturday literature commitment is wrong; the Sunday one is right.", question="the Literature Commit entry")
-        events = [{"title": "Literature Commit", "start": "2026-11-21T09:30:00Z", "id": "EVT9"}]
+        self._answer(None, "Saturday pottery commitment is wrong; the Sunday one is right.", question="the Pottery Class entry")
+        events = [{"title": "Pottery Class", "start": "2026-11-21T09:30:00Z", "id": "EVT9"}]
 
         handed = [{"id": self.mids["msg-A1"], "label": "read-a", "thread_id": hexid("th-A")}]
 
@@ -1122,7 +1122,7 @@ class DiaryEntry(Base):
             return None
         self.assertNotIn("confirmed-answers", files_of(broken))          # caught: no answers file, nothing for the AI to respect
         self.assertIn("confirmed-answers", files_of(morning._live_answers_reader(self.dbp)))
-        m = FakeModel(self.env, "What changed\n- The Saturday literature commitment may still stand [mail:th-A].")   # a draft that clashes with his answer
+        m = FakeModel(self.env, "What changed\n- The Saturday pottery commitment may still stand [mail:th-A].")   # a draft that clashes with his answer
         out = morning.run_morning(m, DAY, "desk-a", self.env.records, calendar=events, stamper=self.stamper(),
                                   answers_reader=morning._live_answers_reader(self.dbp))
         self.assertTrue(out["ok"], out)
@@ -1131,7 +1131,7 @@ class DiaryEntry(Base):
         ans = file_text(p, "confirmed-answers")
         self.assertIn("CONFIRMED BY HIM: these are his own words; never restate a guess against them; a clash with one becomes a question for the next session.", ans)
         self.assertIn("Eli is only a client for the coaching goal this month.", ans)                  # found through the sender's person key
-        self.assertIn("Saturday literature commitment is wrong", ans)                                 # found through the event title
+        self.assertIn("Saturday pottery commitment is wrong", ans)                                 # found through the event title
         self.assertIn("Never restate a guess against them", morning.MORNING_RULES)
         self.assertIn("a clash with one becomes a question for the next session", morning.MORNING_RULES)
 
@@ -1190,16 +1190,16 @@ class DiaryEntry(Base):
         self.assertEqual((kept3, s3["answered"]), ([], 2))
 
     def test_r2_a_calendar_or_task_question_about_a_subject_he_answered_is_dropped_by_key_never_by_text(self):
-        src = {"calendar": {"new": [{"id": "ev-1", "question": "Calendar: a new event 'Literature Commit' on 2026-11-21: does it change the plan?"}],
+        src = {"calendar": {"new": [{"id": "ev-1", "question": "Calendar: a new event 'Pottery Class' on 2026-11-21: does it change the plan?"}],
                             "changed": [{"id": "ev-2", "question": "Calendar: 'Dentist' moved from Tuesday to Wednesday: what does that knock on?"}], "missing": []},
                "tasks": {"new": [{"id": "tk-1", "question": "Task: a new task 'Send proposal': does it belong in this week?"}], "changed": [], "missing": []}}
         qs = [e["question"] for s in ("calendar", "tasks") for k in ("new", "changed") for e in src[s][k]]
         subjects, unkeyed = morning.question_subject_keys(src, self.con)
         self.assertEqual(unkeyed, [])
-        self._answer("event:calendar:ev-1", "Yeah, we can remove the Saturday literature entry.", question="literature")
+        self._answer("event:calendar:ev-1", "Yeah, we can remove the Saturday pottery entry.", question="pottery")
         kept, stats = morning.filter_questions(qs, self.con, subjects)
         self.assertEqual(len(kept), 2)                                          # the event with an answer row is gone, the other two stay
-        self.assertTrue(all("Literature" not in q for q in kept))
+        self.assertTrue(all("Pottery" not in q for q in kept))
         self.assertEqual(stats["answered"], 1)
         # the same words in a question whose entry has NO answer row are kept: matching is by key, not by text
         kept2, _s = morning.filter_questions(qs, self.con, {q: {"event:calendar:other"} for q in qs})
@@ -1210,9 +1210,9 @@ class DiaryEntry(Base):
 
     def test_r2_a_question_whose_subject_lookup_fails_is_kept_and_counted(self):
         import stamp_keys
-        src = {"calendar": {"new": [{"id": "ev-9", "question": "Calendar: a new event 'Literature Commit' on 2026-11-21: does it change the plan?"}],
+        src = {"calendar": {"new": [{"id": "ev-9", "question": "Calendar: a new event 'Pottery Class' on 2026-11-21: does it change the plan?"}],
                             "changed": [], "missing": []}, "tasks": {"new": [], "changed": [], "missing": []}}
-        self._answer("event:calendar:ev-9", "Remove it.", question="literature")      # an answer exists, but the lookup breaks first
+        self._answer("event:calendar:ev-9", "Remove it.", question="pottery")      # an answer exists, but the lookup breaks first
         orig = stamp_keys.event_key
         stamp_keys.event_key = lambda con, i: (_ for _ in ()).throw(TypeError("bad id"))
         try:

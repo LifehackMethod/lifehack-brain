@@ -246,7 +246,7 @@ class TestEpisodes(Base):
     def test_recurring_instances_collapse_into_one_series_episode(self):
         self.world()
         for d in ("20261116", "20261119", "20261123"):
-            self.event("garb_%s" % d, "2026-11-%sT12:00:00Z" % d[6:], "2026-11-%sT12:30:00Z" % d[6:], "Garbage p/up", ["gc@town.test"])
+            self.event("garb_%s" % d, "2026-11-%sT12:00:00Z" % d[6:], "2026-11-%sT12:30:00Z" % d[6:], "Plant watering", ["gc@town.test"])
         self.event("walk_20261117T140000Z", "2026-11-17T14:00:00Z", "2026-11-17T14:30:00Z", "Walk", ["w@x.test"])
         store_items.backfill_items()
         er.run()

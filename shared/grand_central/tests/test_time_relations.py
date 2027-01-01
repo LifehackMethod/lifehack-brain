@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Code hands the morning read its TIME RELATIONS (validation run 5 audit): which events overlap, which fall inside a
 travel window, which sit in a layover - computed from the real instants (the zone each stored string carries), never
-worked out by the model. Planted cases: a flight 07:10-08:59 and a meeting 09:30-10:30 are NOT overlapping; a workout
-07:30-09:00 is inside the travel window; a 06:00 reminder between legs 01:34-04:54 and 07:10-08:59 is in the layover.
+worked out by the model. Planted cases: a flight 07:15-09:05 and a meeting 09:30-10:30 are NOT overlapping; a workout
+07:30-09:00 is inside the travel window; a 06:00 reminder between legs 01:20-04:40 and 07:15-09:05 is in the layover.
 Run: python3 -I -B tests/test_time_relations.py   (from shared/grand_central/)"""
 import atexit as _ax, os as _o, shutil as _sh, tempfile as _t, unittest
 if "gc-test-data-" not in _o.environ.get("GC_DATA_ROOT", ""):
@@ -24,9 +24,9 @@ def ev(title, s, e, loc=""):
     return {"title": title, "start": "2026-11-21T%s:00-05:00" % s, "end": "2026-11-21T%s:00-05:00" % e, "location": loc}
 
 
-LEG1 = ev("Flight to Dallas", "01:34", "04:54")
-LEG2 = ev("Flight home", "07:10", "08:59")
-MEET = ev("xx meeting", "09:30", "10:30")
+LEG1 = ev("Flight to Exampleville", "01:20", "04:40")
+LEG2 = ev("Flight home", "07:15", "09:05")
+MEET = ev("team huddle", "09:30", "10:30")
 WORK = ev("Workout", "07:30", "09:00")
 REM = ev("Call the plumber", "06:00", "06:00")
 
@@ -40,7 +40,7 @@ class TimeRelations(unittest.TestCase):
         out = rel(LEG2, MEET)
         self.assertIn("none overlap", out)
         self.assertNotIn("OVERLAPS", out)
-        self.assertNotIn("inside this travel window: \"xx meeting\"", out)
+        self.assertNotIn("inside this travel window: \"team huddle\"", out)
 
     def test_a_workout_during_the_flight_is_listed_inside_the_travel_window(self):
         out = rel(LEG2, WORK)

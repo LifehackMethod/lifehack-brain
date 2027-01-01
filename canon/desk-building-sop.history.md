@@ -425,7 +425,7 @@ audiences, two delivery mechanisms. All three layers share a total token budget 
 
 ~~~~
 **The room has seven shelves, and only three of them matter at first:**
-- **What's true for years** (canon) — the whiskey. "I'm married. My agent is Formation." Changes only in a life
+- **What's true for years** (canon) — the whiskey. "I'm married. My agent is <name>." Changes only in a life
 ~~~~
 
 ## 2026-11-14 - reason: round three lowerbooks 2026-11-14, approved screen: G5-15, G5-16, G5-17

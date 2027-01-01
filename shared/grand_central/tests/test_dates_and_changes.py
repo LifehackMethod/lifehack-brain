@@ -106,7 +106,7 @@ class CalendarChanges(T.Base):
             f.write("\n".join(["# Morning snapshot 2026-11-20", ""] + fx + ["", "## Picture", "A short picture.", ""]))
         pairs = [l[2:].split(": ", 1) for l in fx if l[:4] == "- 20"]
         self.assertEqual(len(pairs), 48)
-        removed = ["2026-12-01", "Flight to Dallas (AA 760)"]
+        removed = ["2026-12-01", "Flight to Exampleville (XY 100)"]
         self.assertIn(removed, pairs)
         now = [{"title": t, "start": d + "T09:00:00-05:00", "end": d + "T10:00:00-05:00", "location": ""} for d, t in pairs if [d, t] != removed]
         now.append({"title": "Board call", "start": "2026-11-24T09:00:00-05:00", "end": "2026-11-24T10:00:00-05:00", "location": ""})
@@ -115,7 +115,7 @@ class CalendarChanges(T.Base):
         body = [l for l in out.splitlines()[1:]]
         self.assertEqual(len(body), 2, out)
         self.assertTrue(body[0].startswith("- NEW 2026-11-24: Board call"), out)
-        self.assertTrue(body[1].startswith("- NO LONGER LISTED 2026-12-01: Flight to Dallas (AA 760)"), out)
+        self.assertTrue(body[1].startswith("- NO LONGER LISTED 2026-12-01: Flight to Exampleville (XY 100)"), out)
         self.assertNotIn("no previous draft", out)
         self.assertNotIn("carries no calendar list", out)
 

@@ -131,8 +131,8 @@ def naive(rows, day, collisions=0):
 class CapacityMath(unittest.TestCase):
     # --- real-mirror format: timed rows carry an ISO offset, all-day rows a bare date, summary not title
     def test_real_mirror_two_overlapping_events_collide_and_are_busy(self):
-        rows = [{"summary": "xx meeting", "start": DAY + "T09:30:00-05:00", "end": DAY + "T10:30:00-05:00", "all_day": 0},
-                {"summary": "Literature Commit", "start": DAY + "T09:30:00-05:00", "end": DAY + "T10:30:00-05:00", "all_day": 0}]
+        rows = [{"summary": "team huddle", "start": DAY + "T09:30:00-05:00", "end": DAY + "T10:30:00-05:00", "all_day": 0},
+                {"summary": "Pottery Class", "start": DAY + "T09:30:00-05:00", "end": DAY + "T10:30:00-05:00", "all_day": 0}]
         out = capacity.capacity(rows, DAY)[0]
         self.assertEqual(out["collisions"], 1)
         self.assertEqual(out["busy_hours"], 1.0)
