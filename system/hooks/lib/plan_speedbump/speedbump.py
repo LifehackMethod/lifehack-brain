@@ -633,6 +633,18 @@ ADOPTED_LINE = re.compile(
 TESTS_HEADING = re.compile(r"^ {0,3}#{1,6}[ \t]+.*\b(?:TESTS|TEST LIST)\b", re.I)
 
 
+# one replace call with both strings written out. Any other pair of strings is a guess: a searched literal
+# (.startswith(">")) paired with the next string in the script rewrote the predicted plan, and the anchor note then
+# named a line that never changed (2027-01-01)
+_QUOTED_ARG = r'''("""[\s\S]*?"""|'\'\'[\s\S]*?'\'\'|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])*')'''
+REPLACE_CALL = re.compile(r"\.replace\([ \t\n]*[rbu]{0,2}%s[ \t\n]*,[ \t\n]*[rbu]{0,2}%s[ \t\n]*[,)]" % (_QUOTED_ARG, _QUOTED_ARG))
+
+
+def unquoted(literal):
+    n = 3 if literal[:3] in ('"""', "'''") else 1
+    return literal[n:-n].replace("\\n", "\n").replace('\\"', '"').replace("\\'", "'")
+
+
 def bash_edited(cmd, before, name, parts):
     """The plan as a Bash command leaves it, as far as it can be read: a heredoc that overwrites it, or a python
     replace with both strings written out. Otherwise unchanged."""
@@ -641,13 +653,11 @@ def bash_edited(cmd, before, name, parts):
         how = m.group(1)
         if "python" not in how and writes_to(how, name) and not appends(how):
             after = m.group(4) + "\n"
-    old = None
     for code in (parts[1] if parts and not parts[2] else []):
-        for text, searched in script_strings(code, False):
-            if searched:
-                old = text
-            elif old:
-                after, old = after.replace(old, text, 1), None
+        for m in REPLACE_CALL.finditer(code):
+            old = unquoted(m.group(1))
+            if old:
+                after = after.replace(old, unquoted(m.group(2)), 1)
     return after
 
 

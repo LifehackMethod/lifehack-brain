@@ -163,6 +163,16 @@ check("Bash heredoc overwrite dropping the frame -> named",
 check("python replace of his line -> named",
       hook("Bash", command="python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\ns=open(p).read()\n"
            "open(p,'w').write(s.replace('make it lighter', 'make it heavier'))\nE" % plan_file("a9", HIS)), noted("make it lighter"))
+# the 2027-01-01 false alarm: a script that rewrites a quoted block from another file. Its searched strings and its other
+# strings are no replace pair, so nothing is predicted and no note may go out
+RECOPY = ("python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\nl=open(p).read().split('\\n')\n"
+          "i=[n for n,x in enumerate(l) if x.startswith(\"> make it\")][0]\nassert i, 'one copy'\nj=i\nwhile l[j].startswith(\">\"): j+=1\n"
+          "open(p,'w').write(\"\\n\".join(l[:i]+['> make it lighter']+l[j:]))\nE")
+check("python block re-copy it cannot predict -> no note", hook("Bash", command=RECOPY % plan_file("a12", HIS)), silent)
+check("a real replace beside searched strings, then an append -> named",
+      hook("Bash", command="python3 - '%s' <<'E'\nimport sys\np=sys.argv[1]\nt=open(p).read()\nassert t.startswith('# t')\n"
+           "t=t.replace(\"> make it lighter\",\n            \"> make it heavier\")\nt+='- a note\\n'\nopen(p,'w').write(t)\nE"
+           % plan_file("a13", HIS)), noted("make it lighter"))
 check("Bash append -> no note", hook("Bash", command="echo 'a note' >> '%s'" % plan_file("a10", HIS)), silent)
 check("the note never blocks", raw_edit(plan_file("a11", HIS), "make it lighter", "x"),
       lambda r: r[0] == 0 and CHANGED in r[1] and "permissionDecision" not in r[1])
