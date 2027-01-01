@@ -108,6 +108,53 @@ check("stall never blocks with good data", v != "deny" and "STALL STOP" not in r
 brief = "%s/zz-stall.STALL-%s.md" % (PLANS, datetime.date.today())
 check("a stall brief write is still untouched", hook("Write", file_path=brief, content="DONE LINES CLOSED (Phase 2): none\n## Phase 3")[0], "silent")
 
+# DATA FIRST: the third design since the last real result
+shutil.copy(HERE + "/kinds.py", LIB)   # read for the phase labels; the cases above run without it
+def designs(name, body):
+    path = "%s/%s.plan.md" % (PLANS, name)
+    open(path, "w", encoding="utf-8").write("# t\n\n" + body + "\nEND\n")
+    return path
+
+
+def first(answer):
+    return answer[0] == "deny" and answer[1].startswith("DATA FIRST:")
+
+
+two = designs("zz-d2", "## Phase A: one\n\n## Phase B: two")
+check("two designs, then a third (Edit): refused", first(add(two, "## Phase C: three")), True)
+check("...by Bash append", first(append(two, "## Phase C: three")), True)
+check("...by Write of the whole plan",
+      first(hook("Write", file_path=two, content=open(two, encoding="utf-8").read() + "## Phase C: three\n")), True)
+check("...replacing one design with the next still counts",
+      first(hook("Edit", file_path=two, old_string="## Phase B: two", new_string="## Phase C: instead")), True)
+check("a second design is allowed", add(designs("zz-d1", "## Phase A: one"), "## Phase B: two")[0], "warn")
+check("DATA RUN heading allowed as third", add(two, "## Phase C: DATA RUN, real job")[0], "warn")
+check("DATA RUN phases do not count",
+      add(designs("zz-dr", "## Phase A: one\n## Phase B: DATA RUN, x\n## Phase C: DATA RUN, y"), "## Phase D: two")[0], "warn")
+real = "## Phase A: one\n## Phase B: two\nDATA (Phase B): records/result one.md"
+check("a real DATA line resets the count", add(designs("zz-reset", real), "## Phase C: x")[0], "pass")
+check("...second design after it allowed",
+      add(designs("zz-reset2", real + "\n## Phase C: x"), "## Phase D: y")[0], "pass")
+check("...third design after it refused",
+      first(add(designs("zz-reset3", real + "\n## Phase C: x\n## Phase D: y"), "## Phase E: z")), True)
+ledger = designs("zz-ledger", "## Phase A: one\n## Phase B: two\n## Phase C: three\n## LEDGER\nDATA (Phase A): records/result one.md")
+check("DATA line in a ledger counts from its phase's heading",
+      first(hook("Edit", file_path=ledger, old_string="## LEDGER", new_string="## Phase D: four\n## LEDGER")), True)
+for label, value in (("none", "none"), ("a missing file", "records/nope.md")):
+    p = designs("zz-nr" + label[0], "## Phase A: one\n## Phase B: two\nDATA (Phase B): " + value)
+    check("DATA line with %s does not reset" % label, first(add(p, "## Phase C: x")), True)
+letters = designs("zz-letter", "## PHASE B: one\n\n## PHASE B2: two")
+check("letter-number headings count", first(add(letters, "## PHASE B3: three")), True)
+check("a sub-heading of a held phase is not a new design", add(letters, "### Phase B2 audit")[0], "pass")
+many = designs("zz-many", "## Phase A: one\n## Phase B: two\n## Phase C: three\n## Phase D: four")
+check("already past three: an ordinary edit is untouched",
+      hook("Edit", file_path=many, old_string="END", new_string="note")[0], "silent")
+check("...a reworded heading is not a new design",
+      add(many, "### Phase D notes")[0], "warn")
+check("...the next new design is refused", first(add(many, "## Phase E: five")), True)
+check("fenced headings do not count",
+      add(designs("zz-fh", "```\n## Phase A\n## Phase B\n```\n## Phase C: one"), "## Phase D: two")[0], "warn")
+
 check("bystander: non-heading edit of a none plan", hook("Edit", file_path=none, old_string="END", new_string="note")[0], "silent")
 check("bystander: non-plan file", hook("Write", file_path=T + "/x.md", content="## Phase 9")[0], "silent")
 check("bystander: Bash grep of a none plan", hook("Bash", command="grep -n '## Phase' '%s'" % none)[0], "silent")
@@ -116,6 +163,10 @@ assert "def data_lines(text):\n" in broken or "data_lines" not in broken
 open(LIB + "/speedbump.py", "w", encoding="utf-8").write(broken.replace("def data_lines(text):\n", "def data_lines(text):\n    raise ValueError('boom')\n"))
 check("error in the data check fails open (Edit let through)", add(none)[0], "pass")
 check("the error is logged", "data\terror" in open(T + "/log", encoding="utf-8").read(), True)
+
+open(LIB + "/speedbump.py", "w", encoding="utf-8").write(broken.replace("def designs_since_data(text):\n", "def designs_since_data(text):\n    raise ValueError('boom')\n"))
+check("error in the design count fails open", add(two, "## Phase C: three")[0], "warn")
+check("that error is logged", "datafirst\terror" in open(T + "/log", encoding="utf-8").read(), True)
 
 print("%d/%d" % (sum(results), len(results)))
 shutil.rmtree(T)

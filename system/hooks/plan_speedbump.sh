@@ -57,10 +57,12 @@
 #      with the method page. Beside the whole page the ask goes in a short form (fewer of the newest words are shown
 #      when that makes it fit), then the rule, each only if it fits whole; the phase-card line only in the room left.
 #      What did not go is sent on the next write of the plan. An ordinary edit gets none of this.
-#      Refuses the write in one counted case: a last DATA line that names no real result unless the new heading says
-#      DATA RUN.
-# REDIRECT: the refusal states its own way forward: put DATA RUN in the new phase heading, or name an existing
-#      result file on the DATA line.
+#      Refuses the write in two counted cases, neither for a heading that says DATA RUN: (1) it adds the third or later
+#      phase since the last DATA line naming an existing result file (DATA FIRST; 2027-01-01 a window wrote six test
+#      designs in a row and ran none, each replaced before its phase ever ended); (2) the last DATA line names no real
+#      result.
+# REDIRECT: each refusal states its own way forward: run the smallest real thing in a phase headed DATA RUN and
+#      record its file on a DATA line, or name an existing result file on the DATA line.
 # SIGNPOST: the logic is system/hooks/lib/plan_speedbump/ (speedbump.py, kinds.py, stall_check.py, frame_check.py,
 #      lists/, reader/); the
 #      suites are system/hooks/tests/test_plan_speedbump_*.py. A change to a refusal goes to the person.

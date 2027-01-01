@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
+Blocks the third phase since the last real result (DATA FIRST; DATA RUN phases are free).
 Blocks on a new phase after a DATA line with no real result unless its heading says DATA RUN. A counted stall
 (stall_check.py) never blocks: it adds one short note, once per stall, at the write that records the second "none".
 The method's front page goes on any plan write by a reader (session, or sub-agent) that has not had the current text.
@@ -266,8 +267,49 @@ def data_check(plan, before, after, cmd):
         "Editing a DATA line is never blocked." % (plan, why, line, phase, N))
 
 
+DATA_FIRST = ("DATA FIRST: this is the third test design since the last real result in this plan. Run the smallest real "
+              "thing first: write a phase headed 'DATA RUN' that produces a result, and end it with DATA (Phase <x>): "
+              "<result file>. Then design.")
+
+
+def designs_since_data(text):
+    """(every phase label in the text, those headed after the last real result), DATA RUN phases left out of both.
+    The last real result is the last DATA line naming an existing file: count from the heading of the phase it names
+    (a DATA line may sit in a ledger far below), or from the line itself when no heading has that name."""
+    import kinds
+    lines = kinds.unfenced(text).split("\n")
+    heads = [(i, m.group(1).lower(), bool(DATA_RUN.search(line))) for i, line in enumerate(lines)
+             if HEADING.match(line) for m in [kinds.LEAD.match(line)] if m]
+    start = -1
+    real = [(line, phase) for line, phase, value in data_lines(text) if result_file(value)[0]]
+    if real:
+        line, phase = real[-1]
+        named = re.match(r"[\w.\-]*\w", phase)
+        at = [i for i, label, _ in heads if named and label == named.group().lower()]
+        start = at[0] if at else max(i for i, l in enumerate(lines) if l.strip().endswith(line))
+    return ({label for _, label, run in heads if not run},
+            {label for i, label, run in heads if i > start and not run})
+
+
+def third_design(before, after, cmd):
+    """True when this write adds a phase that makes three or more since the last real result. Read from the plan
+    text alone: the text before, plus what the write adds."""
+    held = designs_since_data(before)[0]
+    # a Bash write has no after-text: what it adds is read from the command, and lands after what is there
+    written = "\n".join(command_headings(cmd)) if cmd is not None else after
+    new = designs_since_data(written)[0] - held
+    if not new:
+        return False
+    recent = designs_since_data(before if cmd is not None else after)[1]
+    if cmd is not None:
+        recent |= new
+    else:
+        recent |= designs_since_data(before)[1]   # a design this write replaces was still written
+    return bool(new & recent) and len(recent) >= 3
+
+
 def stall_response(plan, path, after, cmd=None):
-    """The hook's answer for a phase write into this plan: the reminder, or the data refusal."""
+    """The hook's answer for a phase write into this plan: the reminder, or a data refusal."""
     out = {"hookEventName": "PreToolUse", "additionalContext": TEXT.replace("{plan}", plan)}
     try:
         import stall_check
@@ -280,6 +322,11 @@ def stall_response(plan, path, after, cmd=None):
                                          'on its own line in the ledger: "' + stall_check.FORMAT + '" (lessons do not count).')
     except Exception as e:
         log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    try:
+        if third_design(current(path), after, cmd):
+            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": DATA_FIRST}
+    except Exception as e:
+        log("datafirst", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     try:
         data = data_check(plan, current(path), after, cmd)
         if data and data[0] == "deny":
