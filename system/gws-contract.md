@@ -22,6 +22,10 @@ session or job may do with Google is set by `system/google-policy.md` and
 > hardcoded, per that module's own stated reason: a baked-in calendar id writes to somebody else's
 > calendar the moment this repo ships to a second person.
 
+## Reading a document's content
+
+Content reads (Docs, Slides, Drive export or download, Sheet grid data) go through the sanitizer: `python3 system/tools/safe_gdoc.py` followed by the same words and `--params` you would give the binary. Sheet values go through `system/tools/safe_sheets.py`. The ingest gate refuses the raw content read; metadata, list and write calls are unchanged.
+
 ## Binary
 
 Resolved via `shutil.which("gws")` (PATH first — the only portable answer across machines),

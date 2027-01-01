@@ -28,8 +28,11 @@ Test seam: LHB_CONNECTOR_TOOLS_DIR points at a different sanitizer folder (tests
 LHB_CONNECTOR_SANITIZE_TIMEOUT sets the alarm in seconds (default 20, well under the harness's
 600 s hook default).
 """
+import base64
+import binascii
 import json
 import os
+import re
 import signal
 import sys
 
@@ -37,6 +40,11 @@ WITHHELD = ("[content withheld: the Lifehack connector sanitizer could not run o
             "result, so the raw text was not passed on (fail closed). Nothing changed at the source. "
             "Retry the call; if it keeps happening, report it and read the item another way.]")
 _SKIP_KEYS = {"data", "blob"}           # base64 image/audio/resource payloads: not text for a model
+
+
+# A Drive download arrives base64-encoded, so the text inside it is what has to be scanned.
+_DOWNLOAD_SUFFIX = "__download_file_content"
+_BASE64 = re.compile(r"^[A-Za-z0-9+/_\-\s]{16,}={0,2}\s*$")
 
 
 class _Timeout(Exception):
@@ -68,6 +76,7 @@ class _Cleaner:
         self.sanitize, self.no_cap, self.scan, self.redact = sanitize, no_cap, scan, redact
         self.findings = 0
         self.found = []                             # every (match, label) pair, for the Sentinel ledger
+        self.downloads = False                      # True for a file download: decode base64 before scanning
 
     def text(self, s):
         clean = self.sanitize(s, max_len=self.no_cap, preserve_structure=True)
@@ -84,8 +93,39 @@ class _Cleaner:
                 raise TypeError("redactor returned non-text")
         return clean
 
+    def encoded(self, s):
+        """A base64 payload, or None when it is not one. Clean or binary content comes back byte for byte; text that
+        needed cleaning comes back cleaned and re-encoded, so the download keeps its shape."""
+        if not _BASE64.match(s):
+            return None
+        try:
+            compact = "".join(s.split()).replace("-", "+").replace("_", "/")
+            raw = base64.b64decode(compact + "=" * (-len(compact) % 4), validate=True)
+            if b"\x00" in raw:
+                return s
+            decoded = raw.decode("utf-8")
+        except (binascii.Error, ValueError):
+            return s                                 # binary (a PDF, an image): the file readers cover it
+        before = self.findings
+        cleaned = self.text(decoded)
+        if self.findings == before:
+            return s
+        return base64.b64encode(cleaned.encode("utf-8")).decode("ascii")
+
     def walk(self, v, key=None):
         if isinstance(v, str):
+            if self.downloads:
+                if v[:1] in ("{", "["):              # the result object serialised inside a text block
+                    try:
+                        inner = json.loads(v)
+                    except ValueError:
+                        inner = None
+                    if inner is not None:
+                        walked = self.walk(inner)
+                        return v if walked == inner else json.dumps(walked, ensure_ascii=False)
+                out = self.encoded(v)
+                if out is not None:
+                    return out
             return v if key in _SKIP_KEYS else self.text(v)
         if isinstance(v, list):
             return [self.walk(x) for x in v]
@@ -132,6 +172,7 @@ def main():
         from sanitize import sanitize, NO_CAP          # the existing sanitizer, never a copy
         from safe_input import scan_for_injection, redact_findings, route_findings
         c = _Cleaner(sanitize, NO_CAP, scan_for_injection, redact_findings)
+        c.downloads = tool.endswith(_DOWNLOAD_SUFFIX)
         clean = c.walk(resp)
         signal.alarm(0)
         if c.findings:
