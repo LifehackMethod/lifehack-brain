@@ -397,6 +397,35 @@ shutil.copy(T + "/fixed.keep", LIB + "/reader/FRAME-CHECK.md")
 b = brief_text(reword(p, "Text.", "More text."))
 check("an owed question ask arrives later with the old question", FCM.L_BACK + "\n> " + OLD_Q in b)
 
+
+def state_plan(name, item):
+    return plan_file(name, ANCHOR.replace("the open line", item))
+
+
+p = state_plan("qmid", "- **The goal** is the one above. **The current question** (serves it): can it be cut? Round 1 open.")
+check("a bold label mid-line: other words on that line -> not asked", FC not in reword(p, "The goal", "The aim"))
+check("...its question rewritten -> asked", QFC in reword(p, "can it be cut?", "can it be merged?"))
+p = state_plan("qnum", "1. **Current question:** A?")
+check("a numbered lead: the question rewritten -> asked", QFC in reword(p, "A?", "B?"))
+p = state_plan("qsame", "**Current question:** can it\nbe cut?")
+check("punctuation spacing only -> not asked", FC not in reword(p, "be cut?", "be cut ?"))
+check("a line appended to the item -> not asked", FC not in reword(p, "be cut ?", "be cut ?\nChanged 12:00: round 2 closed."))
+check("an indented progress line added -> not asked", FC not in reword(p, "round 2 closed.", "round 2 closed.\n  - progress: 3 of 5"))
+check("...and the question itself changed still asks", QFC in reword(p, "be cut ?", "be kept?"))
+p = state_plan("qplain", "**Current question:** what the guide holds.")
+check("no question mark: a line appended -> not asked", FC not in reword(p, "holds.", "holds.\nRound 2 closed."))
+p = state_plan("qblank", "**Current question:**\n\nA?\n\n**(3) Open:** one line")
+t = reword(p, "\nA?", "\nB?")
+check("label, blank line, body: the body rewritten -> asked, with old and new",
+      QFC in t and "> A?" in brief_text(t) and "> B?" in brief_text(t))
+p = state_plan("qempty", "**Current question:**\n\n**(3) Open:** one line")
+check("a bare label before the next item does not take it in", FC not in reword(p, "one line", "another line"))
+p = state_plan("qboth", OLD_Q)
+s = open(p, encoding="utf-8").read()
+out = run("Write", {"file_path": p, "content": s.replace(OLD_Q, NEW_Q).replace("END", "## Phase 2: next\n\nEND")}, sid="q")
+check("a new phase and a new question in one write -> one ask, the brief keeps the old question",
+      text(out).count(FC) == 1 and "which was: " + OLD_Q in brief_text(text(out)))
+
 check("every frame-check text is under the limit and nothing errored", "framecheck\terror" not in logged())
 
 for f in ("READER.md", "VERIFIER.md"):

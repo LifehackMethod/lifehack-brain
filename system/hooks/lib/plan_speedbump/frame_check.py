@@ -123,8 +123,11 @@ VERDICTS = (("track", re.compile(r"\bon[ -]?track\b|\bnot[ \t]+drifted\b|\bno[ \
 WORDING_ONLY = re.compile(r"(?<!not )(?<!not in )\b(?:wording[ -](?:only|alone)|only (?:in )?(?:the )?wording|in wording alone)\b", re.I)
 LINE_NAME = re.compile(r"\bline[ \t]*[:=][ \t]*([^;|)\n]+)", re.I)
 
-# the STATE block's current-question item: its labelled line, up to a blank line, a list item or the next item
-QUESTION = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:the[ \t]+)?current question\b", re.I)
+# the STATE block's current-question item: its labelled line (the label at the start, or bold anywhere on the line), up to a
+# blank line, a list item or the next item. The match ends where the words "current question" start.
+QUESTION = re.compile(r"^[ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:the[ \t]+)?"
+                      r"|.*?(?:\*\*|__)(?:the[ \t]+)?)(?=current question\b)", re.I)
+LABEL_ONLY = re.compile(r"(?::|\*\*|__)[ \t]*$")   # a label line whose question starts on a later line
 QUESTION_END = re.compile(r"^\s*$|^(?:[-*+]|\d+[.)])[ \t]|\bFRAME CHECK DONE\b")
 
 SECTION_CAP = 6000   # characters of one phase quoted into the brief; the reader has the plan's path for the rest
@@ -243,17 +246,27 @@ def frame_of(text):
 
 
 def question(text):
-    """The current-question item of the frame's STATE block as a step like those of steps(), keyed by a hash of its words
-    (re-wrapping is no change); None when the plan has none."""
+    """The current-question item of the frame's STATE block as a step like those of steps(); None when the plan has none.
+    Keyed by a hash of the words from the label to the item's last question mark (with none, the label line and, under a
+    bare label, the next one): spacing, punctuation, re-wrapping and lines added after the question are no change."""
     frame = frame_of(text)
     lines = frame[1].split("\n") if frame else []
     for i, line in enumerate(lines):
-        if QUESTION.match(line):
-            end = next((j for j in range(i + 1, len(lines))
-                        if kinds.NEXT_ITEM.match(lines[j]) or QUESTION_END.search(lines[j])), len(lines))
-            item = "\n".join(lines[i:end]).strip()
-            mark = hashlib.sha256(" ".join(item.split()).encode("utf-8")).hexdigest()[:8]
-            return "question " + mark, "current question " + mark, "the current question, rewritten", item, False
+        m = QUESTION.match(line)
+        if not m:
+            continue
+        body = i
+        if "?" not in line and LABEL_ONLY.search(line):
+            j = next((j for j in range(i + 1, len(lines)) if lines[j].strip()), None)
+            if j is not None and not (kinds.NEXT_ITEM.match(lines[j]) or DONE.search(lines[j])):
+                body = j
+        end = next((j for j in range(body + 1, len(lines))
+                    if kinds.NEXT_ITEM.match(lines[j]) or QUESTION_END.search(lines[j])), len(lines))
+        item = "\n".join(lines[i:end])
+        said = item[m.end():]
+        said = said[:said.rfind("?") + 1] or "\n".join(lines[i:body + 1])[m.end():]
+        mark = hashlib.sha256(" ".join(re.findall(r"\w+", said.lower())).encode("utf-8")).hexdigest()[:8]
+        return "question " + mark, "current question " + mark, "the current question, rewritten", item.strip(), False
     return None
 
 
@@ -520,6 +533,7 @@ def due(plan_path, before, after, launch_on, hints=(), template_name=""):
             at = now.index(target)
             previous = now[at - 1] if at else None
         d.keys, d.label = list(dict.fromkeys(s[0] for s in targets)), target[1]
+        also = [s[2] + (", which was: " + " ".join(d.was.split()) if s == new_q and d.was else "") for s in targets[1:]]
         fixed = template()
         if fixed is None:
             d.failed = "the fixed brief does not match its hash"
@@ -527,8 +541,7 @@ def due(plan_path, before, after, launch_on, hints=(), template_name=""):
         else:
             try:
                 d.brief = write_brief(plan_path, target[0], brief_text(fixed, d.real, frame, say_back(after),
-                                                                       previous, target,
-                                                                       [s[2] for s in targets[1:]]))
+                                                                       previous, target, also))
             except OSError as e:
                 d.failed = type(e).__name__
                 d.asks = [NO_BRIEF.format(label=d.label, why=d.failed)]
