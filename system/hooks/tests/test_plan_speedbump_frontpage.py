@@ -15,12 +15,6 @@ shutil.copytree(os.path.join(HOOKS, "..", "..", "shared"), T + "/plugin/shared",
                 ignore=shutil.ignore_patterns("__pycache__", "tests", ".*"))
 shutil.copy(os.path.join(HOOKS, "plan_speedbump.sh"), T + "/plugin/system/hooks/")
 shutil.copy(HERE + "/speedbump.py", LIB + "/speedbump.py")
-# these fixtures add phase after phase with no result: DATA FIRST is off in this copy (tested in _data.py)
-with open(LIB + "/speedbump.py", "a+", encoding="utf-8") as fh:
-    fh.seek(0)
-    code = fh.read()
-    fh.truncate(0)
-    fh.write(code.replace("def third_design(before, after, cmd):\n", "def third_design(before, after, cmd):\n    return False\n"))
 for f in ("stall_check.py", "kinds.py", "frame_check.py"):
     shutil.copy(HERE + "/" + f, LIB)
 shutil.copytree(HERE + "/reader", LIB + "/reader")
@@ -487,7 +481,7 @@ check("phase card: silent once it is written", LAUNCH not in put(f, "## Phase 3:
 sop("## Front page (read in full every time)\n\nLETTER-PAGE")
 f = plan("letters", STAR % "")
 put(f, "first note")
-for label, head in (("B", "## Phase B: one"), ("B2", "## PHASE B2: DATA RUN, two"), ("B3", "## Phase B3: three"),
+for label, head in (("B", "## Phase B: one"), ("B2", "## PHASE B2: two"), ("B3", "## Phase B3: three"),
                     ("B3.1", "## Phase B3.1: four"), ("C1a", "## Phase C1a: five"), ("2", "## Phase 2: six"), ("4", "## DATA RUN, Phase 4: seven")):
     t = put(f, head)
     check("letter phases: Phase %s is asked for its frame check, with the page or its line" % label,

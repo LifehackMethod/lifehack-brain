@@ -17,12 +17,6 @@ shutil.copytree(os.path.join(HOOKS, "..", "..", "shared"), T + "/plugin/shared",
                 ignore=shutil.ignore_patterns("__pycache__", "tests", ".*"))
 shutil.copy(os.path.join(HOOKS, "plan_speedbump.sh"), T + "/plugin/system/hooks/")
 shutil.copy(TARGET, LIB + "/speedbump.py")
-# these fixtures add phase after phase with no result: DATA FIRST is off in this copy (tested in _data.py)
-with open(LIB + "/speedbump.py", "a+", encoding="utf-8") as fh:
-    fh.seek(0)
-    code = fh.read()
-    fh.truncate(0)
-    fh.write(code.replace("def third_design(before, after, cmd):\n", "def third_design(before, after, cmd):\n    return False\n"))
 for f in ("stall_check.py", "kinds.py", "frame_check.py"):
     shutil.copy(HERE + "/" + f, LIB)
 shutil.copytree(HERE + "/reader", LIB + "/reader")

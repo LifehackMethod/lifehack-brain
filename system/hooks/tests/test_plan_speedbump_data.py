@@ -110,50 +110,76 @@ check("a stall brief write is still untouched", hook("Write", file_path=brief, c
 
 # DATA FIRST: the third design since the last real result
 shutil.copy(HERE + "/kinds.py", LIB)   # read for the phase labels; the cases above run without it
+LONG = "word " * 320   # a designed phase; a short one is a roadmap line
+
+
 def designs(name, body):
     path = "%s/%s.plan.md" % (PLANS, name)
     open(path, "w", encoding="utf-8").write("# t\n\n" + body + "\nEND\n")
     return path
 
 
+def ph(label, title="x"):
+    return "## Phase %s: %s\n%s\n" % (label, title, LONG)
+
+
 def first(answer):
     return answer[0] == "deny" and answer[1].startswith("DATA FIRST:")
 
 
-two = designs("zz-d2", "## Phase A: one\n\n## Phase B: two")
-check("two designs, then a third (Edit): refused", first(add(two, "## Phase C: three")), True)
+def third(path, heading="## Phase Z: next"):
+    return first(add(path, heading))
+
+
+two = designs("zz-d2", ph("A") + ph("B"))
+check("two designs, then a third (Edit): refused", third(two), True)
 check("...by Bash append", first(append(two, "## Phase C: three")), True)
 check("...by Write of the whole plan",
       first(hook("Write", file_path=two, content=open(two, encoding="utf-8").read() + "## Phase C: three\n")), True)
 check("...replacing one design with the next still counts",
-      first(hook("Edit", file_path=two, old_string="## Phase B: two", new_string="## Phase C: instead")), True)
-check("a second design is allowed", add(designs("zz-d1", "## Phase A: one"), "## Phase B: two")[0], "warn")
-check("DATA RUN heading allowed as third", add(two, "## Phase C: DATA RUN, real job")[0], "warn")
-check("DATA RUN phases do not count",
-      add(designs("zz-dr", "## Phase A: one\n## Phase B: DATA RUN, x\n## Phase C: DATA RUN, y"), "## Phase D: two")[0], "warn")
-real = "## Phase A: one\n## Phase B: two\nDATA (Phase B): records/result one.md"
-check("a real DATA line resets the count", add(designs("zz-reset", real), "## Phase C: x")[0], "pass")
-check("...second design after it allowed",
-      add(designs("zz-reset2", real + "\n## Phase C: x"), "## Phase D: y")[0], "pass")
-check("...third design after it refused",
-      first(add(designs("zz-reset3", real + "\n## Phase C: x\n## Phase D: y"), "## Phase E: z")), True)
-ledger = designs("zz-ledger", "## Phase A: one\n## Phase B: two\n## Phase C: three\n## LEDGER\nDATA (Phase A): records/result one.md")
+      first(hook("Edit", file_path=two, old_string="## Phase B: x", new_string="## Phase C: instead")), True)
+check("a second design is allowed", third(designs("zz-d1", ph("A"))), False)
+check("one write laying out several phases is one design",
+      third(designs("zz-w1", ph("A")), "## Phase B: x\n## Phase C: y\n## Phase D: z"), False)
+roadmap = designs("zz-road", "## Phase 1: a\nrough\n## Phase 2: b\nrough\n## Phase 3: c\nrough")
+check("a roadmap already there is one design", third(roadmap), False)
+check("...and one more design after it makes the third",
+      third(designs("zz-road2", "## Phase 1: a\n## Phase 2: b\n## LEDGER\nx\n" + ph("3"))), True)
+check("rough phases split by another section are two",
+      third(designs("zz-split", "## Phase 1: a\n## NOTES\nx\n## Phase 2: b")), True)
+check("DATA RUN heading allowed as third", third(two, "## Phase C: DATA RUN, real job"), False)
+onerun = designs("zz-run1", ph("A") + ph("B", "DATA RUN"))
+check("one open DATA RUN is not a design", third(onerun), False)
+check("a second DATA RUN while one is open counts", third(designs("zz-run2", ph("A") + ph("B", "DATA RUN") + ph("C")),
+      "## Phase D: DATA RUN, again"), True)
+check("...a second unrun one already there counts as a design",
+      third(designs("zz-run3", ph("A") + ph("B", "DATA RUN") + ph("C", "DATA RUN"))), True)
+check("...the reason names the open one", "Phase B is already an open DATA RUN" in
+      add(designs("zz-run4", ph("A") + ph("C") + ph("B", "DATA RUN")), "## Phase D: DATA RUN")[1], True)
+check("a DATA RUN with its DATA line leaves room for the next",
+      third(designs("zz-run5", ph("A") + ph("B", "DATA RUN") + "DATA (Phase B): none\n" + ph("C")),
+            "## Phase D: DATA RUN"), False)
+real = ph("A") + ph("B") + "DATA (Phase B): records/result one.md\n"
+check("a real DATA line resets the count", third(designs("zz-reset", real)), False)
+check("...second design after it allowed", third(designs("zz-reset2", real + ph("C"))), False)
+check("...third design after it refused", third(designs("zz-reset3", real + ph("C") + ph("D"))), True)
+check("a write recording a new real result is not refused",
+      third(two, "DATA (Phase B): records/result one.md\n## Phase C: x"), False)
+ledger = designs("zz-ledger", ph("A") + ph("B") + ph("C") + "## LEDGER\nDATA (Phase A): records/result one.md")
 check("DATA line in a ledger counts from its phase's heading",
       first(hook("Edit", file_path=ledger, old_string="## LEDGER", new_string="## Phase D: four\n## LEDGER")), True)
 for label, value in (("none", "none"), ("a missing file", "records/nope.md")):
-    p = designs("zz-nr" + label[0], "## Phase A: one\n## Phase B: two\nDATA (Phase B): " + value)
-    check("DATA line with %s does not reset" % label, first(add(p, "## Phase C: x")), True)
-letters = designs("zz-letter", "## PHASE B: one\n\n## PHASE B2: two")
-check("letter-number headings count", first(add(letters, "## PHASE B3: three")), True)
-check("a sub-heading of a held phase is not a new design", add(letters, "### Phase B2 audit")[0], "pass")
-many = designs("zz-many", "## Phase A: one\n## Phase B: two\n## Phase C: three\n## Phase D: four")
+    p = designs("zz-nr" + label[0], ph("A") + ph("B") + "DATA (Phase B): " + value)
+    check("DATA line with %s does not reset" % label, third(p), True)
+letters = designs("zz-letter", ph("B") + ph("B2"))
+check("letter-number headings count", third(letters, "## PHASE B3: three"), True)
+check("a sub-heading of a held phase is not a new design", third(letters, "### Phase B2 audit"), False)
+many = designs("zz-many", ph("A") + ph("B") + ph("C") + ph("D"))
 check("already past three: an ordinary edit is untouched",
       hook("Edit", file_path=many, old_string="END", new_string="note")[0], "silent")
-check("...a reworded heading is not a new design",
-      add(many, "### Phase D notes")[0], "warn")
-check("...the next new design is refused", first(add(many, "## Phase E: five")), True)
+check("...the next new design is refused", third(many), True)
 check("fenced headings do not count",
-      add(designs("zz-fh", "```\n## Phase A\n## Phase B\n```\n## Phase C: one"), "## Phase D: two")[0], "warn")
+      third(designs("zz-fh", "```\n" + ph("A") + ph("B") + "```\n" + ph("C"))), False)
 
 check("bystander: non-heading edit of a none plan", hook("Edit", file_path=none, old_string="END", new_string="note")[0], "silent")
 check("bystander: non-plan file", hook("Write", file_path=T + "/x.md", content="## Phase 9")[0], "silent")
@@ -165,7 +191,7 @@ check("error in the data check fails open (Edit let through)", add(none)[0], "pa
 check("the error is logged", "data\terror" in open(T + "/log", encoding="utf-8").read(), True)
 
 open(LIB + "/speedbump.py", "w", encoding="utf-8").write(broken.replace("def designs_since_data(text):\n", "def designs_since_data(text):\n    raise ValueError('boom')\n"))
-check("error in the design count fails open", add(two, "## Phase C: three")[0], "warn")
+check("error in the design count fails open", third(two, "## Phase C: three"), False)
 check("that error is logged", "datafirst\terror" in open(T + "/log", encoding="utf-8").read(), True)
 
 print("%d/%d" % (sum(results), len(results)))

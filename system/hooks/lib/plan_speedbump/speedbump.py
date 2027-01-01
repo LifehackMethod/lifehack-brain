@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
-Blocks the third phase since the last real result (DATA FIRST; DATA RUN phases are free).
+Blocks the third phase-adding design since the last real result (DATA FIRST; one open DATA RUN is free).
 Blocks on a new phase after a DATA line with no real result unless its heading says DATA RUN. A counted stall
 (stall_check.py) never blocks: it adds one short note, once per stall, at the write that records the second "none".
 The method's front page goes on any plan write by a reader (session, or sub-agent) that has not had the current text.
@@ -270,42 +270,80 @@ def data_check(plan, before, after, cmd):
 DATA_FIRST = ("DATA FIRST: this is the third test design since the last real result in this plan. Run the smallest real "
               "thing first: write a phase headed 'DATA RUN' that produces a result, and end it with DATA (Phase <x>): "
               "<result file>. Then design.")
+# a phase section this short is a rough roadmap line (method 13.0); test designs that never ran were 750 words and up
+ROUGH_WORDS = 300
+
+
+def phase_heads(lines):
+    """[(line index, label, says DATA RUN)] for the phase headings, one per run of headings with the same label."""
+    import kinds
+    found = []
+    for i, line in enumerate(lines):
+        m = kinds.LEAD.match(line) if HEADING.match(line) else None
+        if m and not (found and found[-1][1] == m.group(1).lower()):
+            found.append((i, m.group(1).lower(), bool(DATA_RUN.search(line))))
+    return found
 
 
 def designs_since_data(text):
-    """(every phase label in the text, those headed after the last real result), DATA RUN phases left out of both.
-    The last real result is the last DATA line naming an existing file: count from the heading of the phase it names
-    (a DATA line may sit in a ledger far below), or from the line itself when no heading has that name."""
+    """(designs, open DATA RUN or None) since the last real result, read from the text alone.
+    Counted from the heading of the phase named by the last DATA line with an existing file (the line may sit in a
+    ledger far below), or from the line itself when no heading has that name. Writes cannot be told apart in the
+    text, so neighbouring rough phases (a roadmap) are one design and each longer phase is its own. A DATA RUN phase
+    with its DATA line is none; so is the first one still without; each further unrun one is a design."""
     import kinds
     lines = kinds.unfenced(text).split("\n")
-    heads = [(i, m.group(1).lower(), bool(DATA_RUN.search(line))) for i, line in enumerate(lines)
-             if HEADING.match(line) for m in [kinds.LEAD.match(line)] if m]
+    heads = phase_heads(lines)
+    data = data_lines(text)
+    named = lambda phase: (re.match(r"[\w.\-]*\w|", phase).group().lower())
+    closed = {named(phase) for _, phase, _ in data}
     start = -1
-    real = [(line, phase) for line, phase, value in data_lines(text) if result_file(value)[0]]
+    real = [(line, phase) for line, phase, value in data if result_file(value)[0]]
     if real:
         line, phase = real[-1]
-        named = re.match(r"[\w.\-]*\w", phase)
-        at = [i for i, label, _ in heads if named and label == named.group().lower()]
+        at = [i for i, label, _ in heads if label == named(phase)]
         start = at[0] if at else max(i for i, l in enumerate(lines) if l.strip().endswith(line))
-    return ({label for _, label, run in heads if not run},
-            {label for i, label, run in heads if i > start and not run})
+    designs, open_run, joins, seen = 0, None, False, set()
+    for n, (i, label, run) in enumerate(heads):
+        if i <= start or label in seen:
+            continue
+        seen.add(label)
+        body = lines[i + 1:heads[n + 1][0] if n + 1 < len(heads) else len(lines)]
+        level = len(re.match(r" *(#*)", lines[i]).group(1))
+        other = next((k for k, l in enumerate(body) if re.match(r" {0,3}#{1,%d}[ \t]" % level, l)), None)
+        body = body[:other]   # another section of the plan ends the phase, and any roadmap
+        if run and (label in closed or open_run is None):
+            open_run = open_run if label in closed else label
+            joins = False
+            continue
+        rough = len(" ".join(body).split()) <= ROUGH_WORDS
+        designs += not (rough and joins)
+        joins = rough and other is None and not any(DATA_LINE.match(l) for l in body)
+    return designs, open_run
 
 
 def third_design(before, after, cmd):
-    """True when this write adds a phase that makes three or more since the last real result. Read from the plan
-    text alone: the text before, plus what the write adds."""
-    held = designs_since_data(before)[0]
-    # a Bash write has no after-text: what it adds is read from the command, and lands after what is there
+    """The refusal when this write, counted as one design however many phases it lays out, is the third since the
+    last real result; else None. A write that records a new real result is never refused."""
+    import kinds
+    real = lambda text: {line for line, _, value in data_lines(text) if result_file(value)[0]}
+    if after is not None and real(after) - real(before):
+        return None
+    # a Bash write has no after-text: what it adds is read from the command
     written = "\n".join(command_headings(cmd)) if cmd is not None else after
-    new = designs_since_data(written)[0] - held
+    held = {label for _, label, _ in phase_heads(kinds.unfenced(before).split("\n"))}
+    new = [(label, run) for _, label, run in phase_heads(kinds.unfenced(written).split("\n")) if label not in held]
     if not new:
-        return False
-    recent = designs_since_data(before if cmd is not None else after)[1]
-    if cmd is not None:
-        recent |= new
-    else:
-        recent |= designs_since_data(before)[1]   # a design this write replaces was still written
-    return bool(new & recent) and len(recent) >= 3
+        return None
+    designs, open_run = designs_since_data(before)
+    runs = sum(run for _, run in new)
+    if all(run for _, run in new) and runs <= (0 if open_run else 1):
+        return None
+    if designs + 1 < 3:
+        return None
+    if open_run:
+        return DATA_FIRST + (" Phase %s is already an open DATA RUN: run it and write its DATA line." % open_run.upper())
+    return DATA_FIRST
 
 
 def stall_response(plan, path, after, cmd=None):
@@ -323,8 +361,9 @@ def stall_response(plan, path, after, cmd=None):
     except Exception as e:
         log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     try:
-        if third_design(current(path), after, cmd):
-            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": DATA_FIRST}
+        refusal = third_design(current(path), after, cmd)
+        if refusal:
+            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": refusal}
     except Exception as e:
         log("datafirst", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
     try:
