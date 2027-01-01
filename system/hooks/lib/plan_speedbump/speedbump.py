@@ -196,10 +196,42 @@ def writes_to(cmd, name):
         return True
     if re.search(r"\b(?:sed|perl)\b[^\n;&|]*[ \t](?:-[A-Za-z]*i|--in-place)", cmd):
         return True
-    # python counts only when the command also carries a write call
-    return bool(re.search(r"\bpython[\d.]*\b", cmd)
-                and re.search(r"write|\.dump\(|shutil\.|os\.(?:replace|rename)|fileinput"
-                              r"|open\([^\n)]*,\s*[\"'](?:[wax]|r\+)", cmd))
+    # python counts only when the plan itself is what it writes to, never when it only names the plan
+    return bool(re.search(r"\bpython[\d.]*\b", cmd)) and py_writes(cmd, name)
+
+
+# a Python name, not the same letters inside a path or a string ("brief" in '/tmp/brief.txt')
+BOUND = r"(?<![\w.$/\-'\"])%s(?![\w\-/]|\.\w*[\"'])"
+
+
+def py_writes(cmd, name):
+    """True when Python code in this command writes to the plan `name`: the plan, or a name bound to it (a variable
+    assigned its path, sys.argv or os.environ when the command passes the plan in), is the target of an open() for
+    writing, of .write_text / .write_bytes / .open('w'), the destination of a shutil copy or move or os.replace/rename,
+    or the file of an in-place fileinput. A command that only cites the plan's path (a brief, a print, a read) does not
+    write it (2027-01-01: helpers that merely named a plan were logged as writing it)."""
+    one = r"(?<![\w.\-])" + re.escape(name) + r"(?![\w.\-])"
+    refs = [one, r"\bsys\.argv\b", r"\bos\.environ\b", r"\bos\.getenv\("]
+    bound = set()
+    for _ in range(4):   # a name bound to a name bound to the plan
+        ref = "(?:%s)" % "|".join(refs + [BOUND % re.escape(v) for v in sorted(bound)])
+        more = set(re.findall(r"(?<![\w.])([A-Za-z_]\w*)[ \t]*=(?!=)[^\n;]*?" + ref, cmd)) - bound
+        if not more:
+            break
+        bound |= more
+    ref = "(?:%s)" % "|".join(refs + [BOUND % re.escape(v) for v in sorted(bound)])
+    mode = r"[ \t]*(?:mode[ \t]*=[ \t]*)?[rbuf]{0,2}[\"'](?:[wax]|r\+)"
+    shapes = (
+        r"\bopen\((?:(?!\bopen\()[^\n]){0,240}?" + ref + r"(?:(?!\bopen\()[^\n,]){0,240}?(?:\)[^\n,]{0,40})?," + mode,
+        r"\bopen\((?:(?!\bopen\()[^\n]){0,240}?" + ref + r"[^\n()]*?\bmode[ \t]*=[ \t]*[rbuf]{0,2}[\"'](?:[wax]|r\+)",
+        ref + r"[\"'\])\s]*\.(?:write_text|write_bytes)\(",
+        ref + r"[\"'\])\s]*\.open\(" + mode,
+        r"\b(?:shutil\.(?:copy\w*|move)|os\.(?:replace|rename))\([^\n]*?,[^\n]*?" + ref,
+    )
+    if any(re.search(s, cmd) for s in shapes):
+        return True
+    return bool(re.search(r"\bfileinput\b", cmd) and re.search(r"\binplace[ \t]*=[ \t]*(?:True|1)\b", cmd)
+                and re.search(ref, cmd))
 
 
 def data_lines(text):
@@ -639,6 +671,8 @@ def script_parts(cmd, cwd):
     bodies = [m.group(4) for m in HEREDOC.finditer(cmd) if "python" in m.group(1)]
     shell = HEREDOC.sub(r"\1", cmd)
     python = bool(re.search(r"\bpython[\d.]*\b", shell)) and bool(PY_WRITE.search("\n".join(bodies + [shell])))
+    if python and not sed:   # Python that writes only elsewhere and merely names a plan edits no plan
+        names = [n for n in names if py_writes(cmd, n)]
     if not names or not (python or sed):
         return None
     return names, (bodies + [shell]) if python else [shell], sed and not python
@@ -1231,6 +1265,155 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent, write=None):
     return ""
 
 
+# ── what a Bash command ADDED, read from the plan on disk (2027-01-01) ──
+# A window appended a round with `printf '\n' >> plan; cat ROUND1-DRAFT.md >> plan`. Reading the command, the hook saw a
+# blank line; once the round was in the plan it was never new again, so no frame check was asked. Reading a command can
+# only guess; the plan on disk is what it did. So at a Bash call that names a plan, the plan as it is now is kept with
+# what the command text already told the hook; at the session's next call the plan on disk is compared with it, and a
+# phase or round heading or a rewritten current question the command text did not show brings the frame check, as a
+# write the hook read would have. The command text still decides WHICH plans to keep.
+ONDISK_HEAD = "PLAN SPEED BUMP (read from %s on disk after your last command changed it):"
+ONDISK_TTL = 24 * 3600   # a kept plan no call came back for (the session ended) is dropped after a day
+
+
+def ondisk_dir():
+    base = os.environ.get("SPEEDBUMP_LOG") or os.path.expanduser("~/.cache/plan-speedbump/fires.log")
+    return os.path.join(os.path.dirname(base) or ".", "ondisk")
+
+
+def ondisk_key(p):
+    """The file-name prefix for this session and sub-agent; None with no session id (nothing to come back to)."""
+    if not p.get("session_id"):
+        return None
+    safe = lambda x: re.sub(r"[^A-Za-z0-9_-]", "_", str(x))[:80]
+    return "%s.%s." % (safe(p["session_id"]), safe(p.get("agent_id") or "-"))
+
+
+def ondisk_changes(before, after):
+    """(phase and round keys, current-question key, verdict lines) that `after` adds to `before`, as frame_check reads them."""
+    import frame_check
+    keys = [s[0] for s, _ in frame_check.changed_steps(before, after)]
+    old_q, new_q = frame_check.question(before), frame_check.question(after)
+    if new_q and old_q and new_q[0] != old_q[0]:
+        keys.append(new_q[0])
+    done = list((collections.Counter(frame_check.done_lines(after)) - collections.Counter(frame_check.done_lines(before))).elements())
+    return keys, done
+
+
+def ondisk_keep(p, ti, write):
+    """At a Bash call that names plans: keep each plan as it is now, with what the hook read out of the command text
+    (`write`, anchor_write's tuple or None). Never raises."""
+    try:
+        key = ondisk_key(p)
+        cmd = ti.get("command") or ""
+        names = named_plans(cmd, p.get("cwd")) if key else []
+        if not names:
+            return
+        import hashlib
+        folder = ondisk_dir()
+        os.makedirs(folder, exist_ok=True)
+        now = datetime.datetime.now().timestamp()
+        for f in os.listdir(folder):
+            try:
+                if now - os.path.getmtime(os.path.join(folder, f)) > ONDISK_TTL:
+                    os.remove(os.path.join(folder, f))
+            except OSError:
+                pass
+        said = [m.group(0).strip() for line in cmd.replace("\\n", "\n").split("\n")
+                for m in [re.search(r"FRAME CHECK DONE[^\"'\n]*", line)] if m]
+        for name in names:
+            path = os.path.realpath(os.path.join(PLANS, name))
+            before = current(path)
+            told = write[1] if write and os.path.realpath(write[0]) == path else before
+            keys, done = ondisk_changes(before, told)
+            out = os.path.join(folder, key + hashlib.sha256(path.encode("utf-8")).hexdigest()[:12] + ".json")
+            with open(out + ".new", "w", encoding="utf-8") as fh:
+                json.dump({"plan": path, "before": before, "keys": keys, "done": done + said}, fh)
+            os.replace(out + ".new", out)
+    except Exception as e:
+        log("ondisk", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+
+
+def ondisk_due(p):
+    """At any call of the session: [(plan path, frame_check.Due)] for each kept plan whose file on disk now holds a phase
+    or round heading, a rewritten current question or a logged verdict that the command text did not show. Each kept
+    plan is compared once and let go. Never raises."""
+    found = []
+    try:
+        key = ondisk_key(p)
+        folder = ondisk_dir()
+        kept = sorted(f for f in os.listdir(folder) if f.startswith(key) and f.endswith(".json")) if key and os.path.isdir(folder) else []
+        for f in kept:
+            try:
+                with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                    held = json.load(fh)
+                os.remove(os.path.join(folder, f))
+            except (OSError, ValueError):
+                continue
+            path, before = held.get("plan") or "", held.get("before") or ""
+            after = current(path) if path else ""
+            if after == before or not after:
+                continue
+            keys, done = ondisk_changes(before, after)
+            unseen = [k for k in keys if k not in (held.get("keys") or [])]
+            told = collections.Counter(held.get("done") or [])
+            fresh = [d for d in done if not any(d.endswith(t) or t.endswith(d) for t in told)]
+            if not unseen and not fresh:
+                continue
+            import frame_check
+            sop = method_sop(N)
+            due = frame_check.due(path, before, after, bool(sop and os.path.isfile(sop)), (), plan_template(sop))
+            if not fresh:   # the verdict was in the command text: the hook already answered it
+                due.verdict = ""
+                due.notes = [n for n in due.notes if n[0] != "done"]
+            if not any(k.startswith("phase ") and "/" not in k for k in unseen):
+                due.launch_due, due.launch = False, ""
+            if due.asks or due.verdict or due.launch:
+                found.append((path, due))
+                log("ondisk", "changed", "%s %s" % (os.path.basename(path), ",".join(unseen + (["verdict"] if fresh else []))))
+    except Exception as e:
+        log("ondisk", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return found
+
+
+def ondisk_text(found, room):
+    """The text for the plans read on disk, each whole or not at all, within `room` characters: the long ask, else the
+    short one. What does not fit is not sent and stays owed to the plan (frame_check records it as held)."""
+    parts = []
+    for path, due in found:
+        for ask in (due.asks or [""]):
+            text = "\n".join(t for t in (ONDISK_HEAD % os.path.basename(path), due.verdict, ask, due.launch) if t)
+            if len(text) + 2 <= room:
+                parts.append(text)
+                room -= len(text) + 2
+                break
+    return "\n\n".join(parts)
+
+
+def with_ondisk(out, found):
+    """The hook's output with the on-disk text put first, then what went out recorded. `out` is the hookSpecificOutput
+    this call made, or None."""
+    try:
+        import kinds
+        if not found:
+            return out
+        mine = out.get("additionalContext") or out.get("permissionDecisionReason") or "" if out else ""
+        text = ondisk_text(found, kinds.LIMIT - len(mine))
+        if text:
+            if out is None:
+                out = {"hookEventName": "PreToolUse", "additionalContext": text}
+            elif "permissionDecisionReason" in out:
+                out["permissionDecisionReason"] = text + "\n\n" + out["permissionDecisionReason"]
+            else:
+                out["additionalContext"] = text + ("\n\n" + mine if mine else "")
+            log("ondisk", "fired")
+        for _, due in found:
+            frame_settle(due, text)
+    except Exception as e:
+        log("ondisk", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    return out
+
+
 LOG_WHO = ["-", "-"]   # the session id and the plan's file name, the last two columns of every log line
 
 
@@ -1247,6 +1430,7 @@ def log(tool, status, note=""):
 
 def main():
     tool = "?"
+    out, late, p = [], [], {}
     try:
         p = json.loads(sys.stdin.buffer.read().decode("utf-8", "replace"))
         tool = str(p.get("tool_name") or "?")
@@ -1257,7 +1441,8 @@ def main():
         if not N:
             return
         PLANS = os.path.join(N, "plans")
-        path = after = None
+        late = ondisk_due(p)   # what the session's last command did to a plan, read on disk
+        path = after = write = None
         if tool == "Bash":
             plan = bash_writes_phase(ti.get("command") or "", p.get("cwd"))
             path = os.path.join(PLANS, plan) if plan else None
@@ -1330,7 +1515,7 @@ def main():
                 settle(marks, front, answer["additionalContext"], path)
                 settle_lists(sent, answer["additionalContext"])
                 frame_settle(due, answer["additionalContext"])
-            print(json.dumps({"hookSpecificOutput": answer}))
+            out.append(answer)
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
             record()
@@ -1361,7 +1546,7 @@ def main():
             settle_lists(sent, text)
             frame_settle(due, text)
             if text:
-                print(json.dumps({"hookSpecificOutput": {"hookEventName": "PreToolUse", "additionalContext": text}}))
+                out.append({"hookEventName": "PreToolUse", "additionalContext": text})
                 if stall:
                     log(tool, "stall")
                 if stop_text:
@@ -1374,8 +1559,13 @@ def main():
                     log(tool, "anchor")
                 if reader:
                     log(tool, "reader")
+        if tool == "Bash":
+            ondisk_keep(p, ti, write)
     except Exception as e:
         log(tool, "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    answer = with_ondisk(out[0] if out else None, late)
+    if answer:
+        print(json.dumps({"hookSpecificOutput": answer}))
 
 
 if __name__ == "__main__":

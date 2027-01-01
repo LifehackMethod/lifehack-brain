@@ -427,6 +427,79 @@ out = run("Write", {"file_path": p, "content": s.replace(OLD_Q, NEW_Q).replace("
 check("a new phase and a new question in one write -> one ask, the brief keeps the old question",
       text(out).count(FC) == 1 and "which was: " + OLD_Q in brief_text(text(out)))
 
+# ── what a shell command adds, read from the plan ON DISK at the session's next call (2027-01-01: a round appended with
+# `printf '\n' >> plan; cat DRAFT.md >> plan` was never frame-checked: the command text showed only a blank line) ──
+def shell(cmd):
+    """Run the command the hook ran ahead of, as the harness would."""
+    subprocess.run(["bash", "-c", cmd], cwd=T, check=True, capture_output=True)
+
+
+def then(cmd, sid, agent=None):
+    """The hook at the call naming the plan, the command run, then the hook at the session's next call (one that names
+    no plan). Returns (text at the call, text at the next call)."""
+    ti = {"command": cmd}
+    payload_extra = {"agent_id": agent} if agent else {}
+    first = run_with("Bash", ti, sid, payload_extra)
+    shell(cmd)
+    return text(first), text(run_with("Bash", {"command": "ls"}, sid, payload_extra))
+
+
+def run_with(tool, ti, sid, extra):
+    payload = dict({"tool_name": tool, "cwd": T, "tool_input": ti, "session_id": sid}, **extra)
+    r = subprocess.run(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], input=json.dumps(payload), capture_output=True,
+                       text=True, env=dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES,
+                                           KINDS_SEEN=T + "/seen.json"))
+    assert r.returncode == 0, r.stderr
+    return json.loads(r.stdout)["hookSpecificOutput"] if r.stdout.strip() else {}
+
+
+DRAFT = T + "/ROUND1-DRAFT.md"
+open(DRAFT, "w", encoding="utf-8").write("## Round 1: the first try\n\nRun the smallest thing.\nRecord the file.\n")
+# what must stay quiet comes first
+q = plan_file("od_read")
+check("on disk quiet: a command that only reads the plan, then any call -> nothing",
+      then("grep -c x '%s'" % q, "od1") == ("", ""))
+q = plan_file("od_note")
+open(T + "/note.txt", "w", encoding="utf-8").write("a note\nanother note\n")
+check("on disk quiet: a command that appends ordinary lines -> no frame check at the next call",
+      FC not in then("cat '%s' >> '%s'" % (T + "/note.txt", q), "od2")[1])
+q = plan_file("od_seen")
+a, b = then("cat >> '%s' <<'E'\n## Phase 2: by heredoc\n\ntext\nmore\nE" % q, "od3")
+check("on disk: a phase the command text already showed is asked once, at the call, never again at the next",
+      a.count(FC) == 1 and "(Phase 2)" in a and FC not in b)
+# the exact command that went unseen
+q = plan_file("od_cat")
+a, b = then("printf '\\n' >> '%s'; cat '%s' >> '%s'" % (q, DRAFT, q), "od4")
+check("on disk: `printf '\\n' >> plan; cat DRAFT.md >> plan` -> nothing at the call (the text shows a blank line)...", FC not in a)
+check("...and the round is frame-checked at the session's next call, read from the plan on disk",
+      b.count(FC) == 1 and "(Phase 1, Round 1)" in b and "on disk" in b and "> ## Round 1: the first try" in brief_text(b))
+check("...once: the call after that says nothing", FC not in text(run_with("Bash", {"command": "ls"}, "od4", {})))
+check("...and another session's next call never sees it", FC not in then("true", "od4-other")[1])
+q = plan_file("od_cp")
+new = open(q, encoding="utf-8").read().replace("END\n", "## Phase 2: copied in\n\nDo it.\nCheck it.\n\nEND\n")
+open(T + "/replacement.md", "w", encoding="utf-8").write(new)
+a, b = then("cp '%s' '%s'" % (T + "/replacement.md", q), "od5")
+check("on disk: `cp other.md plan` over the plan -> the new phase is frame-checked", b.count(FC) == 1 and "(Phase 2)" in b)
+open(T + "/appender.py", "w", encoding="utf-8").write(
+    "import sys\nopen(sys.argv[1], 'a').write('\\n## Phase 2: added by a script\\n\\nOne.\\nTwo.\\n')\n")
+q = plan_file("od_py")
+a, b = then("python3 '%s' '%s'" % (T + "/appender.py", q), "od6", agent="helper-1")
+check("on disk: a python script that appends a phase heading (the heading is not in the command) -> frame-checked",
+      FC not in a and b.count(FC) == 1 and "(Phase 2)" in b)
+check("...kept per sub-agent: the parent's next call does not take the helper's", FC not in then("true", "od6")[1])
+
+# a python command that only CITES a plan's path writes nothing to it (helpers were logged as writing the plan they cited)
+q = plan_file("od_cite")
+cite = ("python3 - <<'E'\nbrief = 'Read %s and report on it.'\nopen('%s', 'w').write(brief)\nE" % (q, T + "/brief.txt"))
+before_log = logged()
+out = run_with("Bash", {"command": cite}, "od7", {"agent_id": "helper-2"})
+check("a python command that only cites the plan path (and writes elsewhere) -> nothing, not logged as a plan write",
+      not text(out) and "od_cite.plan.md" not in logged()[len(before_log):])
+write = ("python3 - <<'E'\np = '%s'\nopen(p, 'a').write('a note\\n')\nE" % q)
+check("...the same shape that does write the plan -> read as a write of it (the session's first: the frame is echoed)",
+      "make it lighter" in text(run_with("Bash", {"command": write}, "od7", {"agent_id": "helper-2"})))
+check("no on-disk read errored", "ondisk\terror" not in logged())
+
 check("every frame-check text is under the limit and nothing errored", "framecheck\terror" not in logged())
 
 # the log's last two columns: the session id and the plan's file name, after a note column that may be empty
