@@ -363,6 +363,40 @@ out = edit(p, "## Phase 2: next", sid="f")
 check("a refused write carries no frame-check ask", out.get("permissionDecision") == "deny" and FC not in json.dumps(out))
 check("...the allowed retry is asked", FC in text(edit(p, "## Phase 2: DATA RUN", sid="f")))
 check("no phase-card line without a method document", "PHASE CARD" not in text(edit(plan_file("fnol"), "## Phase 2: next", sid="f")))
+# a rewritten current question in the STATE block is a frame-check moment too, with no new heading
+QFC = "FRAME CHECK OWED FOR THIS PHASE (current question "
+OLD_Q, NEW_Q = "**(1) Current question, from 12-30:** what must the guide hold?", "**The current question** now: can it be cut?"
+p = plan_file("qq", ANCHOR.replace("the open line", OLD_Q + "\n\n**(3) Open:** one line"))
+
+
+def reword(path, old, new):
+    """The hook's output for this edit, with the edit then made."""
+    out = retitle(path, old, new, sid="q")
+    s = open(path, encoding="utf-8").read()
+    open(path, "w", encoding="utf-8").write(s.replace(old, new, 1))
+    return text(out)
+
+
+check("another STATE line changed -> no frame check", FC not in reword(p, "one line", "another line"))
+check("the question re-wrapped, same words -> no frame check", FC not in reword(p, "what must the", "what must\nthe"))
+t = reword(p, "**(1) Current question, from 12-30:** what must\nthe guide hold?", NEW_Q)
+b = brief_text(t)
+check("the current question rewritten -> one ask", t.count(FC) == 1 and QFC in t)
+check("...the brief labels the moment and gives old and new question",
+      FCM.REQUESTIONED in b and FCM.L_BACK + "\n> **(1) Current question" in b and FCM.L_NOW + "\n> " + NEW_Q in b)
+check("...the same question again -> not asked", FC not in reword(p, "another line", "a third line"))
+check("...back to the first wording -> a new text there, asked", QFC in reword(p, NEW_Q, OLD_Q))
+check("...and to a question already asked -> not asked", FC not in reword(p, OLD_Q, NEW_Q))
+p = plan_file("qnone")
+check("a plan with no current-question item is unaffected", FC not in reword(p, "the open line", "a different open line"))
+# an ask held back (the fixed brief is broken) still carries the old question when it is written later
+p = plan_file("qheld", ANCHOR.replace("the open line", OLD_Q))
+open(LIB + "/reader/FRAME-CHECK.md", "a", encoding="utf-8").write("\nbroken\n")
+reword(p, OLD_Q, NEW_Q)
+shutil.copy(T + "/fixed.keep", LIB + "/reader/FRAME-CHECK.md")
+b = brief_text(reword(p, "Text.", "More text."))
+check("an owed question ask arrives later with the old question", FCM.L_BACK + "\n> " + OLD_Q in b)
+
 check("every frame-check text is under the limit and nothing errored", "framecheck\terror" not in logged())
 
 for f in ("READER.md", "VERIFIER.md"):

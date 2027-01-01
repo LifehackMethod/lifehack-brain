@@ -12,7 +12,8 @@ A new phase, lab or round heading, DATA line or hand-off heading also echoes the
 them (once per plan per day). A write that changes or removes one of the person's quoted lines in the frame is noted.
 At a round close (a DONE LINES CLOSED line), an adoption line or a hand-off it also asks the window to spawn a reader and a
 separate verifier (reader/); a plain DATA line does not.
-A new phase or round heading in a plan that has a frame asks for ONE frame-check reader (frame_check.py): its brief is
+A new phase or round heading, or a rewritten current question in the STATE block, in a plan that has a frame asks for ONE
+frame-check reader (frame_check.py): its brief is
 written by code from the fixed text in reader/FRAME-CHECK.md plus the plan's frame and STATE block, never by the window.
 The ask is made once; a reading not logged on a "FRAME CHECK DONE" line by the next phase write is named once there.
 A logged verdict gets the one line that follows it. A new phase also gets one line naming what the plan lacks of the

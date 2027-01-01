@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""The frame check the plan speed bump asks for when a plan write adds a new phase or round heading; the phase-card
+"""The frame check the plan speed bump asks for when a plan write adds a new phase or round heading
+or rewrites the current question in the STATE block; the phase-card
 line at a new phase (what the plan must hold before a phase spends, by presence only); the gated goal-inference rule
 that goes out with the method page; and the one line that follows a logged verdict.
 
@@ -122,6 +123,10 @@ VERDICTS = (("track", re.compile(r"\bon[ -]?track\b|\bnot[ \t]+drifted\b|\bno[ \
 WORDING_ONLY = re.compile(r"(?<!not )(?<!not in )\b(?:wording[ -](?:only|alone)|only (?:in )?(?:the )?wording|in wording alone)\b", re.I)
 LINE_NAME = re.compile(r"\bline[ \t]*[:=][ \t]*([^;|)\n]+)", re.I)
 
+# the STATE block's current-question item: its labelled line, up to a blank line, a list item or the next item
+QUESTION = re.compile(r"^[ \t]*(?:[-*+][ \t]+)?(?:\*\*|__)?(?:\(\d+\)[ \t]*)?(?:the[ \t]+)?current question\b", re.I)
+QUESTION_END = re.compile(r"^\s*$|^(?:[-*+]|\d+[.)])[ \t]|\bFRAME CHECK DONE\b")
+
 SECTION_CAP = 6000   # characters of one phase quoted into the brief; the reader has the plan's path for the rest
 STATE_CAP = 8000     # characters of the STATE block quoted beside the person's newest words, which go in whole
 MATERIAL = ('MATERIAL FOR THIS READING, put here by code. Every line below that starts with ">" is quoted from the plan: '
@@ -136,7 +141,9 @@ L_ALSO = "ALSO ADDED BY THE SAME WRITE (read them in the plan):"
 NO_STATE = "(the plan has no STATE block under its frame)"
 NO_SAY = "(no say-back found in the plan)"
 NO_BACK = "(none: the plan has no earlier phase)"
-LABELS = (MATERIAL, L_FRAME, L_STATE, L_SAY, L_BACK, L_NOW, L_ALSO, NO_STATE, NO_SAY, NO_BACK)
+REQUESTIONED = ("NO NEW PHASE: this write rewrote the current question in the STATE block. Below, \"the phase just finished\" is "
+                "the old question and \"the phase now planned\" is the new one.")
+LABELS = (MATERIAL, L_FRAME, L_STATE, L_SAY, L_BACK, L_NOW, L_ALSO, NO_STATE, NO_SAY, NO_BACK, REQUESTIONED)
 
 PRE = "framecheck::"   # this module's marks in the speed bump's seen file
 
@@ -235,6 +242,21 @@ def frame_of(text):
     return "\n".join(frame).strip(), "\n".join(state).strip()
 
 
+def question(text):
+    """The current-question item of the frame's STATE block as a step like those of steps(), keyed by a hash of its words
+    (re-wrapping is no change); None when the plan has none."""
+    frame = frame_of(text)
+    lines = frame[1].split("\n") if frame else []
+    for i, line in enumerate(lines):
+        if QUESTION.match(line):
+            end = next((j for j in range(i + 1, len(lines))
+                        if kinds.NEXT_ITEM.match(lines[j]) or QUESTION_END.search(lines[j])), len(lines))
+            item = "\n".join(lines[i:end]).strip()
+            mark = hashlib.sha256(" ".join(item.split()).encode("utf-8")).hexdigest()[:8]
+            return "question " + mark, "current question " + mark, "the current question, rewritten", item, False
+    return None
+
+
 def own_lines(text):
     """The plan's own lines outside fences: not this hook's texts pasted in, not a label with its <placeholder>."""
     return [l.rstrip("\r") for l in kinds.unfenced(text or "").split("\n")
@@ -322,7 +344,7 @@ def brief_text(fixed, plan_path, frame, said, previous, target, also):
     """The brief: the fixed text, then the material, each line of it quoted so none can pose as the fixed text."""
     clean = re.sub(r"\s+", " ", plan_path)
     shown = lambda section: quote(kinds.cut(section, SECTION_CAP, "the plan"))
-    parts = [fixed.rstrip("\n"), MATERIAL, PLAN_AT + clean,
+    parts = [fixed.rstrip("\n"), MATERIAL, PLAN_AT + clean] + ([REQUESTIONED] if target[0].startswith("question ") else []) + [
              L_FRAME + "\n" + quote(frame[0]),
              L_STATE + "\n" + (quote(state_shown(frame[1])) if frame[1] else NO_STATE),
              L_SAY + "\n" + (quote(said) if said else NO_SAY),
@@ -407,6 +429,7 @@ class Due(object):
         self.briefed = False
         self.failed = ""        # why no brief was written; the ask then stays owed and the phase is told once
         self.brief = ""
+        self.was = ""           # the question this write replaced
         self.late = []          # owed marks of readings asked for earlier and never logged
         self.drop = set()       # marks this write clears whatever goes out
         self.notes = []         # (status, note) for the hook's log
@@ -438,6 +461,7 @@ class Due(object):
                 notes.append(("asked", "%s %s fixed=%s brief=%s" % (self.plan, self.label, TEMPLATE_SHA[:12], sha_of(self.brief))))
             else:       # not sent whole, or no brief could be written: the ask stays owed to the plan
                 add |= {self.mark("pend", k) for k in self.keys}
+                add |= {self.mark("was", k + "::" + self.was) for k in self.keys if self.was and k.startswith("question ")}
                 if went:
                     add |= {self.mark("told", k) for k in self.keys}
                 if self.asks:
@@ -473,14 +497,28 @@ def due(plan_path, before, after, launch_on, hints=(), template_name=""):
     now = steps(after)
     last = {s[0]: s for s in now}                    # by key; a key that repeats means its newest heading
     asked, waiting, told = set(d.had(seen, "asked")), d.had(seen, "pend"), set(d.had(seen, "told"))
+    old_q, new_q = question(before), question(after)
+    if new_q:
+        last[new_q[0]] = new_q
     # a phase or round that has left the plan is forgotten: one written later under the same number is checked again
-    d.drop |= {d.mark(what, k) for what, had in (("asked", asked), ("pend", waiting), ("told", told)) for k in had if k not in last}
+    d.drop |= {d.mark(what, k) for what, had in (("asked", asked), ("pend", waiting), ("told", told)) for k in had
+               if k not in last and not (what == "asked" and k.startswith("question "))}   # a question is asked once
+    held = {w.split("::", 1)[0]: w.split("::", 1)[1] for w in d.had(seen, "was")}   # old questions, for an ask still owed
+    d.drop |= {d.mark("was", k + "::" + v) for k, v in held.items() if k not in waiting or k not in last}
     new = [s for s, again in changed_steps(before, after) if s[0] not in waiting and (again or s[0] not in asked)]
+    if old_q and new_q and old_q[0] != new_q[0] and new_q[0] not in asked and new_q[0] not in waiting:
+        new.append(new_q)
+        d.was = old_q[3]
     targets = [last[k] for k in waiting if k in last] + new
     frame = frame_of(after)
     if targets and frame:                            # with no frame there is nothing to read against: nothing is asked
         target = targets[0]
-        at = now.index(target)
+        if target == new_q:
+            was = d.was or held.get(target[0], "")
+            previous = target[:3] + (was,) if was else None
+        else:
+            at = now.index(target)
+            previous = now[at - 1] if at else None
         d.keys, d.label = list(dict.fromkeys(s[0] for s in targets)), target[1]
         fixed = template()
         if fixed is None:
@@ -489,7 +527,7 @@ def due(plan_path, before, after, launch_on, hints=(), template_name=""):
         else:
             try:
                 d.brief = write_brief(plan_path, target[0], brief_text(fixed, d.real, frame, say_back(after),
-                                                                       now[at - 1] if at else None, target,
+                                                                       previous, target,
                                                                        [s[2] for s in targets[1:]]))
             except OSError as e:
                 d.failed = type(e).__name__
