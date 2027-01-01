@@ -232,12 +232,12 @@ def result_file(value):
 
 def real_results(text, plan):
     """{(phase, file)} for the DATA lines that record a real result: a file that is there, holds something, sits in
-    the notes folder (the plan's project is inside it) and is not the plan itself."""
+    the notes folder (the plan's project is inside it) and is not a plan file (this plan or another)."""
     home, own = os.path.realpath(N) + os.sep, os.path.realpath(plan)
     found = set()
     for _, phase, value in data_lines(text):
         for f in map(os.path.realpath, result_paths(value)):
-            if f.startswith(home) and f != own and os.path.isfile(f) and os.path.getsize(f):
+            if f.startswith(home) and f != own and not is_plan_name(os.path.basename(f)) and os.path.isfile(f) and os.path.getsize(f):
                 found.add((phase.lower(), f))
     return found
 
