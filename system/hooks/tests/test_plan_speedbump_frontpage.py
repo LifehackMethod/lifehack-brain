@@ -477,6 +477,22 @@ check("phase card: said again at the next new phase while still missing", named(
 put(f, "## Card\n\n" + card())
 check("phase card: silent once it is written", LAUNCH not in put(f, "## Phase 3: more"))
 
+# ── a phase named by a letter and a number (B2, B3, C1a) is a phase of its own, as "Phase B" and "Phase 2" are ──
+sop("## Front page (read in full every time)\n\nLETTER-PAGE")
+f = plan("letters", STAR % "")
+put(f, "first note")
+for label, head in (("B", "## Phase B: one"), ("B2", "## PHASE B2: DATA RUN, two"), ("B3", "## Phase B3: three"),
+                    ("B3.1", "## Phase B3.1: four"), ("C1a", "## Phase C1a: five"), ("2", "## Phase 2: six"), ("4", "## DATA RUN, Phase 4: seven")):
+    t = put(f, head)
+    check("letter phases: Phase %s is asked for its frame check, with the page or its line" % label,
+          t.count("%s (Phase %s)" % (FC, label)) == 1 and (LINE in t or (label == "B" and PAGE in t)))
+    check("...once: the next ordinary write does not ask again", FC not in put(f, "a note under " + label))
+u = hook("Edit", file_path=f, old_string="## Phase B3: three", new_string="## Phase B3: three, retitled")[1]
+check("letter phases: a retitled Phase B3 is not asked again", FC not in u and LINE not in u)
+import kinds as KM
+keys = [KM.phase_key("p", h) for h, _ in KM.new_sections("## Phase B: a\n\n## Phase B2: b\n\n## Phase B3: c\n", "")]
+check("letter phases: Phase B, B2 and B3 are three sections with three keys", len(keys) == 3 and len(set(keys)) == 3 and keys[1] == "p::phase b2")
+
 os.remove(SOP)
 q = plan("gone")
 put(q, "DATA (Phase 0): none")   # spends this plan's once-a-day frame/STATE ask, which is not the front page's text

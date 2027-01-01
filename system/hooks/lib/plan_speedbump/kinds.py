@@ -35,7 +35,7 @@ INTRO = ("KNOWN MISTAKES for this build kind ({kind}), repeated by past builds. 
          "handles it, or why it does not apply. This list is project evidence, not canon.\n\n")
 HEAD = re.compile(r"(?m)^ {0,3}#{1,3}[ \t]+.*(?:PHASE|Phase).*$")
 ANY_HEAD = re.compile(r"(?m)^ {0,3}#{1,3}[ \t]+\S")
-NUM = re.compile(r"[*_\[]*phase[ \t]+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
+NUM = re.compile(r"[*_\[]*phase[ \t]+([a-z]?\d+[a-z]?(?:\.\d+)*)\b", re.I)   # 2, 2a, 2.1, B2, C1a; a bare letter is not here
 
 
 TITLE = {"scheduled-job": r"\bscheduled[- ]jobs?\b|\bcron\b|\blaunchd\b|\bnightly job\b|\bjob door\b",

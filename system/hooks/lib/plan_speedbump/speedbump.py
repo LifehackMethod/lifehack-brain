@@ -69,7 +69,7 @@ STALL_NOTE = ("Two rounds have closed nothing. Before the next round, write in t
 # the data rule: the phase-end line naming the real result file, and the heading words that answer "none"
 DATA_LINE = re.compile(r"^[ \t]*(?:- )?(DATA \(Phase ([^)\n]+)\):[ \t]*(\S[^\n]*?))[ \t]*$")
 DATA_RUN = re.compile(r"\bDATA RUN\b", re.I)
-LABEL = re.compile(r"^ {0,3}#{1,3}[ \t]+[*_\[]*phase[ \t]+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
+LABEL = re.compile(r"^ {0,3}#{1,3}[ \t]+[*_\[]*phase[ \t]+([a-z]?\d+[a-z]?(?:\.\d+)*)\b", re.I)
 
 # a markdown heading line, #..###, containing PHASE or Phase
 HEADING = re.compile(r"^ {0,3}#{1,3}[ \t]+.*(?:PHASE|Phase).*$", re.M)

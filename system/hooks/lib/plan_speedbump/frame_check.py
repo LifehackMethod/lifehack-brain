@@ -111,7 +111,7 @@ LAB_HEAD = re.compile(r"^ {0,3}#{1,3}[ \t]+[^A-Za-z\n]*(?:THE[ \t]+)?(?:LAB|LABO
 CLAUSE = re.compile(r"\boutranks?\b|\bprecedence\b|\bgoverns\b", re.I)   # the frame's precedence line, by its words
 
 PHASE_HEAD = re.compile(r" {0,3}#{1,3}[ \t]+[^A-Za-z\n]*(?:(?i:data run)[ \t,:;-]*)?(?:(?i:the)[ \t]+)?(?i:phase)[ \t]+"
-                        r"(?:(\d+[a-z]?(?:\.\d+)*)|([A-Z]))\b")
+                        r"(?:(\d+[a-z]?(?:\.\d+)*)|([A-Z](?:\d+[a-z]?(?:\.\d+)*)?))\b")
 ROUND = re.compile(r" {0,3}#{1,3}[ \t]+[^A-Za-z\n]*(?:THE[ \t]+)?ROUND\b", re.I)
 ROUND_NUM = re.compile(r"\bround[ \t]+(\d+[a-z]?(?:\.\d+)*)\b", re.I)
 
@@ -164,8 +164,8 @@ def template():
 
 def steps(text):
     """[(key, label, heading, section, is a phase)] for each phase heading and each round heading outside fences, in
-    file order. A phase heading STARTS with "Phase <number or capital letter>" (after "DATA RUN", if it says so): a
-    heading that only mentions a phase is not one. A round's key carries the phase it sits under; a round with no
+    file order. A phase heading STARTS with "Phase <number, capital letter, or capital letter and number>" (after
+    "DATA RUN", if it says so): a heading that only mentions a phase is not one. A round's key carries the phase it sits under; a round with no
     number is keyed "round ?", so retitling it is not a new round. Keys can repeat: a re-planned Phase 1 has the key of
     the first. A section runs to the next heading of the same or a higher level. The label is built from the number
     alone, never from the heading's own words."""
