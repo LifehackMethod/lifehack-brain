@@ -6,6 +6,7 @@ import json, os, re, shutil, subprocess, sys, tempfile
 HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(HOOKS, "lib", "plan_speedbump")
 T = tempfile.mkdtemp()
+os.makedirs(T + "/data-first.json")   # these cases stack phase writes: DATA FIRST's count cannot be kept, so stays 0
 NOTES = T + "/My Notes"
 PLANS = NOTES + "/plans"
 os.makedirs(PLANS)
@@ -481,7 +482,7 @@ check("phase card: silent once it is written", LAUNCH not in put(f, "## Phase 3:
 sop("## Front page (read in full every time)\n\nLETTER-PAGE")
 f = plan("letters", STAR % "")
 put(f, "first note")
-for label, head in (("B", "## Phase B: one"), ("B2", "## PHASE B2: two"), ("B3", "## Phase B3: three"),
+for label, head in (("B", "## Phase B: one"), ("B2", "## PHASE B2: DATA RUN, two"), ("B3", "## Phase B3: three"),
                     ("B3.1", "## Phase B3.1: four"), ("C1a", "## Phase C1a: five"), ("2", "## Phase 2: six"), ("4", "## DATA RUN, Phase 4: seven")):
     t = put(f, head)
     check("letter phases: Phase %s is asked for its frame check, with the page or its line" % label,

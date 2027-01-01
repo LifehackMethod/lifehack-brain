@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Decide whether a tool call adds a phase heading to any plan in <notes>/plans; if so inject a reminder.
 Also speaks, without blocking, when a plan write adds a stop for the person that shows no approval of theirs.
-Blocks the third phase-adding design since the last real result (DATA FIRST; one open DATA RUN is free).
+Blocks the third phase-adding write since the last real result (DATA FIRST; one open DATA RUN is free).
 Blocks on a new phase after a DATA line with no real result unless its heading says DATA RUN. A counted stall
 (stall_check.py) never blocks: it adds one short note, once per stall, at the write that records the second "none".
 The method's front page goes on any plan write by a reader (session, or sub-agent) that has not had the current text.
@@ -270,83 +270,78 @@ def data_check(plan, before, after, cmd):
 DATA_FIRST = ("DATA FIRST: this is the third test design since the last real result in this plan. Run the smallest real "
               "thing first: write a phase headed 'DATA RUN' that produces a result, and end it with DATA (Phase <x>): "
               "<result file>. Then design.")
-# a phase section this short is a rough roadmap line (method 13.0); test designs that never ran were 750 words and up
-ROUGH_WORDS = 300
-
-
-def phase_heads(lines):
-    """[(line index, label, says DATA RUN)] for the phase headings, one per run of headings with the same label."""
+def phase_heads(text):
+    """[(label, says DATA RUN)] for the phase headings of this text, fences left out."""
     import kinds
-    found = []
-    for i, line in enumerate(lines):
-        m = kinds.LEAD.match(line) if HEADING.match(line) else None
-        if m and not (found and found[-1][1] == m.group(1).lower()):
-            found.append((i, m.group(1).lower(), bool(DATA_RUN.search(line))))
-    return found
+    return [(m.group(1).lower(), bool(DATA_RUN.search(line))) for line in kinds.unfenced(text).split("\n")
+            if HEADING.match(line) for m in [kinds.LEAD.match(line)] if m]
 
 
-def designs_since_data(text):
-    """(designs, open DATA RUN or None) since the last real result, read from the text alone.
-    Counted from the heading of the phase named by the last DATA line with an existing file (the line may sit in a
-    ledger far below), or from the line itself when no heading has that name. Writes cannot be told apart in the
-    text, so neighbouring rough phases (a roadmap) are one design and each longer phase is its own. A DATA RUN phase
-    with its DATA line is none; so is the first one still without; each further unrun one is a design."""
-    import kinds
-    lines = kinds.unfenced(text).split("\n")
-    heads = phase_heads(lines)
-    data = data_lines(text)
-    named = lambda phase: (re.match(r"[\w.\-]*\w|", phase).group().lower())
-    closed = {named(phase) for _, phase, _ in data}
-    start = -1
-    real = [(line, phase) for line, phase, value in data if result_file(value)[0]]
-    if real:
-        line, phase = real[-1]
-        at = [i for i, label, _ in heads if label == named(phase)]
-        start = at[0] if at else max(i for i, l in enumerate(lines) if l.strip().endswith(line))
-    designs, open_run, joins, seen = 0, None, False, set()
-    for n, (i, label, run) in enumerate(heads):
-        if i <= start or label in seen:
-            continue
-        seen.add(label)
-        body = lines[i + 1:heads[n + 1][0] if n + 1 < len(heads) else len(lines)]
-        level = len(re.match(r" *(#*)", lines[i]).group(1))
-        other = next((k for k, l in enumerate(body) if re.match(r" {0,3}#{1,%d}[ \t]" % level, l)), None)
-        body = body[:other]   # another section of the plan ends the phase, and any roadmap
-        if run and (label in closed or open_run is None):
-            open_run = open_run if label in closed else label
-            joins = False
-            continue
-        rough = len(" ".join(body).split()) <= ROUGH_WORDS
-        designs += not (rough and joins)
-        joins = rough and other is None and not any(DATA_LINE.match(l) for l in body)
-    return designs, open_run
-
-
-def third_design(before, after, cmd):
-    """The refusal when this write, counted as one design however many phases it lays out, is the third since the
-    last real result; else None. A write that records a new real result is never refused."""
-    import kinds
+def design_count(tool, ti, path, cwd):
+    """(refusal or None, record) for DATA FIRST. Counted at write time, per plan, in a small file beside the seen
+    file: one for each write that adds phases, however many it lays out; back to 0 at a write that adds a DATA line
+    naming an existing file. A write adding only DATA RUN phases is free while no earlier one lacks its DATA line.
+    No state, or state that cannot be read, is 0, so a plan's history never counts. record() saves the new count;
+    it is called only when the write is not refused."""
+    nothing = None, lambda: None
+    write = anchor_write(tool, ti, path, cwd)
+    if not write:
+        return nothing
+    plan, _, lines, after = write
+    before = current(plan)
     real = lambda text: {line for line, _, value in data_lines(text) if result_file(value)[0]}
-    if after is not None and real(after) - real(before):
-        return None
-    # a Bash write has no after-text: what it adds is read from the command
-    written = "\n".join(command_headings(cmd)) if cmd is not None else after
-    held = {label for _, label, _ in phase_heads(kinds.unfenced(before).split("\n"))}
-    new = [(label, run) for _, label, run in phase_heads(kinds.unfenced(written).split("\n")) if label not in held]
-    if not new:
-        return None
-    designs, open_run = designs_since_data(before)
-    runs = sum(run for _, run in new)
-    if all(run for _, run in new) and runs <= (0 if open_run else 1):
-        return None
-    if designs + 1 < 3:
-        return None
-    if open_run:
-        return DATA_FIRST + (" Phase %s is already an open DATA RUN: run it and write its DATA line." % open_run.upper())
-    return DATA_FIRST
+    recorded = (real(after) | real("\n".join(lines))) - real(before)
+    held = {label for label, _ in phase_heads(before)}
+    # a Bash write may have no readable after-text: what it adds is read from the command
+    written = "\n".join(command_headings(ti.get("command") or "")) if tool == "Bash" else after
+    new = [(label, run) for label, run in phase_heads(written) if label not in held]
+    if not recorded and not new:
+        return nothing
+    store = os.path.join(os.path.dirname(os.environ.get("KINDS_SEEN")
+                                         or os.path.expanduser("~/.cache/plan-speedbump/kinds-seen.json")), "data-first.json")
+    key = os.path.realpath(plan)
+
+    def load():
+        try:
+            with open(store, encoding="utf-8") as fh:
+                data = json.load(fh)
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    try:
+        count, runs = int(load()[key]["designs"]), [str(r) for r in load()[key]["runs"]]
+    except (KeyError, TypeError, ValueError):
+        count, runs = 0, []
+
+    def record(value):
+        def save():
+            try:
+                data = load()
+                data[key] = value
+                os.makedirs(os.path.dirname(store), exist_ok=True)
+                with open(store + ".new", "w", encoding="utf-8") as fh:
+                    json.dump(data, fh)
+                os.replace(store + ".new", store)
+            except OSError as e:
+                log("datafirst", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+        return save
+
+    if recorded:
+        return None, record({"designs": 0, "runs": []})
+    closed = {m.group().lower() for _, phase, _ in data_lines(after) or data_lines(before)
+              for m in [re.match(r"[\w.\-]*\w", phase)] if m}
+    open_runs = [r for r in runs if r not in closed]
+    added_runs = [label for label, run in new if run]
+    design = len(added_runs) < len(new) or len(added_runs) > (0 if open_runs else 1)
+    if design and count + 1 >= 3:
+        tail = (" Phase %s is already an open DATA RUN: run it and write its DATA line." % open_runs[0].upper()
+                if open_runs else "")
+        return DATA_FIRST + tail, lambda: None
+    return None, record({"designs": count + design, "runs": runs + added_runs})
 
 
-def stall_response(plan, path, after, cmd=None):
+def stall_response(plan, path, after, cmd=None, refusal=None):
     """The hook's answer for a phase write into this plan: the reminder, or a data refusal."""
     out = {"hookEventName": "PreToolUse", "additionalContext": TEXT.replace("{plan}", plan)}
     try:
@@ -360,12 +355,8 @@ def stall_response(plan, path, after, cmd=None):
                                          'on its own line in the ledger: "' + stall_check.FORMAT + '" (lessons do not count).')
     except Exception as e:
         log("stall", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
-    try:
-        refusal = third_design(current(path), after, cmd)
-        if refusal:
-            return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": refusal}
-    except Exception as e:
-        log("datafirst", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
+    if refusal:
+        return {"hookEventName": "PreToolUse", "permissionDecision": "deny", "permissionDecisionReason": refusal}
     try:
         data = data_check(plan, current(path), after, cmd)
         if data and data[0] == "deny":
@@ -1225,11 +1216,18 @@ def main():
             stop_text = ""
         lists = os.path.join(HERE, "lists")
         marks, sent = [], []   # what the front page and the lists record, only once they have gone out whole
+        refusal, record = None, lambda: None
+        try:   # DATA FIRST: every plan write, since a DATA line alone resets the count
+            if first_flag(call and "datafirst-%s" % call):
+                refusal, record = design_count(tool, ti, path, p.get("cwd"))
+        except Exception as e:
+            log("datafirst", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
         if plan:
             if tool != "Bash":
                 after = proposed(tool, ti, current(path))
-            answer = stall_response(plan, path, after, (ti.get("command") or "") if tool == "Bash" else None)
+            answer = stall_response(plan, path, after, (ti.get("command") or "") if tool == "Bash" else None, refusal)
             if "permissionDecision" not in answer:   # a refusal carries nothing more
+                record()
                 front = extra = stop = ""
                 anchor = []
                 try:   # the method's front page (kinds.py); adds text only
@@ -1275,6 +1273,7 @@ def main():
             print(json.dumps({"hookSpecificOutput": answer}))
             log(tool, "blocked" if "permissionDecision" in answer else "fired")
         else:
+            record()
             write, phase, when = moments(tool, ti, path, p.get("cwd"))
             if write:
                 LOG_WHO[1] = os.path.basename(write[0])

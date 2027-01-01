@@ -7,6 +7,7 @@ HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(HOOKS, "lib", "plan_speedbump")
 TARGET = sys.argv[1] if len(sys.argv) > 1 else HERE + "/speedbump.py"
 T = tempfile.mkdtemp()
+os.makedirs(T + "/data-first.json")   # these cases stack phase writes: DATA FIRST's count cannot be kept, so stays 0
 os.environ["SPEEDBUMP_KINDS"] = "1"   # off by default; these tests cover the switched-on path
 NOTES = T + "/My Notes"
 PLANS = NOTES + "/plans"

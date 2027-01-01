@@ -6,6 +6,7 @@ import json, os, shutil, subprocess, sys, tempfile
 HOOKS = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 HERE = os.path.join(HOOKS, "lib", "plan_speedbump")
 T = tempfile.mkdtemp()
+os.makedirs(T + "/data-first.json")   # these cases stack phase writes: DATA FIRST's count cannot be kept, so stays 0
 NOTES = T + "/My Notes"
 PLANS = NOTES + "/plans"
 os.makedirs(PLANS)

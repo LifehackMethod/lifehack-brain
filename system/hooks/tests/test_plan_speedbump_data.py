@@ -108,78 +108,80 @@ check("stall never blocks with good data", v != "deny" and "STALL STOP" not in r
 brief = "%s/zz-stall.STALL-%s.md" % (PLANS, datetime.date.today())
 check("a stall brief write is still untouched", hook("Write", file_path=brief, content="DONE LINES CLOSED (Phase 2): none\n## Phase 3")[0], "silent")
 
-# DATA FIRST: the third design since the last real result
+# DATA FIRST: the third phase-adding write since the last real result, counted as the writes happen
 shutil.copy(HERE + "/kinds.py", LIB)   # read for the phase labels; the cases above run without it
-LONG = "word " * 320   # a designed phase; a short one is a roadmap line
+STATE = T + "/data-first.json"
 
 
-def designs(name, body):
+def fresh(name, body=""):
     path = "%s/%s.plan.md" % (PLANS, name)
     open(path, "w", encoding="utf-8").write("# t\n\n" + body + "\nEND\n")
     return path
 
 
-def ph(label, title="x"):
-    return "## Phase %s: %s\n%s\n" % (label, title, LONG)
+def write(path, text, tool="Edit"):
+    """The hook's answer to adding `text` before END; the plan is changed only when it is not refused."""
+    held = open(path, encoding="utf-8").read()
+    if tool == "Bash":
+        after = held + text + "\n"
+        answer = hook("Bash", command="printf '\\n%%s\\n' '%s' >> '%s'" % (text.replace("\n", "' '"), path))
+    else:
+        after = held.replace("END", text + "\nEND")
+        answer = (hook("Write", file_path=path, content=after) if tool == "Write"
+                  else hook("Edit", file_path=path, old_string="END", new_string=text + "\nEND"))
+    if answer[0] != "deny":
+        open(path, "w", encoding="utf-8").write(after)
+    return answer
 
 
-def first(answer):
+def refused(path, text, tool="Edit"):
+    answer = write(path, text, tool)
     return answer[0] == "deny" and answer[1].startswith("DATA FIRST:")
 
 
-def third(path, heading="## Phase Z: next"):
-    return first(add(path, heading))
+def count(path):
+    return json.load(open(STATE, encoding="utf-8")).get(os.path.realpath(path), {}).get("designs", 0)
 
 
-two = designs("zz-d2", ph("A") + ph("B"))
-check("two designs, then a third (Edit): refused", third(two), True)
-check("...by Bash append", first(append(two, "## Phase C: three")), True)
-check("...by Write of the whole plan",
-      first(hook("Write", file_path=two, content=open(two, encoding="utf-8").read() + "## Phase C: three\n")), True)
-check("...replacing one design with the next still counts",
-      first(hook("Edit", file_path=two, old_string="## Phase B: x", new_string="## Phase C: instead")), True)
-check("a second design is allowed", third(designs("zz-d1", ph("A"))), False)
-check("one write laying out several phases is one design",
-      third(designs("zz-w1", ph("A")), "## Phase B: x\n## Phase C: y\n## Phase D: z"), False)
-roadmap = designs("zz-road", "## Phase 1: a\nrough\n## Phase 2: b\nrough\n## Phase 3: c\nrough")
-check("a roadmap already there is one design", third(roadmap), False)
-check("...and one more design after it makes the third",
-      third(designs("zz-road2", "## Phase 1: a\n## Phase 2: b\n## LEDGER\nx\n" + ph("3"))), True)
-check("rough phases split by another section are two",
-      third(designs("zz-split", "## Phase 1: a\n## NOTES\nx\n## Phase 2: b")), True)
-check("DATA RUN heading allowed as third", third(two, "## Phase C: DATA RUN, real job"), False)
-onerun = designs("zz-run1", ph("A") + ph("B", "DATA RUN"))
-check("one open DATA RUN is not a design", third(onerun), False)
-check("a second DATA RUN while one is open counts", third(designs("zz-run2", ph("A") + ph("B", "DATA RUN") + ph("C")),
-      "## Phase D: DATA RUN, again"), True)
-check("...a second unrun one already there counts as a design",
-      third(designs("zz-run3", ph("A") + ph("B", "DATA RUN") + ph("C", "DATA RUN"))), True)
-check("...the reason names the open one", "Phase B is already an open DATA RUN" in
-      add(designs("zz-run4", ph("A") + ph("C") + ph("B", "DATA RUN")), "## Phase D: DATA RUN")[1], True)
-check("a DATA RUN with its DATA line leaves room for the next",
-      third(designs("zz-run5", ph("A") + ph("B", "DATA RUN") + "DATA (Phase B): none\n" + ph("C")),
-            "## Phase D: DATA RUN"), False)
-real = ph("A") + ph("B") + "DATA (Phase B): records/result one.md\n"
-check("a real DATA line resets the count", third(designs("zz-reset", real)), False)
-check("...second design after it allowed", third(designs("zz-reset2", real + ph("C"))), False)
-check("...third design after it refused", third(designs("zz-reset3", real + ph("C") + ph("D"))), True)
-check("a write recording a new real result is not refused",
-      third(two, "DATA (Phase B): records/result one.md\n## Phase C: x"), False)
-ledger = designs("zz-ledger", ph("A") + ph("B") + ph("C") + "## LEDGER\nDATA (Phase A): records/result one.md")
-check("DATA line in a ledger counts from its phase's heading",
-      first(hook("Edit", file_path=ledger, old_string="## LEDGER", new_string="## Phase D: four\n## LEDGER")), True)
+for tool in ("Edit", "Write", "Bash"):
+    p = fresh("zz-three" + tool)
+    got = [refused(p, "## Phase %s: x" % x, tool) for x in "ABC"]
+    check("three phase-adding writes, third refused (%s)" % tool, got, [False, False, True])
+check("...refused again on retry, count stays 2", (refused(p, "## Phase C: x"), count(p)), (True, 2))
+p = fresh("zz-road")
+check("one write of five roadmap phases counts 1",
+      (refused(p, "\n".join("## Phase %d: r" % i for i in range(1, 6))), count(p)), (False, 1))
+p = fresh("zz-old", "## Phase A: a\n## Phase B: b\n## Phase C: c\n## Phase D: d")
+check("history never counts: state missing is 0", (refused(p, "## Phase E: e"), count(p)), (False, 1))
+check("an ordinary edit or a retitle counts nothing", (refused(p, "a note\n## Phase E: e again"), count(p)), (False, 1))
+write(p, "## Phase F: f")
+check("a real DATA line resets", (refused(p, "DATA (Phase F): records/result one.md"), count(p)), (False, 0))
+check("...two more designs, then the third refused",
+      [refused(p, "## Phase %s: x" % x) for x in "GHI"], [False, False, True])
+p = fresh("zz-reset-bash")
+write(p, "## Phase A: a"); write(p, "## Phase B: b")
+write(p, "DATA (Phase B): records/result one.md", "Bash")
+check("a real DATA line by Bash resets", count(p), 0)
 for label, value in (("none", "none"), ("a missing file", "records/nope.md")):
-    p = designs("zz-nr" + label[0], ph("A") + ph("B") + "DATA (Phase B): " + value)
-    check("DATA line with %s does not reset" % label, third(p), True)
-letters = designs("zz-letter", ph("B") + ph("B2"))
-check("letter-number headings count", third(letters, "## PHASE B3: three"), True)
-check("a sub-heading of a held phase is not a new design", third(letters, "### Phase B2 audit"), False)
-many = designs("zz-many", ph("A") + ph("B") + ph("C") + ph("D"))
-check("already past three: an ordinary edit is untouched",
-      hook("Edit", file_path=many, old_string="END", new_string="note")[0], "silent")
-check("...the next new design is refused", third(many), True)
-check("fenced headings do not count",
-      third(designs("zz-fh", "```\n" + ph("A") + ph("B") + "```\n" + ph("C"))), False)
+    p = fresh("zz-nr" + label[0])
+    write(p, "## Phase A: a"); write(p, "## Phase B: b"); write(p, "DATA (Phase B): " + value)
+    check("DATA line with %s does not reset" % label, refused(p, "## Phase C: c"), True)
+p = fresh("zz-run")
+write(p, "## Phase A: a")
+check("one DATA RUN is free", (refused(p, "## Phase B: DATA RUN"), count(p)), (False, 1))
+check("a second unrun DATA RUN counts", (refused(p, "## Phase C: DATA RUN"), count(p)), (False, 2))
+answer = write(p, "## Phase D: DATA RUN")
+check("...a third design that way is refused, naming the open one",
+      answer[0] == "deny" and "Phase B is already an open DATA RUN" in answer[1], True)
+p = fresh("zz-run2")
+write(p, "## Phase A: a"); write(p, "## Phase B: DATA RUN"); write(p, "DATA (Phase B): none"); write(p, "## Phase C: c")
+check("a DATA RUN with its DATA line leaves room for the next", refused(p, "## Phase D: DATA RUN"), False)
+p = fresh("zz-letter")
+check("letter-number headings count",
+      [refused(p, "## PHASE %s: x" % x) for x in ("B", "B2", "B3")], [False, False, True])
+open(STATE, "w", encoding="utf-8").write("not json")
+p = fresh("zz-unread", "## Phase A: a")
+check("unreadable state is 0", (refused(p, "## Phase B: b"), count(p)), (False, 1))
 
 check("bystander: non-heading edit of a none plan", hook("Edit", file_path=none, old_string="END", new_string="note")[0], "silent")
 check("bystander: non-plan file", hook("Write", file_path=T + "/x.md", content="## Phase 9")[0], "silent")
@@ -190,8 +192,10 @@ open(LIB + "/speedbump.py", "w", encoding="utf-8").write(broken.replace("def dat
 check("error in the data check fails open (Edit let through)", add(none)[0], "pass")
 check("the error is logged", "data\terror" in open(T + "/log", encoding="utf-8").read(), True)
 
-open(LIB + "/speedbump.py", "w", encoding="utf-8").write(broken.replace("def designs_since_data(text):\n", "def designs_since_data(text):\n    raise ValueError('boom')\n"))
-check("error in the design count fails open", third(two, "## Phase C: three"), False)
+p = fresh("zz-boom")
+write(p, "## Phase A: a"); write(p, "## Phase B: b")
+open(LIB + "/speedbump.py", "w", encoding="utf-8").write(broken.replace("def phase_heads(text):\n", "def phase_heads(text):\n    raise ValueError('boom')\n"))
+check("error in the design count fails open", refused(p, "## Phase C: c"), False)
 check("that error is logged", "datafirst\terror" in open(T + "/log", encoding="utf-8").read(), True)
 
 print("%d/%d" % (sum(results), len(results)))
