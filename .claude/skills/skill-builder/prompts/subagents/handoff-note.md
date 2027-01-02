@@ -43,11 +43,16 @@ must act on. When you are done, the note can be read cold and acted on without a
    confidence]`, `[from canon · high confidence · <file> "<phrase>"]` and `[HITL · high confidence · ruling <n>]`: tell the
    planner to keep them as it plans (only files under `canon/` carry the canon label; a quote from a skill or script is a machine guess). At filing, drop the guesses and keep the canon lines; whether the HITL labels
    stay is still open with the person, so say it is open and do not decide it.
-2. **What happens after the build:** there is no extra stage after the build. The plan's FINAL step sharpens and
-   finalizes this draft spec with everything the build discovered (code, JSON, checkers, telemetry); that spec then
-   becomes official, and the skill and its spec are filed per `filing`: for me, in the person's own skills folder
-   (`~/.claude/skills/<name>/`); for everyone, in the plugin repo on a branch, offered back as a pull request. Which
-   repo and branch is the GitHub SOP's job, never this note's (L27).
+   **The route to the planner:** the planner, `/autoplan`, plans only from a REVIEWED drafted skill folder (the old
+   `/autoplan`, which took a spec, was retired 2027-01-01). So say the order, as facts: the spec is written into a
+   drafted skill folder (`system/tools/converter/convert.py` takes a spec), that folder gets the canon review in a
+   fresh window (`system/tools/review_lane/README.md`), and only then does `/autoplan` plan it. A spec handed to
+   `/autoplan` directly gets its watch-only refusal message.
+2. **What happens after the build:** there is no extra stage after the build. The plan's FINAL phase, written by
+   `/autoplan`'s code, re-reviews the folder if the build changed it, then files the skill per `filing`: for me, in
+   the person's own skills folder (`~/.claude/skills/<name>/`); for everyone, in the plugin repo on a branch, offered
+   back as a pull request; it archives any older copy (never deletes it) and checks by code that only the filed copy
+   loads. Which repo and branch is the GitHub SOP's job, never this note's (L27).
 3. **The gate:** every item in the spec's section "FOR THE PLANNER AND THE BUILD" must be closed, or deferred by the
    person with a reason, as part of the build's DONE MEANS and of the plan; the skill's component page cannot get
    its stamped status until that section is empty. State how many items it holds now, from the spec.

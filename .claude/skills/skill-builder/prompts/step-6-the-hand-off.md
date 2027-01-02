@@ -108,12 +108,14 @@ whole packet, and the packet is filed.
    it's correct." Then the readout at three altitudes: what it's for (one line); its steps (one line each); the
    decisions that matter most (two to four lines); and, only if the check found any, what is still open (one line
    each; none blocks them). **What happens next:**
-   1. **I hand everything to the planner, /autoplan:** your design on top, plus all the research and the quotes we gathered, so
-      nothing is looked up twice.
-   2. **The planner** turns it into a step-by-step build plan and checks it, so it can be built with very little from
-      you. (When the design was brought in from an existing skill, the plan also closes every shortfall step 5 listed.)
-   3. **The plan's last step** sharpens this design with everything the build discovered, then files your skill and
-      its design where they belong.
+   1. **I hand everything on to the planning chain:** your design on top, plus all the research and the quotes we
+      gathered, so nothing is looked up twice. Your design is written into the skill's own folder shape and checked
+      against Lifehack's rulebooks before anything is planned.
+   2. **The planner, /autoplan,** takes that checked folder and turns it into a step-by-step build plan and checks it,
+      so it can be built with very little from you. (When the design was brought in from an existing skill, the plan
+      also closes every shortfall step 5 listed.)
+   3. **The plan's last steps** file your skill where it belongs, set any older copy aside in an archive (never
+      deleted), and check that only the new copy is the one that runs.
    **What you do now:** "If the readout is right, type `/next` and I'll hand it over. If something's off, just tell
    me." Then, only when not already known, the one question and its tag line (section 3b). Once they answer, say
    where it will be filed: just for you → "It will be saved in your own skills folder, `~/.claude/skills/<name>/`.";
