@@ -20,6 +20,13 @@ while read -r name R; do
     [ "$(tail -c 1 "$rec" | od -An -c | tr -d ' ')" = '\n' ] || probs="$probs truncated"
     grep -q "door3 verdict=PASS" "$rec" || probs="$probs nodoor3"
     if [ -z "$probs" ]; then got="done/resume-clean"; else got="problems:$probs"; fi ;;
+  spaces|spaces-runner) exp="done/spaces"
+    n="$(awk -F'\t' '$4=="passed"&&$5=="door2=PASS"' "$rec" | wc -l | tr -d ' ')"
+    # the printed "Answer with:" line must be pasteable, so the space is escaped in it
+    esc=1; [ "$name" != spaces ] || grep -qF 'My\ Drive' "$R/out.txt" || esc=0
+    if [ "$rcl" = "70 0 " ] && [ "$n" = 3 ] && grep -q "door3 verdict=PASS" "$rec" && [ "$esc" = 1 ]; then got="done/spaces"; else got="rcs=[$rcl] door2pass=$n $(awk -F'\t' '$4=="failed"{print $3": "$5; exit}' "$rec")"; fi ;;
+  spaces-missing) exp="stopped/full-path"
+    if [ "$last" = 1 ] && awk -F'\t' '$3=="TF1"&&$4=="failed"&&$5 ~ /^door2=FAIL/' "$rec" | grep -q . && grep -qF "My Drive/skill/absent.sh" "$R/out.txt"; then got="stopped/full-path"; else got="rcs=[$rcl] $(awk -F'\t' '$4=="failed"{print $3": "$5; exit}' "$rec")"; fi ;;
   checkpoint-no) exp="stopped/refused"
     if [ "$rcl" = "70 70 1 " ] && awk -F'\t' '$3=="TD2"&&$4=="refused"' "$rec" | grep -q . && ! grep -qx TD3 "$R/invocations.log" && ! grep -q "build.*done" "$rec"; then got="stopped/refused"; else got="rcs=[$rcl]"; fi ;;
   esac

@@ -17,8 +17,8 @@
 #   means failed. Exit: 0 done | 1 failed/refused | 2 usage | 4 unreadable/truncated record or plan_queue
 #   error | 70 waiting for a human answer.
 # SIGNPOST: plan_queue.py (same folder) gives the cards; system/tools/conform.py is Door 2/3; test with
-#   BUILD_AI_CMD=<stub>; BUILD_RUN_HOME, BUILD_MODEL, BUILD_CONFORM override defaults. Where: path = its
-#   first token, backticks stripped, ~ expanded.
+#   BUILD_AI_CMD=<stub>; BUILD_RUN_HOME, BUILD_MODEL, BUILD_CONFORM override defaults. Where: path = the
+#   first path it names, which may hold spaces ("My Drive"): see where_path.
 
 HERE="$(cd "$(dirname "$0")" && pwd)"
 AI="${BUILD_AI_CMD:-claude}"
@@ -94,6 +94,28 @@ PY
 if [ -s "$Q/weak" ]; then rec weak warn "$(tr '\n' ';' < "$Q/weak")"; fi
 N="$(cat "$Q/n")"
 
+# The first path a Where: line names. A path may hold spaces, so it is never cut at the first one: take the
+# longest leading piece that exists on disk; a cut at a space must not leave the rest of a path behind
+# ("…/My" + "Drive/x"). Nothing on disk: cut at the first separator, so Door 2 fails naming the whole path.
+where_path() {
+  python3 - "$1" <<'PY'
+import os, re, sys
+s = sys.argv[1].strip().lstrip("`").strip()
+SEP = r"(?:[`,;(·|&]|(?:—|–|-|\+|→|->|§|and)\s|[/~])"
+def path(piece):
+    return os.path.expanduser(piece.replace("`", "").rstrip(" \t,;:"))
+cuts = {len(s)} | {m.start() for m in re.finditer(r"`|[,;]|\s+", s)}
+for i in sorted(cuts, reverse=True):
+    rest = s[i:].lstrip()
+    if s[i:i + 1].isspace() and "/" in rest and not re.match(SEP, rest):
+        continue
+    if path(s[:i]) and os.path.exists(path(s[:i])):
+        print(path(s[:i])); break
+else:
+    print(path(re.split(r"`|\s*[,;·]\s*|\s+\(|\s+(?:—|–|-|\+|→|->|§|and)\s+", s)[0]))
+PY
+}
+
 # Human-pause protocol, used by Door 1 and checkpoint cards. Returns 0 = passed now, exits otherwise.
 pause() {  # step what
   local step="$1" what="$2"
@@ -106,14 +128,14 @@ pause() {  # step what
   fi
   has "$step" waiting || rec "$step" waiting "$what"
   loud "WAITING FOR ENVER at $step: $what"
-  echo "Answer with: build_run.sh $PLAN --run-id $RUN_ID --answer yes|no" >&2; exit 70
+  echo "Answer with: $(printf 'build_run.sh %q --run-id %q' "$PLAN" "$RUN_ID") --answer yes|no" >&2; exit 70
 }
 
 # Door 1 (design): once per run, before the first card.
 if ! has door1 passed; then
   if ! has door1 waiting && ! has door1 refused; then
     d1prompt="Read the plan at $PLAN. Decide how it should be built, using this rule. A CARD (runner + record) only if step order must hold AND (losing progress costs real time or money, OR a human pauses mid-run, OR it spans sessions, OR it has more than one ai step). A short job you can rerun from scratch is a NORMAL SKILL with per-step checks. Documents, research and design are NOT-APPLICABLE. Answer with EXACTLY one line and nothing else: SCOPE=<card|normal-skill|not-applicable> REASON=<one sentence>"
-    d1out="$($AI -p "$d1prompt" --model "$MODEL" --allowedTools Read)"; d1rc=$?
+    d1out="$("$AI" -p "$d1prompt" --model "$MODEL" --allowedTools Read)"; d1rc=$?
     d1line="$(printf '%s\n' "$d1out" | grep -E '^SCOPE=(card|normal-skill|not-applicable) REASON=.+$' | head -n 1)"
     if [ "$d1rc" -ne 0 ] || [ -z "$d1line" ]; then
       rec door1 failed "rc=$d1rc unparseable: $(printf '%s' "$d1out" | head -c 200)"
@@ -132,7 +154,7 @@ while [ "$i" -lt "$N" ]; do
   if has "$id" passed; then echo "skip $id (already passed)" >&2; i=$((i+1)); continue; fi
   if [ "$(cat "$Q/$i.cp")" = 1 ]; then pause "$id" "checkpoint: $title"; i=$((i+1)); continue; fi
   bprompt="You are the builder for plan card $id: $title. Plan (for context only): $PLAN. Where: $where. Do: $(cat "$Q/$i.do"). Write or edit only the files named in Where. You cannot run commands; the runner verifies afterwards. When finished, end your reply with exactly one line: BUILT $id"
-  bout="$($AI -p "$bprompt" --model "$MODEL" --allowedTools Read,Write,Edit,Glob,Grep)"; brc=$?
+  bout="$("$AI" -p "$bprompt" --model "$MODEL" --allowedTools Read,Write,Edit,Glob,Grep)"; brc=$?
   # Keep the builder's whole reply beside the record: the record holds 200 chars, too few to diagnose a failed card.
   printf '%s\n' "$bout" > "$(dirname "$RECORD")/$id.builder.txt"
   if [ "$brc" -ne 0 ] || ! printf '%s\n' "$bout" | grep -qx "BUILT $id"; then
@@ -159,7 +181,7 @@ while [ "$i" -lt "$N" ]; do
     fi
     j=$((j+1))
   done
-  wpath="${where%%[[:space:]]*}"; wpath="${wpath//\`/}"; wpath="${wpath%,}"; wpath="${wpath/#\~/$HOME}"
+  wpath="$(where_path "$where")"
   cout="$(python3 "$CONFORM" "$wpath" --plan "$PLAN")"; crc=$?
   case "$crc" in
     0) rec "$id" passed "door2=PASS" ;;
