@@ -163,9 +163,53 @@ class RemovedMachineryTest(unittest.TestCase):
             self.assertTrue(os.path.isfile(os.path.join(a, f)), f)
 
     def test_stage_runner_and_card_are_untouched(self):
-        out = subprocess.run(["git", "diff", "--stat", "--", "system/parts/stage_runner.py", ".claude/skills/skill-builder/card.json"],
+        """What this protects (round 2d): the skill-builder rounds never change the skill builder's card, and the step runner
+        treats the skill builder exactly as the committed runner does.
+        UPDATED 2027-01-02 (build-skill-v2 Round 2, piece B4), with the reason: the runner is now changed on purpose by
+        build-skill-v2 (the watch-only gate, card completeness, step aside, the finish guard), so "git diff of the runner is
+        empty" failed only because that work is uncommitted, and after any commit it would compare nothing. It is replaced by
+        a behaviour comparison against the COMMITTED runner (git HEAD, with its own sibling files) on the real skill-builder
+        card: the same start exit code and output, the same status, the same check result (code words, run ids and temp
+        paths masked). The card keeps the strict empty-diff check. SB_ROUND_RUNNER may name a runner to compare instead of
+        the working one (to see this test fail on a planted bad copy)."""
+        out = subprocess.run(["git", "diff", "--stat", "--", ".claude/skills/skill-builder/card.json"],
                              cwd=REPO, capture_output=True, text=True).stdout
         self.assertEqual(out.strip(), "")
+        under_test = os.environ.get("SB_ROUND_RUNNER") or os.path.join(PARTS, "stage_runner.py")
+        td = tempfile.mkdtemp(prefix="sbround-runner-")
+        self.addCleanup(shutil.rmtree, td, True)
+        base = os.path.join(td, "committed")
+        os.makedirs(base)
+        arch = subprocess.run(["git", "archive", "HEAD", "system/parts", "system/tools/run_pointer.sh", "system/hooks/lib/flag.sh"],
+                              cwd=REPO, capture_output=True)
+        if arch.returncode != 0:
+            self.skipTest("no committed runner to compare against: %s" % arch.stderr.decode()[:200])
+        subprocess.run(["tar", "-x", "-C", base], input=arch.stdout, check=True)
+        committed = os.path.join(base, "system", "parts", "stage_runner.py")
+        card = os.path.join(SKILL, "card.json")
+        env = dict(os.environ, HOME=os.path.join(td, "home"), LIFEHACK_STAGE_GATE_LOG=os.path.join(td, "gate.jsonl"))
+        env.pop("CLAUDE_CODE_SESSION_ID", None)
+        os.makedirs(env["HOME"])
+
+        def mask(s, wd):
+            s = s.replace(wd, "<WD>").replace(base, "<BASE>").replace(PARTS, "<BASE>/system/parts")
+            s = re.sub(r"RUN-[0-9A-Z]{6}", "RUN-XXXXXX", s)
+            return re.sub(r"\d{8}T\d{6}-[0-9a-f]{4}", "<RUN>", s)
+
+        def walk(runner, name):
+            wd = os.path.join(td, name)
+            os.makedirs(wd)
+            go = lambda *a: subprocess.run([sys.executable, runner] + list(a) + ["--workdir", wd], capture_output=True,
+                                           text=True, env=env)
+            s = subprocess.run([sys.executable, runner, "start", "--card", card, "--workdir", wd], capture_output=True,
+                               text=True, env=env)
+            st = json.loads(go("status", "--json").stdout)
+            ck = go("check")
+            return {"start": (s.returncode, mask(s.stdout, wd), mask(s.stderr, wd)),
+                    "status": {k: st.get(k) for k in ("skill", "stage", "index", "total", "mode", "complete", "pending", "fails")},
+                    "check": (ck.returncode, mask(ck.stdout, wd))}
+
+        self.assertEqual(walk(under_test, "now"), walk(committed, "then"))
 
 
 class TurnLogTest(unittest.TestCase):

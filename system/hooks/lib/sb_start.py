@@ -48,6 +48,13 @@ import time
 
 TAG = "[RUN STEP — harness-injected, not user input]"
 SKILL = "skill-builder"
+DRY_FLAG = "--dry"
+# STEP ASIDE (K-SCOPE G8; Round 2 piece B4). What the person types, at the START of a message while any carded run is open:
+#   "aside: <words>" / "aside - <words>" / "aside" / "step aside: <words>" / "step aside"  -> opens the aside, files the words;
+#   while it is open, every message that is not a slash command is filed whole, byte for byte;
+#   "back to it" (or "aside done"), as the whole message                                 -> closes it; the run never moved.
+_ASIDE = re.compile(r"\s*(?:step[ \t]+)?aside(?:[ \t]*(?::|\u2014|-(?=\s))[ \t]*|[ \t]*\r?\n|[ \t]*$)", re.I)
+ASIDE_CLOSE = ("back to it", "aside done", "end aside")
 MODE_WORDS = ("observe", "note", "wrap")
 # ITEM 5 (2026-11-27): observe / note / wrap count ONLY when the person's prompt STARTS with the command (leading whitespace
 # trimmed; the plugin form too). The same pattern as system/hooks/observe_ups.sh, so the two never disagree.
@@ -79,9 +86,13 @@ def detect(prompt):
         return None, ""   # a mode word with no separator after it is not the command
     if first in ("catch-up", "catchup"):
         return "catchup", rest.split(None, 1)[1].strip() if len(rest.split(None, 1)) > 1 else ""
+    dry = first == DRY_FLAG
+    if dry:   # B4 (Round 2): `/skill-builder --dry [name]` walks a drafted card without a real run (the runner's `start --dry`)
+        rest = rest.split(None, 1)[1] if len(rest.split(None, 1)) > 1 else ""
     tok = (rest.split() or [""])[0]
     # a skill name is a kebab word with a hyphen (monthly-budget); any other word is just speech ("/skill-builder to ...")
-    return "normal", tok if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", tok) else ""
+    name = tok if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)+", tok) else ""
+    return "normal", ((DRY_FLAG + " " + name).strip() if dry else name)
 
 
 def _plug(hooks):
@@ -243,6 +254,12 @@ def per_turn(stage_runner, hooks, cwd, sid, pid="", prompt="", tp=""):
     """The run state for a later prompt while a skill-builder run is live; [] otherwise. Carries the bars and, for a prompt that is not
     a slash command, the ANSWER CHECK."""
     try:
+        try:   # B4: step aside works for every carded run the mover finds; an aside turn carries only the aside lines
+            al = aside_turn(stage_runner, hooks, cwd, sid, pid, prompt)
+            if al is not None:
+                return al
+        except Exception as e:
+            print("sb_start.py: step aside failed: %s: %s" % (type(e).__name__, str(e)[:200]), file=sys.stderr)
         a = active_run(stage_runner, hooks, cwd, sid)
         if not a:
             return []
@@ -525,6 +542,7 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
         card = _card(hooks)
         if not card:
             return _fail("the skill builder's card.json was not found next to the plugin")
+        dry, name = _split_dry(name)
         notes = []
         drop_offer(sid)
         a = None if (pick or fresh or name) else active_run(stage_runner, hooks, cwd, sid)
@@ -598,7 +616,7 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
                 every = all(os.path.isfile(os.path.join(wd, s_["out"])) for s_ in stages)
             except Exception as e:
                 return _fail("checking the design folder's finished steps failed (%s: %s), so no run was started" % (type(e).__name__, str(e)[:160]))
-            p = _run(hooks, ["start", "--card", card, "--workdir", wd] + (["--opening-prompt", pid] if pid else []), sid)
+            p = start_run(hooks, card, wd, sid, pid, dry)
             verb = "start"
         elif rc == stage_runner.CARDCHANGED:
             return _fail("the skill was updated since the run in %s started, so it was not touched; the person must say yes to "
@@ -609,6 +627,9 @@ def begin(stage_runner, hooks, cwd, sid, pid, name, pick=None, fresh=False):
         if p.returncode != 0:
             first = (p.stdout + p.stderr).strip().splitlines()
             return _fail("the step runner would not %s (exit %s: %s)" % (verb, p.returncode, first[0] if first else "no message"))
+        if dry and verb != "start":
+            notes.append(TAG + " NOT DRY: --dry applies only to a NEW run; this %s carried on the run already there as it was "
+                         "started. Say so to the person in one plain line." % verb)
         if verb == "start":   # item I: the design folder may already hold finished steps; the run opens at the first unfinished one
             try:
                 if note:
@@ -658,7 +679,7 @@ def catchup(stage_runner, hooks, sid, pid, arg):
         if c.returncode != 0:
             return _fail("catch-up stopped before starting (nothing is made up for you; write the finished steps' outputs in %s/out first): %s"
                          % (folder, " ".join((c.stdout + c.stderr).split())))
-        p = _run(hooks, ["start", "--card", card_path, "--workdir", folder] + (["--opening-prompt", pid] if pid else []), sid)
+        p = start_run(hooks, card_path, folder, sid, pid)
         if p.returncode != 0:
             first = (p.stdout + p.stderr).strip().splitlines()
             return _fail("the step runner would not start (exit %s: %s)" % (p.returncode, first[0] if first else "no message"))
@@ -704,3 +725,153 @@ def after_move(hooks, wd, run_dir, runner_out, sid):
                 "The person types /next again to move on. Do not rewrite it." % i]
     except Exception:
         return []
+
+
+# ---------------------------------------------------------------- B4: ONE shared starter for every carded skill
+def start_run(hooks, card, wd, sid, pid="", dry=False):
+    """The ONE way code starts a carded skill's run (K-SCOPE G4 "One shared starter"): the runner's `start`, with
+    `--opening-prompt <the person's prompt id>` when the start comes from the person's own typed prompt through the mover
+    (run_step_hook.sh; `start-at` is tied to that prompt), and `--dry` passed through for a walk of a drafted folder (the draft
+    exemption: the gate is skipped, the run is marked dry). The command-line door (`sb_start.py start`) passes no opening
+    prompt: a start the model runs can never open past step 1. -> the finished process."""
+    return _run(hooks, ["start", "--card", card, "--workdir", wd] + (["--opening-prompt", pid] if pid else [])
+                + (["--dry"] if dry else []), sid)
+
+
+def _split_dry(arg):
+    """(dry, name) from begin()'s arg, which detect() fills as "", "<name>", "--dry" or "--dry <name>"."""
+    parts = (arg or "").split()
+    if parts[:1] == [DRY_FLAG]:
+        return True, " ".join(parts[1:])
+    return False, arg or ""
+
+
+def start_carded(stage_runner, hooks, card, wd, sid="", pid="", dry=False):
+    """Start any carded skill the same way (the shared starter's general door; the skill builder's begin()/catchup() use
+    start_run too). Status first: an open run there is not touched. Then start_run, the session pointer (so the person's
+    /next, /back and step aside reach the run from this window through run_step_hook.sh; a lost window is offered the run by
+    run_pickup_hook.sh), and the run line plus the step's prompt. Returns lines; never raises."""
+    try:
+        card = os.path.abspath(card)
+        if not os.path.isfile(card):
+            return _fail("no card at %s" % card)
+        os.makedirs(wd, exist_ok=True)
+        rc, st = _status(hooks, wd, sid)
+        if rc == 0 and st and not st.get("complete") and not st.get("abandoned"):
+            return _fail("a run of %s is already open in %s (step %s of %s); it was not touched. Pick it up or set it aside first"
+                         % (st.get("skill"), wd, st.get("index"), st.get("total")))
+        p = start_run(hooks, card, wd, sid, pid, dry)
+        if p.returncode != 0:
+            first = (p.stdout + p.stderr).strip().splitlines()
+            return _fail("the step runner would not start (exit %s: %s)" % (p.returncode, first[0] if first else "no message"))
+        rc2, st2 = _status(hooks, wd, sid)
+        if rc2 != 0 or not st2:
+            return _fail("the step runner started but its status could not be read afterwards")
+        _set_pointer(hooks, wd, sid)
+        path = os.path.join(wd, "runs", st2.get("run") or "", "stage", "%02d.prompt.md" % int(st2.get("index") or 1))
+        return [_run_line(st2, wd)] + _emit(path, p.stdout + p.stderr)
+    except Exception as e:
+        return _fail("the runner start failed (%s)" % type(e).__name__)
+
+
+# ---------------------------------------------------------------- B4: step aside, for every carded run the mover finds
+def _is_close(prompt):
+    return isinstance(prompt, str) and prompt.strip().lower().rstrip(".!") in ASIDE_CLOSE
+
+
+def _find_any_run(stage_runner, hooks, cwd, sid):
+    """(wd, status) of ANY open run seen from this window, cwd first then the session pointer (the mover's order), or None."""
+    for start in (cwd, _get_pointer(hooks, sid)):
+        if not start or not os.path.isdir(start):
+            continue
+        try:
+            found = stage_runner.find_run(start)
+        except Exception:
+            continue
+        if not found:
+            continue
+        try:   # read in process (the runner's own verified read; no subprocess on every prompt)
+            rd = found[1] if os.path.isabs(found[1]) else os.path.join(found[0], found[1])
+            st = stage_runner.derive(stage_runner.load_record(rd))
+        except Exception:
+            return None
+        if not st.get("complete") and st.get("cur") != "COMPLETE" and not st.get("abandoned"):
+            return found[0], st
+        return None
+    return None
+
+
+def aside_turn(stage_runner, hooks, cwd, sid, pid, prompt):
+    """The step-aside door (called first by per_turn(), which the mover calls on every person prompt that is not /next or /back
+    while a run is open). None when this prompt is not an aside matter (per_turn goes on as before); else the lines to inject.
+    The words go to the runner's `aside` command byte for byte (a temp file), tagged by the runner through the observation
+    layer; the run never moves."""
+    if not isinstance(prompt, str) or not pid:
+        return None
+    m = _ASIDE.match(prompt)
+    close = _is_close(prompt)
+    a = _find_any_run(stage_runner, hooks, cwd, sid)
+    if not a:
+        return None
+    wd, st = a
+    if not m and not close and (not st.get("aside") or prompt.lstrip().startswith("/")):
+        return None                      # an ordinary prompt, no aside open (or a slash command): per_turn goes on as before
+    if close and not st.get("aside"):
+        return None                      # "back to it" with no aside open is just words
+    try:
+        import sb_spec
+        if not sb_spec.claim("aside", sid, pid):
+            return []                    # the twin copy of this hook already filed this prompt
+    except ImportError:
+        pass
+    args = ["aside", "--person", pid, "--workdir", wd]
+    tmp = ""
+    if close:
+        args.append("--close")
+    else:
+        words = prompt[m.end():] if m else prompt
+        import tempfile
+        fd, tmp = tempfile.mkstemp(prefix="aside-words.")
+        with os.fdopen(fd, "wb") as f:
+            f.write(words.encode("utf-8", "surrogatepass"))
+        args += ["--words-file", tmp]
+    try:
+        p = _run(hooks, args, sid)
+    finally:
+        if tmp:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+    said = " ".join((p.stdout + p.stderr).split())[:600]
+    if p.returncode != 0:
+        return [TAG + " ASIDE NOT FILED (exit %s): %s Tell the person in one plain line." % (p.returncode, said)]
+    return [TAG + " ASIDE: " + said]
+
+
+# ---------------------------------------------------------------- B4: the command-line door of the shared starter
+def main(argv):
+    """sb_start.py start --card CARD --workdir DIR [--dry]: start any carded skill the shared way (prints the lines)."""
+    import argparse
+    ap = argparse.ArgumentParser(prog="sb_start.py", description="the shared starter for carded skills")
+    sp = ap.add_subparsers(dest="cmd")
+    s1 = sp.add_parser("start")
+    s1.add_argument("--card", required=True)
+    s1.add_argument("--workdir", required=True)
+    s1.add_argument("--dry", action="store_true", help="walk a drafted folder without a real run (passed to the runner)")
+    a = ap.parse_args(argv)
+    if a.cmd != "start":
+        ap.print_usage()
+        return 2
+    hooks = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    sys.path.insert(0, os.path.abspath(os.path.join(hooks, "..", "parts")))
+    import importlib
+    runner_mod = importlib.import_module("stage_" + "runner")
+    out = start_carded(runner_mod, hooks, a.card, os.path.abspath(a.workdir), os.environ.get("CLAUDE_CODE_SESSION_ID", ""),
+                       "", a.dry)
+    print("\n".join(out))
+    return 2 if out and " NO RUN: " in out[0] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))

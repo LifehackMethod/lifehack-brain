@@ -28,6 +28,15 @@ import tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 RUNNER = os.path.join(HERE, "..", "stage_runner.py")
 
+# The runner's gate (build-skill-v2 Round 1) logs every start. Every run this file makes must log to a temp
+# folder, never the live ~/.cache/lifehack/stage-gate/log.jsonl: set here, at the top, so the script mode
+# (main(), which runs at the `if __name__` line below) is covered too.
+_GATE_TMP = tempfile.mkdtemp(prefix="sr-gate-tests.")
+GATE_LOG = os.path.join(_GATE_TMP, "log.jsonl")
+os.environ["LIFEHACK_STAGE_GATE_LOG"] = GATE_LOG
+os.environ["LIFEHACK_STAGE_GATE_CONF"] = os.path.join(_GATE_TMP, "absent.conf")
+os.environ["LIFEHACK_STAMP_LIST"] = os.path.join(_GATE_TMP, "stamped-folders.txt")
+
 OK, USAGE, CHECKFAIL, NOTHING, NORUN, DAMAGED, DANGLING = 0, 2, 3, 4, 5, 6, 7
 CARDCHANGED = 8
 
@@ -1911,3 +1920,565 @@ def test_a_hand_made_start_at_with_another_prompt_is_damaged(tmp_path):
         assert r.cmd("status").returncode == DAMAGED, (k, text(r.cmd("status")))
         v = r.cmd("verify")
         assert v.returncode == DAMAGED and "opening" in text(v), (k, text(v))
+
+
+# ======================================================================================
+# build-skill-v2 ROUND 1, piece (g), 2027-01-01: card vocabulary, the draft exemption (`start --dry`), the gate
+# (WATCH-ONLY, its own switch and log), and the `refresh` re-check. Spec: system/templates/skill-template/CONTRACT.md
+# §2 and §5. Every test here sends the gate log, the switch and the stamped-folder list to a temp folder (set once,
+# below, for this whole file) so no test run ever lands in the live log at ~/.cache/lifehack/stage-gate/.
+# ======================================================================================
+GATED = 9   # (the gate's temp log, switch and stamped list are set at the TOP of this file, before main() can run)
+PLUGIN = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+DRAFTED = {"template_version": "1.0.0", "builder_version": "1.0.0", "rules_version": "test", "status": "drafted",
+           "review_id": None, "review_hash": None, "reviewed_at": None}
+
+
+def gate_lines(folder=None):
+    try:
+        ls = [json.loads(x) for x in open(GATE_LOG, encoding="utf-8")]
+    except OSError:
+        return []
+    return [e for e in ls if folder is None or e.get("folder") == os.path.abspath(folder)]
+
+
+def stamped_r(tmp_path, stamp=DRAFTED, **kw):
+    """An R whose card folder carries a planted .stamp.json (status drafted: an UNREVIEWED stamped folder)."""
+    r = R(tmp_path, start=False, **kw)
+    if stamp is not None:
+        json.dump(stamp, open(os.path.join(r.td, ".stamp.json"), "w", encoding="utf-8"))
+    return r
+
+
+def _card_with(td, **stage0):
+    p = card3(td)
+    c = json.load(open(p, encoding="utf-8"))
+    c["stages"][0].update(stage0)
+    json.dump(c, open(p, "w", encoding="utf-8"))
+    return p
+
+
+# ---- 1. card vocabulary
+def test_vocabulary_kind_repeat_judgment_are_accepted_without_a_warning(tmp_path):
+    p = card3(str(tmp_path))
+    c = json.load(open(p, encoding="utf-8"))
+    c["stages"][0].update(kind="HIS STOP", repeat=None)
+    c["stages"][0]["checks"]["judgment"] = "person"
+    c["stages"][1].update(kind="AI", repeat={"max": 3, "why": "until the person is happy"})
+    c["stages"][2].update(kind="CODE")
+    json.dump(c, open(p, "w", encoding="utf-8"))
+    wd = os.path.join(str(tmp_path), "wd")
+    q = run(["start", "--card", p, "--workdir", wd])
+    assert q.returncode == OK, text(q)
+    warns = [l for l in q.stderr.splitlines() if "card warning" in l]
+    assert warns == ["stage_runner: card warning: stage 'shape': repeat is reserved and NOT executed in this version "
+                     "(the step runs once)"], warns
+
+
+def test_unknown_stage_and_check_keys_warn_and_do_not_crash(tmp_path):
+    p = _card_with(str(tmp_path), moed="talk", _note="a comment key is never warned about")
+    c = json.load(open(p, encoding="utf-8"))
+    c["stages"][0]["checks"]["heading"] = ["## Gather"]          # a misspelt check: used to be silently ignored
+    json.dump(c, open(p, "w", encoding="utf-8"))
+    q = run(["start", "--card", p, "--workdir", os.path.join(str(tmp_path), "wd")])
+    assert q.returncode == OK, text(q)
+    assert "unknown key 'moed'" in q.stderr and "unknown check 'heading'" in q.stderr, q.stderr
+    assert "_note" not in q.stderr
+    e = gate_lines(str(tmp_path))[-1]
+    assert any("moed" in w for w in e["card_warnings"]) and any("heading" in w for w in e["card_warnings"]), e
+
+
+def test_bad_kind_pairing_repeat_and_judgment_warn_only(tmp_path):
+    p = card3(str(tmp_path))
+    c = json.load(open(p, encoding="utf-8"))
+    c["stages"][0].update(kind="HIS STOP", mode="alone")          # HIS STOP pairs with talk
+    c["stages"][1].update(kind="ROBOT", repeat={"max": 99})
+    c["stages"][2]["checks"]["judgment"] = "person"              # stage 3 is an alone step
+    json.dump(c, open(p, "w", encoding="utf-8"))
+    q = run(["start", "--card", p, "--workdir", os.path.join(str(tmp_path), "wd")])
+    assert q.returncode == OK, text(q)
+    for frag in ("pairs with mode 'talk'", "kind 'ROBOT' is not one of", "repeat must be null or",
+                 "judgment \"person\" is for a talk step"):
+        assert frag in q.stderr, (frag, q.stderr)
+
+
+def test_judgment_person_reads_no_file_and_the_other_checks_still_run(tmp_path):
+    """judgment: person is declared, not executed: the step's own content checks still decide (no free pass)."""
+    td = str(tmp_path)
+    p = card3(td)
+    c = json.load(open(p, encoding="utf-8"))
+    c["stages"][0]["checks"]["judgment"] = "person"
+    json.dump(c, open(p, "w", encoding="utf-8"))
+    r = R.__new__(R)
+    r.td, r.card, r.wd, r.opening = td, p, os.path.join(td, "wd"), None
+    os.makedirs(r.wd)
+    r.start()
+    r.write(0, body="## Gather\n\nshort\n")
+    assert r.move("t1").returncode == CHECKFAIL
+    r.write(0)
+    assert r.move("t2").returncode == OK
+
+
+def test_the_real_carded_skills_load_as_today_with_no_warnings(tmp_path):
+    """Backward compatibility: skill-builder and planning-weekly (unstamped, carded) start exactly as before: exit 0, no card
+    warning, and the gate log shows them examined, unstamped, would_refuse false (warn only)."""
+    for name in ("skill-builder", "planning-weekly"):
+        card = os.path.join(PLUGIN, ".claude", "skills", name, "card.json")
+        wd = os.path.join(str(tmp_path), name)
+        os.makedirs(wd)
+        q = subprocess.run([sys.executable, RUNNER, "start", "--dry", "--card", card, "--workdir", wd],
+                           capture_output=True, text=True, env=dict(os.environ, HOME=str(tmp_path)))
+        assert q.returncode == OK, (name, text(q))
+        assert "card warning" not in q.stderr, (name, q.stderr)
+        q = subprocess.run([sys.executable, RUNNER, "start", "--card", card, "--workdir", wd + "-real"],
+                           capture_output=True, text=True, env=dict(os.environ, HOME=str(tmp_path)))
+        assert q.returncode == OK and "card warning" not in q.stderr, (name, text(q))
+        e = gate_lines(os.path.dirname(card))[-1]
+        assert e["examined"] and e["stamped"] is False and e["would_refuse"] is False and not e["dry"], e
+        assert e["reason"].startswith("unstamped: warn only"), e
+
+
+# ---- 2. the draft exemption
+def test_dry_start_marks_the_run_dry_skips_the_gate_and_logs_it(tmp_path):
+    r = stamped_r(tmp_path)
+    q = run(["start", "--dry", "--card", r.card, "--workdir", r.wd])
+    assert q.returncode == OK and "DRY RUN" in q.stdout, text(q)
+    r.code = re.search(r"\(print once, never store\): (RUN-[0-9A-Z]{6})", q.stdout).group(1)
+    r.rid = json.load(open(os.path.join(r.wd, ".stage-runner.json"), encoding="utf-8"))["run_id"]
+    assert r.lines()[0]["data"]["dry"] is True
+    assert r.step()["dry"] is True
+    e = gate_lines(r.td)[-1]
+    assert e["dry"] and not e["examined"] and not e["would_refuse"] and "WOULD BE REFUSED" not in q.stderr, e
+    r.write(0)
+    assert r.move("t1").returncode == OK                          # a dry run walks exactly like a real one
+    assert r.cmd("verify").returncode in (OK, CHECKFAIL)          # the record verifies (3 = unlogged mover turns only)
+    assert "DAMAGED" not in text(r.cmd("verify"))
+
+
+def test_a_real_start_has_no_dry_key_in_its_record(tmp_path):
+    r = R(tmp_path)
+    assert "dry" not in r.lines()[0]["data"] and r.step()["dry"] is False
+
+
+# ---- 3. the gate, watch-only
+def _gate_off_runner(td):
+    """The failing-first copy: this runner with the start gate call removed, beside the real parts (so only the gate differs)."""
+    src = open(RUNNER, encoding="utf-8").read()
+    anchor = '    refuse, why = gate_examine(card, "start", run=rid, dry=dry)   # watch mode: logs, never refuses'
+    assert anchor in src
+    dst = os.path.join(td, "gate_off_runner.py")        # a temp copy: never a file beside the real parts
+    open(dst, "w", encoding="utf-8").write(src.replace(anchor, '    refuse, why = False, ""'))
+    return dst
+
+
+def test_planted_unreviewed_stamped_folder_is_a_would_be_refusal_and_the_run_proceeds(tmp_path):
+    # FAILING FIRST: the gate-less copy leaves no log line for the same planted folder
+    broken = _gate_off_runner(str(tmp_path))
+    rb = stamped_r(os.path.join(str(tmp_path), "b"))
+    q = run(["start", "--card", rb.card, "--workdir", rb.wd], runner=broken)
+    assert q.returncode == OK, text(q)
+    assert gate_lines(rb.td) == [], "the broken runner must NOT log (else this test proves nothing)"
+    r = stamped_r(os.path.join(str(tmp_path), "g"))
+    q = run(["start", "--card", r.card, "--workdir", r.wd])
+    assert q.returncode == OK and "code word for stage gather" in q.stdout, text(q)
+    assert "WOULD BE REFUSED" in q.stderr and "WATCH-ONLY" in q.stderr, q.stderr
+    ls = gate_lines(r.td)
+    assert len(ls) == 1, ls
+    e = ls[0]
+    assert e["examined"] and e["stamped"] and e["would_refuse"] and e["mode"] == "watch", e
+    for k in ("time", "folder", "examined", "would_refuse", "reason"):
+        assert k in e, (k, e)
+    # with piece (a)'s review_mark beside the runner, the reason is the contract's code for a drafted stamp
+    if os.path.isfile(os.path.join(os.path.dirname(RUNNER), "review_mark.py")):
+        assert e["reason"] == "not_reviewed", e
+    else:
+        assert e["reason"] == "review_mark_unavailable", e
+    assert os.path.isfile(os.path.join(r.wd, ".stage-runner.json"))   # the run exists
+
+
+def test_on_the_stamped_list_without_a_stamp_counts_as_drafted(tmp_path):
+    r = stamped_r(tmp_path, stamp=None)
+    with open(os.environ["LIFEHACK_STAMP_LIST"], "a", encoding="utf-8") as f:
+        f.write(os.path.abspath(r.td) + "\n")
+    q = run(["start", "--card", r.card, "--workdir", r.wd])
+    assert q.returncode == OK, text(q)
+    e = gate_lines(r.td)[-1]
+    assert e["stamped"] and e["would_refuse"], e
+    if os.path.isfile(os.path.join(os.path.dirname(RUNNER), "review_mark.py")):
+        assert e["reason"] == "no_stamp", e
+
+
+def test_unstamped_folder_is_examined_warn_only(tmp_path):
+    r = R(tmp_path)
+    e = gate_lines(r.td)[-1]
+    assert e["examined"] and e["stamped"] is False and e["would_refuse"] is False, e
+    assert e["review_mark"] is None and e["conform"] is None     # nothing is called for an unstamped folder
+
+
+def test_the_switch_defaults_to_watch_and_an_unknown_value_is_watch(tmp_path):
+    conf = os.path.join(str(tmp_path), "gate.conf")
+    open(conf, "w", encoding="utf-8").write("# the switch\nmode=loud\n")
+    r = stamped_r(os.path.join(str(tmp_path), "s"))
+    q = subprocess.run([sys.executable, RUNNER, "start", "--card", r.card, "--workdir", r.wd], capture_output=True,
+                       text=True, env=dict(os.environ, LIFEHACK_STAGE_GATE_CONF=conf))
+    assert q.returncode == OK and gate_lines(r.td)[-1]["mode"] == "watch", text(q)
+
+
+def test_enforce_in_a_temp_switch_refuses_a_stamped_folder_and_writes_nothing(tmp_path):
+    """The switch works (temp file only; the live switch is never set by code): enforce refuses exit 9, no run is made;
+    an unstamped folder and a --dry start still run under enforce."""
+    conf = os.path.join(str(tmp_path), "gate.conf")
+    open(conf, "w", encoding="utf-8").write("mode=enforce\n")
+    env = dict(os.environ, LIFEHACK_STAGE_GATE_CONF=conf)
+    r = stamped_r(os.path.join(str(tmp_path), "s"))
+    q = subprocess.run([sys.executable, RUNNER, "start", "--card", r.card, "--workdir", r.wd], capture_output=True,
+                       text=True, env=env)
+    assert q.returncode == GATED and "CONTRACT.md" in q.stdout and "start --dry" in q.stdout, text(q)
+    assert not os.path.exists(os.path.join(r.wd, ".stage-runner.json")) and not os.path.exists(os.path.join(r.wd, "runs"))
+    assert gate_lines(r.td)[-1]["mode"] == "enforce"
+    q = subprocess.run([sys.executable, RUNNER, "start", "--dry", "--card", r.card, "--workdir", r.wd],
+                       capture_output=True, text=True, env=env)
+    assert q.returncode == OK, text(q)
+    u = R(os.path.join(str(tmp_path), "u"), start=False)
+    q = subprocess.run([sys.executable, RUNNER, "start", "--card", u.card, "--workdir", u.wd], capture_output=True,
+                       text=True, env=env)
+    assert q.returncode == OK, text(q)
+
+
+# ---- 4. the refresh re-check
+def test_refresh_re_runs_the_gate_check_watch_only(tmp_path):
+    r = stamped_r(tmp_path)
+    r.start()
+    r.write(0)
+    assert r.move("t1").returncode == OK
+    _edit_card(r)
+    assert r.cmd("status").returncode == CARDCHANGED
+    r.answer("yes1")
+    n = len(gate_lines(r.td))
+    p = r.cmd("refresh", "--choice", "continue")
+    assert p.returncode == OK, text(p)
+    ls = gate_lines(r.td)
+    assert len(ls) == n + 1 and ls[-1]["event"] == "refresh" and ls[-1]["would_refuse"] and ls[-1]["run"] == r.rid, ls[-1]
+    assert r.events()[-1] == "refresh"                            # watch mode: the refresh went through
+
+
+def test_refresh_under_enforce_on_a_stamped_folder_is_refused_before_writing(tmp_path):
+    r = stamped_r(tmp_path)
+    r.start()
+    _edit_card(r)
+    assert r.cmd("status").returncode == CARDCHANGED
+    r.answer("yes1")
+    conf = os.path.join(str(tmp_path), "gate.conf")
+    open(conf, "w", encoding="utf-8").write("mode=enforce\n")
+    before = r.events()
+    q = subprocess.run([sys.executable, RUNNER, "refresh", "--choice", "continue", "--workdir", r.wd], capture_output=True,
+                       text=True, env=dict(os.environ, LIFEHACK_STAGE_GATE_CONF=conf))
+    assert q.returncode == GATED, text(q)
+    assert r.events() == before
+
+
+def test_a_dry_run_refresh_stays_dry_in_the_log(tmp_path):
+    r = stamped_r(tmp_path)
+    q = run(["start", "--dry", "--card", r.card, "--workdir", r.wd])
+    r.rid = json.load(open(os.path.join(r.wd, ".stage-runner.json"), encoding="utf-8"))["run_id"]
+    _edit_card(r)
+    assert r.cmd("status").returncode == CARDCHANGED
+    r.answer("yes1")
+    assert r.cmd("refresh", "--choice", "continue").returncode == OK
+    e = gate_lines(r.td)[-1]
+    assert e["event"] == "refresh" and e["dry"] and not e["would_refuse"], e
+
+
+def test_a_broken_gate_log_never_stops_a_run(tmp_path):
+    bad = os.path.join(str(tmp_path), "file-not-dir")
+    open(bad, "w", encoding="utf-8").write("x")
+    r = stamped_r(os.path.join(str(tmp_path), "s"))
+    q = subprocess.run([sys.executable, RUNNER, "start", "--card", r.card, "--workdir", r.wd], capture_output=True,
+                       text=True, env=dict(os.environ, LIFEHACK_STAGE_GATE_LOG=os.path.join(bad, "log.jsonl")))
+    assert q.returncode == OK and "gate log not written" in q.stderr, text(q)
+
+
+# ======================================================================================
+# build-skill-v2 ROUND 2, piece (B4), 2027-01-02: card completeness (K-SCOPE G4), step aside (G8), the finish guard
+# (G10 item 8). All WATCH-ONLY. Each is shown FAILING FIRST on a planted bad copy of the runner: a temp copy with ONE
+# line sabotaged and HERE pinned to the real parts folder, so only the sabotaged line differs.
+# ======================================================================================
+def _planted(td, old, new, name):
+    src = open(RUNNER, encoding="utf-8").read()
+    here = '\nHERE = os.path.dirname(os.path.abspath(__file__))\n'
+    assert old in src and here in src, "sabotage anchor not found: the runner changed shape"
+    src = src.replace(here, "\nHERE = %r\n" % os.path.dirname(os.path.abspath(RUNNER))).replace(old, new)
+    dst = os.path.join(td, name)
+    open(dst, "w", encoding="utf-8").write(src)
+    return dst
+
+
+def _incomplete_card(td, **stage0):
+    """card3 with stage 0 rewritten, then planted in a stamped folder."""
+    p = card3(td)
+    c = json.load(open(p, encoding="utf-8"))
+    for k, v in stage0.items():
+        if v is None:
+            c["stages"][0].pop(k, None)
+        else:
+            c["stages"][0][k] = v
+    json.dump(c, open(p, "w", encoding="utf-8"))
+    return p
+
+
+def _start_logged(td, card, runner=RUNNER, stamp=True):
+    if stamp:
+        json.dump(DRAFTED, open(os.path.join(td, ".stamp.json"), "w", encoding="utf-8"))
+    q = run(["start", "--card", card, "--workdir", os.path.join(td, "wd")], runner=runner)
+    return q, (gate_lines(td) or [None])[-1]
+
+
+# ---- 1. card completeness
+def test_b4_card_completeness_failing_first_then_a_would_be_refusal_that_runs(tmp_path):
+    td = str(tmp_path)
+    broken = _planted(td, '    c["_incomplete"] = card_completeness(c)\n', '    c["_incomplete"] = []\n', "no_completeness.py")
+    b = os.path.join(td, "b")
+    os.makedirs(b)
+    q, e = _start_logged(b, _incomplete_card(b, mode=None), runner=broken)
+    assert q.returncode == OK and not e["card_incomplete"] and "card_incomplete" not in (e.get("reasons") or []), \
+        "the planted copy must NOT see the missing mode (else this test proves nothing)"
+    g = os.path.join(td, "g")
+    os.makedirs(g)
+    q, e = _start_logged(g, _incomplete_card(g, mode=None))
+    assert q.returncode == OK and "code word for stage gather" in q.stdout, text(q)    # watch: the run goes on
+    assert e["card_would_refuse"] and "card_incomplete" in e["reasons"] and any("'mode'" in x for x in e["card_incomplete"]), e
+    assert "card is incomplete" in q.stderr and "WATCH-ONLY" in q.stderr, q.stderr
+
+
+def test_b4_each_missing_piece_is_named(tmp_path):
+    cases = {"mode": dict(mode=None), "prompt": dict(prompt=None), "empty": dict(checks={}),
+             "codeword": dict(checks={"code_word": True}), "zero": dict(checks={"min_words": 0, "headings": []}),
+             "judg-alone": dict(mode="alone", checks={"judgment": "person"})}
+    want = {"mode": "no 'mode' written", "prompt": "no 'prompt' written", "empty": "checks are empty",
+            "codeword": "no check reads content", "zero": "no check reads content",
+            "judg-alone": "allowed on a talk step only"}
+    for name, st0 in cases.items():
+        td = os.path.join(str(tmp_path), name)
+        os.makedirs(td)
+        q, e = _start_logged(td, _incomplete_card(td, **st0))
+        assert q.returncode == OK, (name, text(q))
+        assert any(want[name] in x for x in e["card_incomplete"]), (name, e["card_incomplete"])
+
+
+def test_b4_judgment_person_alone_passes_on_a_talk_step_and_a_complete_card_is_clean(tmp_path):
+    a = os.path.join(str(tmp_path), "a")
+    os.makedirs(a)
+    q, e = _start_logged(a, _incomplete_card(a, mode="talk", checks={"judgment": "person"}))
+    assert q.returncode == OK and e["card_incomplete"] == [] and not e["card_would_refuse"], e
+    c = os.path.join(str(tmp_path), "c")
+    os.makedirs(c)
+    q, e = _start_logged(c, card3(c))
+    assert e["card_incomplete"] == [] and "card_incomplete" not in e["reasons"], e
+
+
+def test_b4_an_unstamped_incomplete_card_is_logged_only_and_prints_nothing(tmp_path):
+    td = str(tmp_path)
+    q, e = _start_logged(td, _incomplete_card(td, prompt=None), stamp=False)
+    assert q.returncode == OK and q.stderr.strip() == "", text(q)        # existing carded skills start exactly as today
+    assert e["card_incomplete"] and not e["card_would_refuse"] and not e["would_refuse"], e
+
+
+def test_b4_the_real_carded_skills_start_as_today_with_completeness_logged_only(tmp_path):
+    for name in ("skill-builder", "planning-weekly"):
+        card = os.path.join(PLUGIN, ".claude", "skills", name, "card.json")
+        wd = os.path.join(str(tmp_path), name)
+        q = subprocess.run([sys.executable, RUNNER, "start", "--card", card, "--workdir", wd],
+                           capture_output=True, text=True, env=dict(os.environ, HOME=str(tmp_path)))
+        assert q.returncode == OK and "incomplete" not in q.stderr, (name, text(q))
+        e = gate_lines(os.path.dirname(card))[-1]
+        assert e["card_would_refuse"] is False and e["would_refuse"] is False, e
+
+
+# ---- 2. step aside
+def _aside(r, pid, words=None, close=False, notes=None, runner=RUNNER, env=None):
+    args = ["aside", "--person", pid, "--workdir", r.wd]
+    if words is not None:
+        wf = os.path.join(r.td, "words-%s" % pid)
+        open(wf, "wb").write(words.encode("utf-8"))
+        args += ["--words-file", wf]
+    if close:
+        args.append("--close")
+    if notes:
+        args += ["--notes-dir", notes]
+    return subprocess.run([sys.executable, os.path.abspath(runner)] + args, capture_output=True, text=True,
+                          env=env or os.environ)
+
+
+def _notes(nd):
+    idx = os.path.join(nd, "observe-index.jsonl")
+    return [json.loads(l) for l in open(idx, encoding="utf-8")] if os.path.isfile(idx) else []
+
+
+def test_b4_step_aside_failing_first_then_files_the_note_and_keeps_the_place(tmp_path):
+    words = "this step asks two things at once  \n\t$(touch X) é 🙂\n"
+    # FAILING FIRST: a copy that records the aside but never calls the observation layer files nothing
+    rb = R(os.path.join(str(tmp_path), "b"))
+    broken = _planted(rb.td, "            nid, nd, marks, _tag = _aside_note(ol, card, st, wd, run_dir, words, notes_dir)\n",
+                      "            nid, nd, marks = None, None, []\n", "no_note.py")
+    nb = os.path.join(rb.td, "notes")
+    p = _aside(rb, rb.answer("p1"), words, notes=nb, runner=broken)
+    assert p.returncode == OK and _notes(nb) == [], "the planted copy must file nothing (else this test proves nothing)"
+    r = R(os.path.join(str(tmp_path), "g"))
+    nd = os.path.join(r.td, "notes")
+    before = r.step()
+    p = _aside(r, r.answer("p1"), words, notes=nd)
+    assert p.returncode == OK and "Your place is kept" in p.stdout, text(p)
+    rows = _notes(nd)
+    assert len(rows) == 1 and rows[0]["tag"] == {"desk": "unknown", "skill": "ptest", "step": "gather",
+                                                 "kind": "cannot_tell", "builder_version": "unstamped"}, rows
+    assert open(os.path.join(nd, "observe", rows[0]["id"] + ".note"), "rb").read() == words.encode("utf-8")   # byte for byte
+    last = r.lines()[-1]
+    assert last["event"] == "aside" and last["stage"] == "gather" and last["data"]["action"] == "open" \
+        and last["data"]["note_id"] == rows[0]["id"], last
+    after = r.step()
+    assert after["stage"] == before["stage"] and after["index"] == before["index"] and after["aside"] is True, after
+    r.write(0)                                             # the old code word still works: nothing was reissued
+    assert r.move("t1").returncode == OK
+    assert r.step()["aside"] is False                      # a moved step closes the aside
+
+
+def test_b4_aside_needs_the_newest_person_prompt_and_files_each_once(tmp_path):
+    r = R(tmp_path)
+    nd = os.path.join(r.td, "notes")
+    assert _aside(r, "nobody", "x", notes=nd).returncode == CHECKFAIL            # no person prompt logged
+    pid = r.answer("p1")
+    r.answer("p2")
+    assert _aside(r, pid, "x", notes=nd).returncode == CHECKFAIL                 # not the newest
+    assert _aside(r, "p2", "x", notes=nd).returncode == OK
+    assert _aside(r, "p2", "x", notes=nd).returncode == NOTHING                  # the twin copy of the hook
+    assert len(_notes(nd)) == 1
+
+
+def test_b4_aside_note_then_back_to_it_and_verify_holds(tmp_path):
+    r = R(tmp_path)
+    nd = os.path.join(r.td, "notes")
+    assert _aside(r, r.answer(), "", notes=nd).returncode == OK and r.step()["aside"]       # bare "aside": opens, files nothing
+    assert _aside(r, r.answer(), "more words", notes=nd).returncode == OK
+    assert [x["data"]["action"] for x in r.lines() if x["event"] == "aside"] == ["open", "note"]
+    p = _aside(r, r.answer(), close=True, notes=nd)
+    assert p.returncode == OK and "back to it" in p.stdout and r.step()["aside"] is False, text(p)
+    assert _aside(r, r.answer(), close=True, notes=nd).returncode == NOTHING                 # none open
+    v = r.cmd("verify")
+    assert "DAMAGED" not in text(v) and "aside at line" not in v.stdout, text(v)
+    assert r.step()["index"] == 1
+
+
+def test_b4_a_forged_aside_line_is_reported_by_verify_and_a_bad_one_is_damaged(tmp_path):
+    r = R(tmp_path)
+    _forge(r.run_dir, [("aside", "gather", {"action": "open", "person": "ghost"})])
+    v = r.cmd("verify")
+    assert v.returncode == CHECKFAIL and "aside at line" in v.stdout, text(v)
+    r2 = R(os.path.join(str(tmp_path), "two"))
+    _forge(r2.run_dir, [("aside", "gather", {"action": "dance"})])
+    assert r2.cmd("verify").returncode == DAMAGED
+
+
+def test_b4_aside_default_place_is_the_observation_layers(tmp_path):
+    """No --notes-dir: the observation layer decides the place (the notes folder's drafts/builds/<skill> for a skill with no
+    desk), through its own helper."""
+    r = R(tmp_path)
+    brain = os.path.join(r.td, "brain")
+    os.makedirs(brain)
+    env = dict(os.environ, HOME=r.td, LIFEHACK_ROOT=brain)
+    env.pop("CLAUDE_CODE_SESSION_ID", None)
+    p = _aside(r, r.answer(), "the words", env=env)
+    assert p.returncode == OK, text(p)
+    rows = _notes(os.path.join(brain, "drafts", "builds", "ptest"))
+    assert len(rows) == 1 and rows[0]["tag"]["step"] == "gather", (rows, p.stdout)
+
+
+def test_b4_aside_on_a_finished_run_does_nothing(tmp_path):
+    r = R(tmp_path, modes=("talk", "talk", "alone"))
+    r.to_step(2)
+    r.write(2)
+    assert r.adv().returncode == OK
+    assert r.step()["complete"]
+    r.answer("late")
+    # the marker of a finished run stays until the next start: aside has no place to step aside from
+    assert _aside(r, "late", "x", notes=os.path.join(r.td, "n")).returncode == NOTHING
+
+
+# ---- 3. the finish guard
+UNFINISHED = ("## Finish\n\nThe closing words are here and the owner reads them. TBD who signs.\n\n"
+              "- [ ] carried finding 3: re-check the calendar door\n\n## Never-do list\n\n## Notes\n\nnone\n\n"
+              "```\nTBD inside a fence is an example, not an item\n```\n\nCode word: %s\n")
+FINISHED = ("## Finish\n\nThe closing words are here and the owner reads them in full.\n\n- [x] carried finding 3\n\n"
+            "## Never-do list\n\nnone (stated)\n\nCode word: %s\n")
+
+
+def _finish(r, body, env=None):
+    r.to_step(2)
+    r.write(2, body=body % r.code)
+    return subprocess.run([sys.executable, RUNNER, "advance", "--workdir", r.wd], capture_output=True, text=True,
+                          env=env or os.environ)
+
+
+def _finish_lines(td):
+    return [e for e in gate_lines(td) if e.get("event") == "finish"]
+
+
+def test_b4_finish_guard_failing_first_then_logs_each_unfinished_item_and_finishes(tmp_path):
+    # FAILING FIRST: a copy with the guard call removed leaves no finish line for the same planted build
+    rb = stamped_r(os.path.join(str(tmp_path), "b"))
+    rb.start()
+    broken = _planted(rb.td, "            refuse, why = finish_guard(card, run_dir, st)\n",
+                      "            refuse, why = False, \"\"\n", "no_finish_guard.py")
+    rb.to_step(2)
+    rb.write(2, body=UNFINISHED % rb.code)
+    q = run(["advance", "--workdir", rb.wd], runner=broken)
+    assert q.returncode == OK and _finish_lines(rb.td) == [], "the planted copy must NOT log (else this test proves nothing)"
+    r = stamped_r(os.path.join(str(tmp_path), "g"))
+    r.start()
+    q = _finish(r, UNFINISHED)
+    assert q.returncode == OK and "complete" in q.stdout, text(q)                 # watch: it IS marked finished
+    assert r.lines()[-1]["event"] == "complete"
+    assert "finish guard" in q.stderr and "WOULD BE REFUSED" in q.stderr and "WATCH-ONLY" in q.stderr, q.stderr
+    e = _finish_lines(r.td)[-1]
+    assert e["would_refuse"] and e["stamped"] and e["reason"] == "unfinished_items", e
+    kinds = sorted((x["kind"], x["text"][:12]) for x in e["items"])
+    assert kinds == [("empty_slot", "## Never-do "), ("open_tbd", "The closing "), ("unchecked_find", "- [ ] carrie")] \
+        or sorted(x["kind"] for x in e["items"]) == ["empty_slot", "open_tbd", "unchecked_finding"], e["items"]
+
+
+def test_b4_a_finished_build_passes_the_guard(tmp_path):
+    r = stamped_r(tmp_path)
+    r.start()
+    q = _finish(r, FINISHED)
+    assert q.returncode == OK and "finish guard" not in q.stderr, text(q)
+    e = _finish_lines(r.td)[-1]
+    assert not e["would_refuse"] and e["unfinished"] == 0 and e["reason"].startswith("finished"), e
+
+
+def test_b4_unstamped_and_dry_runs_log_the_items_only(tmp_path):
+    u = R(os.path.join(str(tmp_path), "u"))
+    q = _finish(u, UNFINISHED)
+    assert q.returncode == OK and q.stderr.strip() == "", text(q)              # existing carded skills finish as today
+    e = _finish_lines(u.td)[-1]
+    assert e["unfinished"] == 3 and not e["would_refuse"] and e["reason"].startswith("unstamped"), e
+    d = stamped_r(os.path.join(str(tmp_path), "d"))
+    q = run(["start", "--dry", "--card", d.card, "--workdir", d.wd])
+    d.code = re.search(r"\(print once, never store\): (RUN-[0-9A-Z]{6})", q.stdout).group(1)
+    d.rid = json.load(open(os.path.join(d.wd, ".stage-runner.json"), encoding="utf-8"))["run_id"]
+    q = _finish(d, UNFINISHED)
+    assert q.returncode == OK and "finish guard" not in q.stderr, text(q)
+    e = _finish_lines(d.td)[-1]
+    assert e["dry"] and not e["would_refuse"] and e["unfinished"] == 3, e
+
+
+def test_b4_enforce_in_a_temp_switch_refuses_to_mark_finished(tmp_path):
+    conf = os.path.join(str(tmp_path), "gate.conf")
+    r = stamped_r(os.path.join(str(tmp_path), "s"))
+    r.start()
+    open(conf, "w", encoding="utf-8").write("mode=enforce\n")        # after start: the start gate is not under test here
+    q = _finish(r, UNFINISHED, env=dict(os.environ, LIFEHACK_STAGE_GATE_CONF=conf))
+    assert q.returncode == CHECKFAIL and "finish guard" in q.stdout and "K-SCOPE G10 item 8" in q.stdout, text(q)
+    assert "complete" not in r.events() and r.events()[-2:] == ["fail", "handover"], r.events()
+    r.write(2, body=FINISHED % r.code)
+    q = subprocess.run([sys.executable, RUNNER, "advance", "--workdir", r.wd], capture_output=True, text=True,
+                       env=dict(os.environ, LIFEHACK_STAGE_GATE_CONF=conf))
+    assert q.returncode == OK and r.events()[-1] == "complete", text(q)
