@@ -65,10 +65,14 @@
 #      heading says DATA RUN.
 #      A heading relabelled in place is not new; what a Bash command only reads or searches does not count.
 #      READ ON DISK (2027-01-01; `printf '\n' >> plan; cat ROUND1-DRAFT.md >> plan` added a round the command text
-#      never showed, so it was never frame-checked): a Bash call that names a plan keeps the plan as it is now
-#      (<log folder>/ondisk/, per session and sub-agent, dropped after a day); the session's next call compares the
-#      plan on disk with it, and a phase or round heading, rewritten current question or logged verdict the command
-#      text did not show brings the frame check then. The command text only picks which plans to keep. A Python
+#      never showed, so it was never frame-checked): a Bash call that names a plan AND could write a file (a
+#      redirect, tee, cp, mv, rsync, dd, install, sed -i, perl -i, python) keeps the plan as it is now
+#      (<log folder>/ondisk/, owner-only files, per session and sub-agent, dropped after an hour; a sibling
+#      sub-agent's after 5 minutes); the same session and sub-agent's next call claims it (one call only) and
+#      compares the plan on disk with it, and a phase or round heading, rewritten current question or logged
+#      verdict the command text did not show brings the frame check then. The command text only picks which plans
+#      to keep. ACCEPTED LIMIT: a window's LAST such write is compared only at its next call; a window that stops
+#      after it is never told about what it added (no Stop hook, by choice). A Python
 #      command counts as writing a plan only when the plan (or a name bound to it) is what it opens to write, writes
 #      text to, copies or moves onto; merely citing the plan's path is not a write. DATA FIRST still counts only
 #      what the command text shows.
@@ -93,9 +97,13 @@ IFS= read -r -d '' input
 shopt -s nocasematch
 if [[ "$input" != *.plan.md* ]]; then
   # ...or this session's last Bash call named a plan: it is read on disk now (ondisk_keep / ondisk_due in speedbump.py)
+  # Only THIS session and sub-agent's own kept plans count (the name is ondisk_key's: <session>.<agent or ->.), so a
+  # helper's leftover never sends every call of its parent through python.
   kept=""
-  if [[ "$input" =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([A-Za-z0-9_-]+)\" ]]; then
-    for f in "${LOG%/*}/ondisk/${BASH_REMATCH[1]}".*; do [ -e "$f" ] && kept=1; break; done
+  if [[ "$input" =~ \"session_id\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]]; then
+    sid="${BASH_REMATCH[1]//[^A-Za-z0-9_-]/_}"; agent="-"
+    [[ "$input" =~ \"agent_id\"[[:space:]]*:[[:space:]]*\"([^\"]+)\" ]] && agent="${BASH_REMATCH[1]//[^A-Za-z0-9_-]/_}"
+    for f in "${LOG%/*}/ondisk/${sid:0:80}.${agent:0:80}."*.json; do [ -e "$f" ] && kept=1; break; done
   fi
   [ -z "$kept" ] && [[ "$input" =~ ^[[:space:]]*\{.*\}[[:space:]]*$ ]] && exit 0
 fi

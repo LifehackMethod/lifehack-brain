@@ -226,7 +226,8 @@ def py_writes(cmd, name):
         r"\bopen\((?:(?!\bopen\()[^\n]){0,240}?" + ref + r"[^\n()]*?\bmode[ \t]*=[ \t]*[rbuf]{0,2}[\"'](?:[wax]|r\+)",
         ref + r"[\"'\])\s]*\.(?:write_text|write_bytes)\(",
         ref + r"[\"'\])\s]*\.open\(" + mode,
-        r"\b(?:shutil\.(?:copy\w*|move)|os\.(?:replace|rename))\([^\n]*?,[^\n]*?" + ref,
+        # the destination: after the call's first comma and before its closing parenthesis (one level of nesting)
+        r"\b(?:shutil\.(?:copy\w*|move)|os\.(?:replace|rename))\((?:[^\n()]|\([^\n()]*\))*?,(?:[^\n()]|\([^\n()]*\))*?" + ref,
     )
     if any(re.search(s, cmd) for s in shapes):
         return True
@@ -1273,7 +1274,13 @@ def kinds_text(tool, ti, path, cwd, phase_write, call_id, sent, write=None):
 # phase or round heading or a rewritten current question the command text did not show brings the frame check, as a
 # write the hook read would have. The command text still decides WHICH plans to keep.
 ONDISK_HEAD = "PLAN SPEED BUMP (read from %s on disk after your last command changed it):"
-ONDISK_TTL = 24 * 3600   # a kept plan no call came back for (the session ended) is dropped after a day
+ONDISK_TTL = 3600        # a kept plan no call came back for (the session ended) is dropped after an hour
+ONDISK_OTHERS = 300      # a sibling sub-agent's kept plan this old is dropped by any call of the session
+ONDISK_FRESH = 1.0       # a kept plan this young, its plan unchanged, is left for a call running beside it
+# a command that could change a file: a redirect onto one (not 2>, >&2 or ->), tee, cp, mv, rsync, dd, install,
+# sed -i, perl -i, or python. Reading (cat, grep, head) keeps nothing, so another window's write is never blamed on it.
+COULD_WRITE = re.compile(r"(?<![\d&>\-])>>?(?![&>])|\b(?:tee|cp|mv|rsync|dd|install)\b|\bpython[\d.]*\b"
+                         r"|\b(?:sed|perl)\b[^\n;&|]*[ \t](?:-[A-Za-z]*i|--in-place)")
 
 
 def ondisk_dir():
@@ -1306,12 +1313,12 @@ def ondisk_keep(p, ti, write):
     try:
         key = ondisk_key(p)
         cmd = ti.get("command") or ""
-        names = named_plans(cmd, p.get("cwd")) if key else []
+        names = named_plans(cmd, p.get("cwd")) if key and COULD_WRITE.search(cmd) else []
         if not names:
             return
         import hashlib
         folder = ondisk_dir()
-        os.makedirs(folder, exist_ok=True)
+        os.makedirs(folder, mode=0o700, exist_ok=True)
         now = datetime.datetime.now().timestamp()
         for f in os.listdir(folder):
             try:
@@ -1327,8 +1334,14 @@ def ondisk_keep(p, ti, write):
             told = write[1] if write and os.path.realpath(write[0]) == path else before
             keys, done = ondisk_changes(before, told)
             out = os.path.join(folder, key + hashlib.sha256(path.encode("utf-8")).hexdigest()[:12] + ".json")
-            with open(out + ".new", "w", encoding="utf-8") as fh:
-                json.dump({"plan": path, "before": before, "keys": keys, "done": done + said}, fh)
+            try:
+                mtime = os.stat(path).st_mtime_ns
+            except OSError:
+                mtime = None
+            fd = os.open(out + ".new", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)   # the plan's text: owner only
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                json.dump({"plan": path, "before": before, "keys": keys, "done": done + said, "mtime": mtime}, fh)
             os.replace(out + ".new", out)
     except Exception as e:
         log("ondisk", "error", "%s: %s" % (type(e).__name__, str(e)[:160].replace("\n", " ")))
@@ -1342,12 +1355,34 @@ def ondisk_due(p):
     try:
         key = ondisk_key(p)
         folder = ondisk_dir()
-        kept = sorted(f for f in os.listdir(folder) if f.startswith(key) and f.endswith(".json")) if key and os.path.isdir(folder) else []
+        names = os.listdir(folder) if key and os.path.isdir(folder) else []
+        now = datetime.datetime.now().timestamp()
+        session = key.split(".", 1)[0] + "." if key else None
+        for f in names:   # a sibling sub-agent's leftover: it will not come back for it
+            if session and f.startswith(session) and not f.startswith(key):
+                try:
+                    if now - os.path.getmtime(os.path.join(folder, f)) > ONDISK_OTHERS:
+                        os.remove(os.path.join(folder, f))
+                except OSError:
+                    pass
+        kept = sorted(f for f in names if key and f.startswith(key) and f.endswith(".json"))
         for f in kept:
+            where = os.path.join(folder, f)
             try:
-                with open(os.path.join(folder, f), encoding="utf-8") as fh:
+                if now - os.path.getmtime(where) < ONDISK_FRESH:   # a call running beside the one that kept it
+                    with open(where, encoding="utf-8") as fh:
+                        peek = json.load(fh)
+                    try:
+                        unchanged = os.stat(peek.get("plan") or "").st_mtime_ns == peek.get("mtime")
+                    except OSError:
+                        unchanged = peek.get("mtime") is None
+                    if unchanged:
+                        continue
+                claimed = "%s.claimed-%d" % (where, os.getpid())
+                os.rename(where, claimed)   # only one call can claim it; a parallel call finds it gone
+                with open(claimed, encoding="utf-8") as fh:
                     held = json.load(fh)
-                os.remove(os.path.join(folder, f))
+                os.remove(claimed)
             except (OSError, ValueError):
                 continue
             path, before = held.get("plan") or "", held.get("before") or ""

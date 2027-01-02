@@ -498,6 +498,66 @@ check("a python command that only cites the plan path (and writes elsewhere) -> 
 write = ("python3 - <<'E'\np = '%s'\nopen(p, 'a').write('a note\\n')\nE" % q)
 check("...the same shape that does write the plan -> read as a write of it (the session's first: the frame is echoed)",
       "make it lighter" in text(run_with("Bash", {"command": write}, "od7", {"agent_id": "helper-2"})))
+KEPT = T + "/ondisk"
+kept = lambda sid, agent="-": sorted(f for f in (os.listdir(KEPT) if os.path.isdir(KEPT) else [])
+                                     if f.startswith("%s.%s." % (sid, agent)) and f.endswith(".json"))
+# quiet first: a command that only reads a plan keeps nothing, so another window's write is never blamed on it
+q = plan_file("od_ro")
+for i, c in enumerate(("cat '%s'", "grep -c x '%s' 2>/dev/null", "head -3 '%s' | wc -l", "wc -l '%s' >&2")):
+    run_with("Bash", {"command": c % q}, "odro%d" % i, {})
+    check("a read-only command keeps nothing: %s" % (c % "plan"), not kept("odro%d" % i))
+run_with("Bash", {"command": "cat '%s'" % q}, "odA", {})
+shell("cat '%s' >> '%s'" % (DRAFT, q))   # another window appends a round
+check("...so window A's next call is not told about window B's write", FC not in text(run_with("Bash", {"command": "ls"}, "odA", {})))
+# a python command whose copy ends before the plan is named does not write it
+q = plan_file("od_paren")
+out = run_with("Bash", {"command": "python3 -c \"import shutil; shutil.copy('/tmp/a', '/tmp/b'); print('%s')\"" % q},
+               "od8", {"agent_id": "h8"})
+check("shutil.copy(a, b) then the plan named after the call's closing parenthesis -> not a write of the plan", not text(out))
+# a sibling sub-agent's kept plan younger than a few minutes is left alone
+q = plan_file("od_sib")
+run_with("Bash", {"command": "tee -a '%s' </dev/null" % q}, "od9", {"agent_id": "h9"})
+run_with("Bash", {"command": "cat '%s'" % q}, "od9", {})
+check("a helper's fresh kept plan survives its parent's call", len(kept("od9", "h9")) == 1)
+# a parallel call that comes before the command ran (plan unchanged, kept under a second ago) leaves it
+q = plan_file("od_young")
+run_with("Bash", {"command": "tee -a '%s' </dev/null" % q}, "od10", {})
+run_with("Bash", {"command": "ls"}, "od10", {})
+check("a call running beside the one that kept the plan (unchanged, under a second old) leaves it", len(kept("od10")) == 1)
+shell("cat '%s' >> '%s'" % (DRAFT, q))
+t = text(run_with("Bash", {"command": "ls"}, "od10", {}))
+check("...and once the plan changes, the next call claims it and asks", t.count(FC) == 1 and not kept("od10"))
+
+# loud: every command shape that could write a file keeps the plan
+q = plan_file("od_rw")
+for i, c in enumerate(("echo x >> '%s'", "echo x > /dev/null; cat '%s'", "tee -a '%s' </dev/null", "cp /dev/null '%s.x'; ls '%s'",
+                       "mv '%s' '%s'", "rsync '%s' /tmp/", "dd if='%s' of=/dev/null", "install -m 644 '%s' /tmp/z",
+                       "sed -i '' 's/a/b/' '%s'", "perl -i -pe 's/a/b/' '%s'", "python3 -c \"print(open('%s').read())\"")):
+    c = c.replace("'%s'", "'" + q + "'").replace("%s", q)
+    run_with("Bash", {"command": c}, "odrw%d" % i, {})
+    check("a command that could write keeps the plan: %s" % c.replace(q, "plan")[:40], len(kept("odrw%d" % i)) == 1)
+check("...readable by its owner only", all(os.stat(os.path.join(KEPT, f)).st_mode & 0o077 == 0 for f in os.listdir(KEPT)
+                                           if f.endswith(".json")))
+# the wrapper passes a call to python only for ITS OWN session and sub-agent's kept plan
+q = plan_file("od_wrap")
+run_with("Bash", {"command": "tee -a '%s' </dev/null" % q}, "od11", {"agent_id": "h11"})
+old = os.path.join(KEPT, kept("od11", "h11")[0])
+os.utime(old, (os.path.getmtime(old) - 600,) * 2)
+run_with("Bash", {"command": "ls"}, "od11", {})
+check("a helper's leftover does not send its parent's plan-free calls to python (it is still there)", os.path.exists(old))
+run_with("Bash", {"command": "cat '%s'" % q}, "od11", {})
+check("...a parent call that does reach python drops the helper's leftover older than a few minutes", not os.path.exists(old))
+# two calls at once after the change: one claims the kept plan, the round is asked once
+q = plan_file("od_par")
+run_with("Bash", {"command": "cat '%s' >> '%s'" % (DRAFT, q)}, "od12", {})
+shell("cat '%s' >> '%s'" % (DRAFT, q))
+env = dict(os.environ, SPEEDBUMP_LOG=T + "/log", HOME=T + "/home", LIFEHACK_ROOT=NOTES, KINDS_SEEN=T + "/seen.json")
+pay = json.dumps({"tool_name": "Bash", "cwd": T, "tool_input": {"command": "ls"}, "session_id": "od12"})
+open(T + "/par.json", "w", encoding="utf-8").write(pay)   # both read it at once: neither waits on the other's input
+procs = [subprocess.Popen(["bash", T + "/plugin/system/hooks/plan_speedbump.sh"], stdin=open(T + "/par.json", encoding="utf-8"),
+                          stdout=subprocess.PIPE, text=True, env=env) for _ in range(2)]
+outs = [pr.communicate()[0] for pr in procs]
+check("two parallel calls after the change -> the round is asked once, not twice", sum(o.count(FC) for o in outs) == 1)
 check("no on-disk read errored", "ondisk\terror" not in logged())
 
 check("every frame-check text is under the limit and nothing errored", "framecheck\terror" not in logged())
