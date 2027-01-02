@@ -271,6 +271,11 @@
             "if": "Skill(checkin)",
             "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/guard_checkin_needs_project.sh\"",
             "statusMessage": "Checking a project is armed before /checkin..."
+          },
+          {
+            "type": "command",
+            "command": "bash \"${CLAUDE_PROJECT_DIR}/system/hooks/skill_stamp_watch.sh\"",
+            "statusMessage": "Checking the skill's review mark (watch only)..."
           }
         ],
         "matcher": "Skill"
