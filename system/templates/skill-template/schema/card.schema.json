@@ -1,0 +1,65 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "lifehack/skill-template/card.schema.json",
+  "title": "card.json for a stamped skill folder (CONTRACT.md section 2). Fields marked RUNNER CHANGE in the contract: kind, repeat, checks.judgment, and prompt/checks being required.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["skill", "stages"],
+  "properties": {
+    "_readme": {"type": "string"},
+    "skill": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+    "stop_limit": {"type": "integer", "minimum": 1},
+    "stages": {"type": "array", "minItems": 2, "items": {"$ref": "#/$defs/stage"}}
+  },
+  "$defs": {
+    "relpath": {"type": "string", "minLength": 1, "not": {"anyOf": [{"pattern": "^/"}, {"pattern": "(^|/)\\.\\.(/|$)"}]}},
+    "stage": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["id", "mode", "kind", "prompt", "out", "inputs", "checks"],
+      "properties": {
+        "id": {"type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$"},
+        "mode": {"enum": ["talk", "alone"]},
+        "kind": {"enum": ["CODE", "AI", "HIS STOP", "WORKFLOW"]},
+        "prompt": {"type": "string", "pattern": "^prompts/[a-z0-9]+(-[a-z0-9]+)*\\.md$"},
+        "out": {"$ref": "#/$defs/relpath"},
+        "extra": {"type": "array", "items": {"$ref": "#/$defs/relpath"}},
+        "inputs": {"type": "array", "items": {"$ref": "#/$defs/relpath"}},
+        "optional": {"type": "boolean"},
+        "repeat": {
+          "oneOf": [
+            {"type": "null"},
+            {"type": "object", "additionalProperties": false, "required": ["max", "why"],
+             "properties": {"max": {"type": "integer", "minimum": 1, "maximum": 20}, "why": {"type": "string", "minLength": 1}}}
+          ]
+        },
+        "checks": {"$ref": "#/$defs/checks"}
+      },
+      "allOf": [
+        {"if": {"properties": {"kind": {"const": "HIS STOP"}}, "required": ["kind"]}, "then": {"properties": {"mode": {"const": "talk"}}}},
+        {"if": {"properties": {"kind": {"enum": ["CODE", "WORKFLOW"]}}, "required": ["kind"]}, "then": {"properties": {"mode": {"const": "alone"}}}},
+        {"if": {"properties": {"optional": {"const": true}}, "required": ["optional"]}, "then": {"properties": {"mode": {"const": "talk"}}}},
+        {"if": {"properties": {"checks": {"required": ["judgment"]}}}, "then": {"properties": {"mode": {"const": "talk"}}}}
+      ]
+    },
+    "checks": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "headings": {"type": "array", "minItems": 1, "items": {"type": "string", "minLength": 1}},
+        "min_words": {"type": "integer", "minimum": 1},
+        "code_word": {"type": "boolean"},
+        "forbid": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+        "require_sections": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+        "order": {"type": "array", "minItems": 1, "items": {"type": "object"}},
+        "phase_gate": {"type": "object", "required": ["phase", "contract"]},
+        "judgment": {"const": "person"}
+      },
+      "anyOf": [
+        {"required": ["headings"]}, {"required": ["min_words"]}, {"required": ["forbid"]},
+        {"required": ["require_sections"]}, {"required": ["order"]}, {"required": ["phase_gate"]},
+        {"required": ["judgment"]}
+      ]
+    }
+  }
+}

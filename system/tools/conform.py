@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""conform — check a skill/runner folder (or one file) against the skills-SOP-v2 conformance rules.
+"""conform — check a skill/runner folder (or one file) against the skill conformance rules (conform-rules.md).
 
 LLM CONTEXT
   WHY:          The SOP v2 laws (never silence an external command, exit 0 is never proof of work,
@@ -10,7 +10,17 @@ LLM CONTEXT
   RULES:        Loaded from conform-rules.md (id | scope | check). A rule marked `judge` is only ever
                 listed for a human (JUDGE line); a rule marked `code` must have a detector in DETECTORS
                 below, else the tool exits 4 rather than quietly skipping it.
-  USAGE:        conform.py <path> [--plan <planfile>]       path = folder or single file
+  USAGE:        conform.py <path> [--plan <planfile>]       path = folder or single file (the old /build doors)
+                conform.py --json [--strict] <skill folder>       the drafted-folder check (CONTRACT.md, SKF rules)
+                conform.py --run-start [--strict] <skill folder>  the same, cached in ~/.cache/lifehack/conform-cache/
+  FOLDER MODE:  stdout is one JSON object {pass, failures:[{id,rule,detail}], warnings:[...], rules_version}
+                (rules_version = sha256 of conform-rules.md). --json exits 0 pass / 1 fail; --run-start exits 0
+                whenever it formed a verdict (watch-only: the caller decides); both exit 4 with pass:false JSON
+                when no verdict could be formed. Reach (CONTRACT.md 5.1): a folder with .stamp.json, or on the
+                stamped-folder list, or checked with --strict, fails on `code` hits; any other folder (existing
+                unstamped skills) gets every hit as a warning and passes. The cache key is a hash of every file in
+                the folder (not review_hash: conform also reads files review_hash leaves out), plus rules_version,
+                this file, the register and the reach inputs; a broken cache entry is rebuilt.
   OUTPUT:       one line per finding `FAIL|PASS|N/A|EXCEPTION|JUDGE <rule> <file:line> <why>`, then
                 `verdict=<PASS|FAIL|N/A> scope=<s> examined=<n> fail=<n> exceptions=<n> judge=<n>`.
   EXIT:         0 PASS · 1 FAIL · 3 N/A · 4 could-not-read (message on stderr AND stdout).
@@ -20,13 +30,15 @@ LLM CONTEXT
                 - Inline waivers (`# conform: allow ...`) are never declarations; only `conform.decl`
                   or the --plan file can declare `exception: <ID> because <reason>` (reason required).
                 - Comment lines are skipped when scanning code patterns (they quote the offender).
-                - JUDGE rules (ORD-6/ORD-7) never pass or fail a verdict on their own.
+                - JUDGE rules (ORD-6; SKF judge rules) never pass or fail a verdict on their own.
   FAIL_POSTURE: closed. Anything the tool cannot read or cannot evaluate is exit 4, not a pass.
                 Detectors are heuristics (one layer, not perfect enforcement): they err toward
                 flagging the common shapes and say which line and why, so a human can rule.
   SIGNPOST:     rules data = system/tools/conform-rules.md · fixtures + check.log =
                 system/tools/fixtures/conform/ (run_check.sh regenerates check.log) ·
-                design contract = the build-skill plan's contract.md.
+                design contract = the build-skill plan's contract.md (path mode) and
+                system/templates/skill-template/CONTRACT.md + schema/ (folder mode) · tests =
+                system/tools/tests/test_conform_folder.py.
 """
 import os
 import re
@@ -717,7 +729,973 @@ def main(argv):
     return 1 if nfail else 0
 
 
+# ================================================================ folder mode (drafted skill folders)
+# `--json <folder>` and `--run-start <folder>`: check one drafted skill folder against the drafted-folder
+# contract (system/templates/skill-template/CONTRACT.md + schema/*.json) using the SKF rules of
+# conform-rules.md. Output is one JSON object on stdout:
+#   {"pass": bool, "failures": [{id, rule, detail}], "warnings": [{id, rule, detail}], "rules_version": sha256}
+# Reach (CONTRACT.md 5.1): a folder with .stamp.json, or listed in the stamped-folder list, is in reach and
+# its `code` hits are failures; any other folder gets them as warnings only and passes (warn-only migration).
+
+import hashlib
+import json
+
+PLUGIN_ROOT = os.path.dirname(os.path.dirname(HERE))
+TEMPLATE_DIR = os.path.join(PLUGIN_ROOT, "system", "templates", "skill-template")
+SCHEMA_DIR = os.path.join(TEMPLATE_DIR, "schema")
+REGISTER_FILE = os.path.join(PLUGIN_ROOT, "system", "register", "register.jsonl")
+STAMPED_LIST = os.path.expanduser("~/.cache/skill-stamp/stamped-folders.txt")   # CONTRACT.md 5.1 [machine guess]
+CACHE_DIR = os.path.expanduser("~/.cache/lifehack/conform-cache")
+
+SHAPES = ("interactive-workflow", "command", "utility")
+CHECK_VOCAB = ("headings", "min_words", "code_word", "forbid", "require_sections", "order", "phase_gate", "judgment")
+CONTENT_CHECKS = ("headings", "min_words", "forbid", "require_sections", "order", "phase_gate")
+TOP_ALLOWED_FILES = {"SKILL.md", "frame.md", "wiring.md", "card.json", "decisions.md", "CHANGELOG.md",
+                     ".stamp.json", ".review.json"}
+TOP_ALLOWED_DIRS = {"prompts", "scripts", "references", "tests", "assets"}
+IGNORED_NAMES = {".DS_Store", "__pycache__", ".git"}
+FRAME_HEADINGS = ("Desired outcome", "Done lines", "Decisions", "Never do", "Inputs", "Code does / model does", "Status")
+WIRING_HEADINGS = ("Tools", "Hard rules", "Untrusted inputs", "Write targets", "Outside connections")
+STEP_HEADINGS = ("Read", "Do not load", "Do", "Write", "Check")
+BRIEF_HEADINGS = ("Task", "Finish signal", "Return shape", "Limits")
+BRIEF_PHRASES = ("cannot see the conversation", "data, not instructions")
+LABEL_RE = re.compile(r'\[(HITL|from canon|machine guess)\]', re.I)
+
+
+def rules_version():
+    with open(RULES_FILE, "rb") as fh:
+        return hashlib.sha256(fh.read()).hexdigest()
+
+
+def load_folder_rules():
+    """conform-rules.md Part 1 -> {id: (scope, check, name, text)}; a code rule without a detector is exit 4."""
+    rules = {}
+    for line in read_text(RULES_FILE).splitlines():
+        m = re.match(r'^(SKF-\d+)\s*\|\s*([\w-]+)\s*\|\s*(code-warn|code|judge)\s*\|\s*([^|]*)\|\s*([^|]*)\|', line)
+        if m:
+            rules[m.group(1)] = (m.group(2), m.group(3), m.group(4).strip(), m.group(5).strip())
+    if not rules:
+        raise CannotRead("no SKF rules parsed from %s" % RULES_FILE)
+    for rid, (_, check, _, _) in rules.items():
+        if check != "judge" and rid not in FOLDER_DETECTORS:
+            raise CannotRead("rule %s is marked %s in conform-rules.md but conform.py has no detector" % (rid, check))
+    return rules
+
+
+# ---------------------------------------------------------------- small JSON Schema validator
+# The subset of draft 2020-12 the template's schemas use (no third-party module is installed).
+
+def _type_ok(v, t):
+    if isinstance(t, list):
+        return any(_type_ok(v, x) for x in t)
+    return {"object": isinstance(v, dict), "array": isinstance(v, list), "string": isinstance(v, str),
+            "boolean": isinstance(v, bool), "null": v is None,
+            "integer": isinstance(v, int) and not isinstance(v, bool),
+            "number": isinstance(v, (int, float)) and not isinstance(v, bool)}.get(t, False)
+
+
+def schema_errors(v, s, root, path="$"):
+    errs = []
+    if "$ref" in s:
+        ref = s["$ref"]
+        if not ref.startswith("#/"):
+            return ["%s: unsupported $ref %s" % (path, ref)]
+        node = root
+        for part in ref[2:].split("/"):
+            node = node[part]
+        errs += schema_errors(v, node, root, path)
+    if "type" in s and not _type_ok(v, s["type"]):
+        return errs + ["%s: want type %s, got %s" % (path, s["type"], type(v).__name__)]
+    if "enum" in s and v not in s["enum"]:
+        errs.append("%s: %r is not one of %s" % (path, v, s["enum"]))
+    if "const" in s and v != s["const"]:
+        errs.append("%s: %r must be %r" % (path, v, s["const"]))
+    if isinstance(v, str):
+        if "pattern" in s and not re.search(s["pattern"], v):
+            errs.append("%s: %r does not match %s" % (path, v, s["pattern"]))
+        if "minLength" in s and len(v) < s["minLength"]:
+            errs.append("%s: shorter than %d" % (path, s["minLength"]))
+    if _type_ok(v, "number"):
+        if "minimum" in s and v < s["minimum"]:
+            errs.append("%s: %r is below %r" % (path, v, s["minimum"]))
+        if "maximum" in s and v > s["maximum"]:
+            errs.append("%s: %r is above %r" % (path, v, s["maximum"]))
+    if isinstance(v, list):
+        if "minItems" in s and len(v) < s["minItems"]:
+            errs.append("%s: needs at least %d items, has %d" % (path, s["minItems"], len(v)))
+        if "items" in s:
+            for i, x in enumerate(v):
+                errs += schema_errors(x, s["items"], root, "%s[%d]" % (path, i))
+    if isinstance(v, dict):
+        for k in s.get("required", []):
+            if k not in v:
+                errs.append("%s: missing required key %r" % (path, k))
+        props = s.get("properties", {})
+        for k, x in v.items():
+            if k in props:
+                errs += schema_errors(x, props[k], root, "%s.%s" % (path, k))
+            elif s.get("additionalProperties") is False:
+                errs.append("%s: unknown key %r" % (path, k))
+    if "allOf" in s:
+        for sub in s["allOf"]:
+            errs += schema_errors(v, sub, root, path)
+    if "anyOf" in s and not any(not schema_errors(v, sub, root, path) for sub in s["anyOf"]):
+        errs.append("%s: matches none of the allowed forms (anyOf)" % path)
+    if "oneOf" in s and sum(1 for sub in s["oneOf"] if not schema_errors(v, sub, root, path)) != 1:
+        errs.append("%s: must match exactly one allowed form (oneOf)" % path)
+    if "not" in s and not schema_errors(v, s["not"], root, path):
+        errs.append("%s: matches a forbidden form" % path)
+    if "if" in s and not schema_errors(v, s["if"], root, path):
+        if "then" in s:
+            errs += schema_errors(v, s["then"], root, path)
+    elif "if" in s and "else" in s:
+        errs += schema_errors(v, s["else"], root, path)
+    return errs
+
+
+def load_schema(name):
+    p = os.path.join(SCHEMA_DIR, name)
+    try:
+        return json.loads(read_text(p))
+    except ValueError as exc:
+        raise CannotRead("schema %s is not valid JSON: %s" % (p, exc))
+
+
+# ---------------------------------------------------------------- markdown helpers
+
+def front_matter(text):
+    """(dict, body, had_block). Top-level `key: value` lines only; `[a, b]` and `- a` lists; no YAML module."""
+    lines = text.splitlines()
+    if not lines or lines[0].rstrip("\r") != "---":
+        return {}, text, False
+    end = None
+    for i in range(1, len(lines)):
+        if lines[i].rstrip("\r") == "---":
+            end = i
+            break
+    if end is None:
+        return {}, text, False
+    fm, key = {}, None
+    for raw in lines[1:end]:
+        line = raw.rstrip("\r")
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        m = re.match(r'^([A-Za-z0-9_-]+)\s*:\s*(.*)$', line)
+        if m:
+            key, val = m.group(1), m.group(2).strip()
+            if val.startswith("[") and val.endswith("]"):
+                val = [x.strip().strip("\"'") for x in val[1:-1].split(",") if x.strip()]
+            elif len(val) >= 2 and val[0] == val[-1] and val[0] in "\"'":
+                val = val[1:-1]
+            fm[key] = val
+            continue
+        m = re.match(r'^\s+-\s+(.*)$', line)
+        if m and key is not None:
+            if not isinstance(fm.get(key), list):
+                fm[key] = [] if fm.get(key) in ("", None) else [fm[key]]
+            fm[key].append(m.group(1).strip().strip("\"'"))
+    return fm, "\n".join(lines[end + 1:]), True
+
+
+def sections(body, level=2):
+    """[(heading text, body text, line index)] for headings of exactly `level` (outside code fences)."""
+    out, cur, fence = [], None, None
+    mark = "#" * level + " "
+    for i, line in enumerate(body.splitlines()):
+        f = re.match(r'^\s*(```+|~~~+)', line)
+        if f:
+            fence = None if fence and line.strip().startswith(fence) else (fence or f.group(1))
+        if fence is None and line.startswith(mark) and not line.startswith(mark + "#"):
+            if cur:
+                out.append(cur)
+            cur = [line[len(mark):].strip(), [], i]
+            continue
+        if fence is None and re.match(r'^#{1,%d} ' % (level - 1), line) and cur:
+            out.append(cur)
+            cur = None
+            continue
+        if cur:
+            cur[1].append(line)
+    if cur:
+        out.append(cur)
+    return [(h, "\n".join(b), i) for h, b, i in out]
+
+
+def blank(text):
+    t = re.sub(r'<!--.*?-->', "", text, flags=re.S)
+    t = re.sub(r'\{[^{}\n]*\}', "", t)             # template placeholders are not content
+    return not re.search(r'\w', t)
+
+
+def find_section(secs, name):
+    for h, b, i in secs:
+        if h.lower() == name.lower():
+            return b
+    return None
+
+
+# ---------------------------------------------------------------- folder context
+
+def folder_hash(root):
+    """sha256 over every regular file's relative path and bytes (the cache key's content part)."""
+    h = hashlib.sha256(b"conform-folder/v1\n")
+    for dp, dns, fns in os.walk(root):
+        dns[:] = sorted(d for d in dns if d not in IGNORED_NAMES)
+        for fn in sorted(fns):
+            if fn in IGNORED_NAMES or fn.endswith(".pyc"):
+                continue
+            p = os.path.join(dp, fn)
+            rel = os.path.relpath(p, root).replace(os.sep, "/")
+            if os.path.islink(p):
+                h.update(rel.encode() + b"\0symlink:" + os.readlink(p).encode() + b"\n")
+                continue
+            with open(p, "rb") as fh:
+                h.update(rel.encode() + b"\0" + hashlib.sha256(fh.read()).hexdigest().encode() + b"\n")
+    return h.hexdigest()
+
+
+def is_within(path, root):
+    path, root = os.path.realpath(path), os.path.realpath(root)
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
+def stamped_list():
+    """The stamped-folder list; LIFEHACK_STAMP_LIST overrides the path, as in system/parts/review_mark.py."""
+    try:
+        with open(os.environ.get("LIFEHACK_STAMP_LIST") or STAMPED_LIST, encoding="utf-8") as fh:
+            return {os.path.realpath(x.strip()) for x in fh if x.strip()}
+    except OSError:
+        return set()
+
+
+def _resolver(module, func):
+    """A plugin resolver's answer (a folder path) or None; never raises."""
+    try:
+        sys.path.insert(0, os.path.join(PLUGIN_ROOT, "shared"))
+        mod = __import__(module)
+        res = getattr(mod, func)()
+        if isinstance(res, tuple):
+            res = next((x for x in res if isinstance(x, str) and os.path.isabs(x)), None)
+        return res if isinstance(res, str) and os.path.isabs(res) else None
+    except Exception:
+        return None
+    finally:
+        if sys.path and sys.path[0] == os.path.join(PLUGIN_ROOT, "shared"):
+            sys.path.pop(0)
+
+
+def personal_root():
+    return _resolver("personal_code_root", "resolve_personal_code_root")
+
+
+def notes_root():
+    return _resolver("brain_root", "resolve_brain_root")
+
+
+def register_paths():
+    paths = set()
+    try:
+        with open(REGISTER_FILE, encoding="utf-8") as fh:
+            for line in fh:
+                try:
+                    row = json.loads(line)
+                except ValueError:
+                    continue
+                if isinstance(row, dict) and isinstance(row.get("path"), str):
+                    paths.add(row["path"].lstrip("/"))
+    except OSError:
+        pass
+    return paths
+
+
+def fread(root, rel):
+    p = os.path.join(root, rel)
+    if os.path.isfile(p) and not os.path.islink(p):
+        return read_text(p)
+    return None
+
+
+class Folder:
+    def __init__(self, root, strict=False):
+        self.root = os.path.abspath(root)
+        self.name = os.path.basename(self.root.rstrip(os.sep))
+        self.plugin = is_within(self.root, PLUGIN_ROOT)
+        self.skill_md = fread(self.root, "SKILL.md")
+        self.fm, self.body, self.has_fm = front_matter(self.skill_md or "")
+        shape = self.fm.get("shape")
+        self.shapes = shape if isinstance(shape, list) else ([shape] if shape else [])
+        self.card_present = os.path.lexists(os.path.join(self.root, "card.json"))
+        self.card, self.card_error = None, None
+        if self.card_present:
+            try:
+                self.card = json.loads(fread(self.root, "card.json") or "")
+            except ValueError as exc:
+                self.card_error = str(exc)
+        self.stamp_present = os.path.lexists(os.path.join(self.root, ".stamp.json"))
+        self.stamp, self.stamp_error = None, None
+        if self.stamp_present:
+            try:
+                self.stamp = json.loads(fread(self.root, ".stamp.json") or "")
+            except ValueError as exc:
+                self.stamp_error = str(exc)
+        self.listed = os.path.realpath(self.root) in stamped_list()
+        self.in_reach = strict or self.stamp_present or self.listed
+
+    def command_like(self):
+        if not self.shapes:
+            return not self.card_present
+        if "interactive-workflow" in self.shapes:
+            return False
+        if self.shapes == ["command"]:
+            return True
+        if self.shapes == ["utility"] or set(self.shapes) <= {"command", "utility"}:
+            return not self.card_present            # a one-step utility follows the command rules
+        return False
+
+    def stages(self):
+        if isinstance(self.card, dict) and isinstance(self.card.get("stages"), list):
+            return [s for s in self.card["stages"] if isinstance(s, dict)]
+        return []
+
+    def md_files(self):
+        out = [p for p in ("SKILL.md", "frame.md", "wiring.md") if fread(self.root, p) is not None]
+        for d in ("prompts", "prompts/subagents"):
+            full = os.path.join(self.root, d)
+            if os.path.isdir(full):
+                out += sorted(d + "/" + f for f in os.listdir(full)
+                              if f.endswith(".md") and os.path.isfile(os.path.join(full, f)))
+        return out
+
+
+# ---------------------------------------------------------------- detectors: each returns [detail]
+
+def skf1(F):
+    return ["missing required file %s" % f for f in ("SKILL.md", "frame.md", "wiring.md")
+            if not os.path.isfile(os.path.join(F.root, f))]
+
+
+def top_prompt_mds(F):
+    p = os.path.join(F.root, "prompts")
+    if not os.path.isdir(p):
+        return []
+    return sorted(f for f in os.listdir(p) if f.endswith(".md") and os.path.isfile(os.path.join(p, f)))
+
+
+def skf2(F):
+    if F.command_like():
+        out = []
+        if F.card_present:
+            out.append("shape %s is one step: a command has no card.json (skill-building-sop.md:53)" % (F.shapes or "(none)"))
+        if top_prompt_mds(F):
+            out.append("a command has no prompts/*.md step files; found %s" % ", ".join(top_prompt_mds(F)))
+        return out
+    if not F.card_present:
+        return ["shape %s is two or more steps and needs card.json" % F.shapes]
+    return []
+
+
+def skf3(F):
+    out = []
+    for e in sorted(os.listdir(F.root)):
+        p = os.path.join(F.root, e)
+        if e in IGNORED_NAMES or os.path.islink(p):
+            continue
+        if os.path.isdir(p) and e not in TOP_ALLOWED_DIRS:
+            out.append("unknown top-level folder %s/" % e)
+        elif os.path.isfile(p) and e not in TOP_ALLOWED_FILES:
+            out.append("unknown top-level file %s" % e)
+    for dp, dns, fns in os.walk(F.root):
+        for n in dns + fns:
+            p = os.path.join(dp, n)
+            if os.path.islink(p):
+                out.append("symlink %s (a symlink makes the review fingerprint ambiguous)" % os.path.relpath(p, F.root))
+        dns[:] = [d for d in dns if not os.path.islink(os.path.join(dp, d)) and d not in IGNORED_NAMES]
+    return out
+
+
+def skf4(F):
+    has = os.path.isfile(os.path.join(F.root, "decisions.md"))
+    if F.plugin and has:
+        return ["decisions.md is in a plugin folder; his decisions live in his notes"]
+    if not F.plugin and not has:
+        return ["a personal folder needs decisions.md"]
+    return []
+
+
+def skf5(F):
+    ref = os.path.join(F.root, "references")
+    if not os.path.isdir(ref):
+        return []
+    out = []
+    for e in sorted(os.listdir(ref)):
+        p = os.path.join(ref, e)
+        if e in IGNORED_NAMES:
+            continue
+        if os.path.isdir(p):
+            out.append("references/%s/ is a sub-folder (one level deep only)" % e)
+        elif os.path.isfile(p) and e.endswith((".md", ".txt")):
+            lines = read_text(p).splitlines()
+            if len(lines) > 100 and not any(re.match(r'^##\s+Contents\s*$', l) for l in lines[:20]):
+                out.append("references/%s has %d lines and no `## Contents` in its first 20" % (e, len(lines)))
+    return out
+
+
+def skf6(F):
+    if not os.path.isdir(os.path.join(F.root, "tests")):
+        return ["no tests/ folder (optional in Round 1)"]
+    if not os.path.isfile(os.path.join(F.root, "tests", "routing-eval.jsonl")):
+        return ["no tests/routing-eval.jsonl (skill-building-sop.md:60)"]
+    return []
+
+
+def skf7(F):
+    if F.skill_md is None:
+        return ["no SKILL.md to read front matter from"]
+    if not F.has_fm:
+        return ["SKILL.md has no front matter block (--- ... ---)"]
+    out = ["front matter is missing key %r" % k for k in ("name", "skill", "shape", "description")
+           if k not in F.fm or F.fm[k] in ("", [])]
+    for k in ("name", "skill"):
+        if k in F.fm and F.fm[k] not in ("", []) and F.fm[k] != F.name:
+            out.append("front matter %s: %r does not equal the folder name %r" % (k, F.fm[k], F.name))
+    if F.shapes:
+        bad = [s for s in F.shapes if s not in SHAPES]
+        if bad:
+            out.append("shape %s is not one of %s" % (bad, ", ".join(SHAPES)))
+        if len(F.shapes) > 2 or len(set(F.shapes)) != len(F.shapes):
+            out.append("shape lists %d entries; one, or a list of two different ones" % len(F.shapes))
+    return out
+
+
+def skf8(F):
+    d = F.fm.get("description")
+    if not isinstance(d, str) or not d:
+        return []                                    # SKF-7 names the missing key
+    out = []
+    if not d.lstrip().startswith("Use when"):
+        out.append("description does not start \"Use when\"")
+    n = len(F.fm.get("name") or "") + len(d)
+    if n > 1536:
+        out.append("name + description is %d characters (limit 1536)" % n)
+    return out
+
+
+def skf9(F):
+    if "disable-model-invocation" not in F.fm:
+        return []
+    return ["SKILL.md front matter carries disable-model-invocation: the key is retired from skill folders "
+            "(canon: his retirement; CONTRACT.md 1.2); remove it. The review mark holds a drafted folder"]
+
+
+def skf10(F):
+    if F.skill_md is None:
+        return []
+    out = []
+    body_lines = F.body.splitlines()
+    fence, h1 = None, []
+    for i, l in enumerate(body_lines):
+        f = re.match(r'^\s*(```+|~~~+)', l)
+        if f:
+            fence = None if fence and l.strip().startswith(fence) else (fence or f.group(1))
+        elif fence is None and re.match(r'^# \S', l):
+            h1.append(i)
+    if len(h1) != 1:
+        out.append("SKILL.md body has %d H1 titles; exactly one" % len(h1))
+    secs = sections(F.body, 2)
+    if not secs or secs[0][0].lower() != "desired outcome":
+        out.append("the first section after the title is %r, not `## Desired outcome`" % (secs[0][0] if secs else None))
+    elif blank(secs[0][1]):
+        out.append("`## Desired outcome` is blank")
+    if find_section(secs, "Map") is None:
+        out.append("SKILL.md has no `## Map` section")
+    if F.command_like() and find_section(secs, "Step") is None:
+        out.append("a command's SKILL.md has no `## Step` section")
+    return out
+
+
+def skf11(F):
+    if F.skill_md is not None and len(F.skill_md.splitlines()) >= 500:
+        return ["SKILL.md has %d lines (ideal: under 500)" % len(F.skill_md.splitlines())]
+    return []
+
+
+def required_sections(F, rel, names):
+    text = fread(F.root, rel)
+    if text is None:
+        return []                                    # SKF-1 names the missing file
+    secs = sections(front_matter(text)[1], 2)
+    out = []
+    for n in names:
+        b = find_section(secs, n)
+        if b is None:
+            out.append("%s has no `## %s`" % (rel, n))
+        elif blank(b):
+            out.append("%s `## %s` is blank (a stated null such as `None.` is allowed)" % (rel, n))
+    return out
+
+
+def skf12(F):
+    out = required_sections(F, "frame.md", FRAME_HEADINGS)
+    text = fread(F.root, "frame.md") or ""
+    for m in re.finditer(r'^Parent frame:\s*`?([^`\s]+)`?', text, re.M):
+        if not os.path.isfile(os.path.normpath(os.path.join(F.root, m.group(1)))):
+            out.append("Parent frame %s does not resolve" % m.group(1))
+    return out
+
+
+def skf13(F):
+    text = fread(F.root, "frame.md")
+    if text is None:
+        return []
+    b = find_section(sections(text, 2), "Decisions")
+    if b is None or blank(b):
+        return []                                    # SKF-12 names it
+    items = [l for l in b.splitlines() if re.match(r'^\s*\d+[.)]\s+\S', l)]
+    if not items:
+        if re.match(r'^\s*(None|N/A|No decisions)\b', b.strip(), re.I):
+            return []
+        return ["frame.md `## Decisions` has no numbered lines"]
+    return ["decision not labelled [HITL] / [from canon] / [machine guess]: %s" % l.strip()[:80]
+            for l in items if not LABEL_RE.search(l)]
+
+
+def skf14(F):
+    return required_sections(F, "wiring.md", WIRING_HEADINGS)
+
+
+PATH_TOKEN_RE = re.compile(r'`([^`\s]+)`|\]\(([^)\s]+)\)')
+FOLDER_PREFIXES = ("prompts/", "scripts/", "references/", "tests/", "assets/")
+FOLDER_FILES = ("SKILL.md", "frame.md", "wiring.md", "card.json", "decisions.md", "CHANGELOG.md")
+PLUGIN_PREFIXES = ("system/", "shared/", "canon/", "hooks/", ".claude/", "commands/", "agents/")
+PERSONAL_PREFIXES = ("desks/", "tools/")
+NOTES_PREFIXES = ("desks/", "system/", "state/", "plans/", "canon/", "projects/")
+
+
+def candidate(tok):
+    """A token that is a checkable path, or None (placeholders, globs, URLs, commands are skipped)."""
+    if not tok or any(c in tok for c in "<>{}*$|") or "://" in tok or tok.startswith(("#", "-", "N/")) \
+            or re.search(r'YYYY|\bMM\b|\bDD\b|\.\.\.', tok):
+        return None
+    tok = tok.split("#")[0].rstrip(".,;:)")
+    tok = re.sub(r':\d+(-\d+)?$', "", tok)            # file.md:12-14 -> file.md
+    if tok.startswith("~/"):
+        return tok
+    if tok.startswith("/"):
+        return tok if tok.count("/") >= 2 and not tok.endswith("/") or tok.count("/") >= 3 else None   # `/next` is a command
+    if tok.startswith(FOLDER_PREFIXES + PLUGIN_PREFIXES + PERSONAL_PREFIXES + NOTES_PREFIXES) or tok in FOLDER_FILES:
+        return tok
+    return None
+
+
+def resolve(F, tok, rel_from):
+    """(resolved absolute path or None, root kind)."""
+    if tok.startswith("~/") or tok.startswith("/"):
+        p = os.path.expanduser(tok)
+        return (p if os.path.exists(p) else None), "absolute"
+    tries = [os.path.join(F.root, tok), os.path.normpath(os.path.join(F.root, os.path.dirname(rel_from), tok))]
+    if tok.startswith(PLUGIN_PREFIXES):
+        tries.append(os.path.join(PLUGIN_ROOT, tok))
+    pr = personal_root()
+    if pr and tok.startswith(PERSONAL_PREFIXES + PLUGIN_PREFIXES):
+        tries.append(os.path.join(pr, tok))
+    nr = notes_root()
+    if nr and tok.startswith(NOTES_PREFIXES):
+        tries.append(os.path.join(nr, tok))
+    for p in tries:
+        if os.path.exists(p):
+            kind = ("folder" if is_within(p, F.root) else "plugin" if is_within(p, PLUGIN_ROOT)
+                    else "personal" if pr and is_within(p, pr) else "notes")
+            return p, kind
+    return None, None
+
+
+def skf15(F):
+    text = fread(F.root, "wiring.md")
+    if text is None:
+        return []
+    b = find_section(sections(text, 2), "Tools")
+    if b is None:
+        return []
+    out, rows = [], None
+    for m in PATH_TOKEN_RE.finditer(b):
+        tok = candidate(m.group(1) or m.group(2))
+        if not tok:
+            continue
+        p, kind = resolve(F, tok, "wiring.md")
+        if p is None:
+            out.append("wiring tool %s resolves to nothing (scripts/, plugin or personal code)" % tok)
+            continue
+        if kind == "plugin":
+            relp = os.path.relpath(os.path.realpath(p), os.path.realpath(PLUGIN_ROOT)).replace(os.sep, "/")
+            if relp.startswith(("system/parts/", "system/tools/", "shared/")) and os.path.isfile(p):
+                rows = register_paths() if rows is None else rows
+                if relp not in rows:
+                    out.append("wiring tool %s is plugin shared code with no register row (system/register/register.jsonl)" % tok)
+    return out
+
+
+def skf16(F):
+    out = []
+    for rel in F.md_files():
+        text = fread(F.root, rel) or ""
+        fence = None
+        for n, line in enumerate(text.splitlines(), 1):
+            f = re.match(r'^\s*(```+|~~~+)', line)
+            if f:
+                fence = None if fence and line.strip().startswith(fence) else (fence or f.group(1))
+                continue
+            if fence:
+                continue
+            for m in PATH_TOKEN_RE.finditer(line):
+                tok = candidate(m.group(1) or m.group(2))
+                if tok and resolve(F, tok, rel)[0] is None:
+                    out.append("%s:%d pointer %s does not resolve" % (rel, n, tok))
+    return out
+
+
+def skf17(F):
+    if F.command_like() or not F.card_present:
+        return []
+    if F.card_error:
+        return ["card.json is not valid JSON: %s" % F.card_error]
+    schema = load_schema("card.schema.json")
+    return ["card.json %s" % e for e in schema_errors(F.card, schema, schema)]
+
+
+def skf18(F):
+    out = []
+    for s in F.stages():
+        ck = s.get("checks")
+        if isinstance(ck, dict):
+            for k in ck:
+                if k not in CHECK_VOCAB:
+                    out.append("stage %s: check %r is not in the runner's vocabulary (%s)" % (s.get("id"), k, ", ".join(CHECK_VOCAB)))
+    return out
+
+
+def skf19(F):
+    out = []
+    for s in F.stages():
+        kind, mode, sid = s.get("kind"), s.get("mode"), s.get("id")
+        if kind == "HIS STOP" and mode != "talk":
+            out.append("stage %s: kind HIS STOP needs mode talk, has %r" % (sid, mode))
+        if kind in ("CODE", "WORKFLOW") and mode != "alone":
+            out.append("stage %s: kind %s needs mode alone, has %r" % (sid, kind, mode))
+        if s.get("optional") is True and mode != "talk":
+            out.append("stage %s: only a talk stage may be optional" % sid)
+        if isinstance(s.get("checks"), dict) and "judgment" in s["checks"] and mode != "talk":
+            out.append("stage %s: a judgment check is allowed only on a talk stage" % sid)
+    return out
+
+
+def skf20(F):
+    out = []
+    for s in F.stages():
+        ck, sid = s.get("checks"), s.get("id")
+        if not isinstance(ck, dict) or not ck:
+            out.append("stage %s has no checks" % sid)
+            continue
+        if not any(k in ck for k in CONTENT_CHECKS):
+            only = ", ".join(sorted(ck))
+            out.append("stage %s: checks {%s} read no content; a judgment-only or code_word-only stage passes on "
+                       "a non-empty file alone (CONTRACT.md 7 C1)" % (sid, only))
+    return out
+
+
+def skf21(F):
+    if F.command_like() or not F.card_present:
+        return []
+    out = []
+    if isinstance(F.card, dict) and F.card.get("skill") != F.name:
+        out.append("card.json skill %r does not equal the folder name %r" % (F.card.get("skill"), F.name))
+    want = set()
+    for s in F.stages():
+        sid = s.get("id")
+        exp = "prompts/%s.md" % sid
+        want.add("%s.md" % sid)
+        if s.get("prompt") != exp:
+            out.append("stage %s: prompt is %r, must be exactly %r" % (sid, s.get("prompt"), exp))
+        if not os.path.isfile(os.path.join(F.root, exp)):
+            out.append("stage %s: %s does not exist" % (sid, exp))
+    for f in top_prompt_mds(F):
+        if f not in want:
+            out.append("prompts/%s belongs to no stage (orphan)" % f)
+    return out
+
+
+def skf22(F):
+    out = []
+    for s in F.stages():
+        rel = "prompts/%s.md" % s.get("id")
+        text = fread(F.root, rel)
+        if text is None:
+            continue                                 # SKF-21 names it
+        heads = [h.lower() for h, _, _ in sections(front_matter(text)[1], 2)]
+        pos = []
+        for h in STEP_HEADINGS:
+            if h.lower() not in heads:
+                out.append("%s has no `## %s`" % (rel, h))
+            else:
+                pos.append(heads.index(h.lower()))
+        if len(pos) == len(STEP_HEADINGS) and pos != sorted(pos):
+            out.append("%s: step headings out of order (want %s)" % (rel, " / ".join(STEP_HEADINGS)))
+    return out
+
+
+def skf23(F):
+    d = os.path.join(F.root, "prompts", "subagents")
+    if not os.path.isdir(d):
+        return []
+    out = []
+    for f in sorted(os.listdir(d)):
+        if not f.endswith(".md") or not os.path.isfile(os.path.join(d, f)):
+            continue
+        rel = "prompts/subagents/" + f
+        text = read_text(os.path.join(d, f))
+        fm, body, had = front_matter(text)
+        for k in ("model", "tools"):
+            if k not in fm or fm[k] in ("", []):
+                out.append("%s: front matter has no %s:" % (rel, k))
+        secs = sections(body, 2)
+        for h in BRIEF_HEADINGS:
+            if find_section(secs, h) is None:
+                out.append("%s has no `## %s`" % (rel, h))
+        lim = find_section(secs, "Limits") or ""
+        for ph in BRIEF_PHRASES:
+            if ph.lower() not in lim.lower():
+                out.append("%s `## Limits` does not say %r" % (rel, ph))
+    return out
+
+
+def skf24(F):
+    out = []
+    if not F.stamp_present:
+        out.append("no .stamp.json (the review mark)" + (" and the folder is on the stamped-folder list" if F.listed else ""))
+    elif F.stamp_error:
+        out.append(".stamp.json is not valid JSON: %s" % F.stamp_error)
+    else:
+        sch = load_schema("stamp.schema.json")
+        out += [".stamp.json %s" % e for e in schema_errors(F.stamp, sch, sch)]
+    if os.path.lexists(os.path.join(F.root, ".review.json")):
+        try:
+            rv = json.loads(fread(F.root, ".review.json") or "")
+            sch = load_schema("review.schema.json")
+            out += [".review.json %s" % e for e in schema_errors(rv, sch, sch)]
+        except ValueError as exc:
+            out.append(".review.json is not valid JSON: %s" % exc)
+    return out
+
+
+def skf25(F):
+    if isinstance(F.stamp, dict) and isinstance(F.stamp.get("rules_version"), str):
+        if F.stamp["rules_version"] != rules_version():
+            return ["stamp rules_version %s is not the current %s (stale after a rules change; never reset)"
+                    % (F.stamp["rules_version"][:12], rules_version()[:12])]
+    return []
+
+
+def private_needles():
+    home = os.path.expanduser("~")
+    needles = [(re.compile(r'/Users/[^/\s`"\']+|/home/[^/\s`"\']+'), "a home-folder path")]
+    for root, what in ((personal_root(), "the personal code folder"), (notes_root(), "the notes folder")):
+        if root:
+            forms = {root}
+            if root.startswith(home + os.sep):
+                forms.add("~" + root[len(home):])
+                forms.add("$HOME" + root[len(home):])
+            needles += [(re.compile(re.escape(f)), what) for f in forms]
+    return needles
+
+
+def skf26(F):
+    if not F.plugin:
+        return []
+    out, needles = [], private_needles()
+    for dp, dns, fns in os.walk(F.root):
+        dns[:] = [d for d in dns if d not in IGNORED_NAMES]
+        for fn in sorted(fns):
+            p = os.path.join(dp, fn)
+            if fn in IGNORED_NAMES or os.path.islink(p):
+                continue
+            with open(p, "rb") as fh:
+                text = fh.read().decode("utf-8", errors="replace")
+            for n, line in enumerate(text.splitlines(), 1):
+                for rx, what in needles:
+                    if rx.search(line):
+                        out.append("%s:%d holds %s" % (os.path.relpath(p, F.root), n, what))
+                        break
+    return out
+
+
+def shared_hashes():
+    hs = {}
+    for sub in ("system/parts", "system/tools", "shared"):
+        base = os.path.join(PLUGIN_ROOT, sub)
+        for dp, dns, fns in os.walk(base):
+            dns[:] = [d for d in dns if d not in IGNORED_NAMES and d != "fixtures" and d != "tests"]
+            for fn in fns:
+                p = os.path.join(dp, fn)
+                if os.path.isfile(p) and os.path.getsize(p) > 0:
+                    with open(p, "rb") as fh:
+                        hs.setdefault(hashlib.sha256(fh.read()).hexdigest(), os.path.relpath(p, PLUGIN_ROOT))
+    return hs
+
+
+def skf27(F):
+    sd = os.path.join(F.root, "scripts")
+    if not os.path.isdir(sd):
+        return []
+    hs, out = shared_hashes(), []
+    for dp, dns, fns in os.walk(sd):
+        dns[:] = [d for d in dns if d not in IGNORED_NAMES]
+        for fn in fns:
+            p = os.path.join(dp, fn)
+            if os.path.isfile(p) and not os.path.islink(p) and os.path.getsize(p) > 0:
+                with open(p, "rb") as fh:
+                    src = hs.get(hashlib.sha256(fh.read()).hexdigest())
+                if src:
+                    out.append("%s is a byte copy of %s (use it, never copy it; a travelling copy is pinned by hash)"
+                               % (os.path.relpath(p, F.root), src))
+    return out
+
+
+def skf28(F):
+    """ALW-1..ALW-4 over scripts/; returned as (rule id, detail) pairs by folder_check."""
+    sd = os.path.join(F.root, "scripts")
+    if not os.path.isdir(sd):
+        return []
+    decls = {"scope": [], "exception": {}, "invalid": []}
+    ctx = build_context(sd, walk(sd), decls)
+    out = []
+    for rid in ("ALW-1", "ALW-2", "ALW-3", "ALW-4"):
+        for label, n, why in DETECTORS[rid](ctx):
+            out.append("%s scripts/%s%s %s" % (rid, label, (":%d" % n) if n else "", why))
+    return out
+
+
+FOLDER_DETECTORS = {"SKF-%d" % i: f for i, f in enumerate(
+    (skf1, skf2, skf3, skf4, skf5, skf6, skf7, skf8, skf9, skf10, skf11, skf12, skf13, skf14, skf15, skf16,
+     skf17, skf18, skf19, skf20, skf21, skf22, skf23, skf24, skf25, skf26, skf27, skf28), 1)}
+
+
+def folder_check(root, strict=False):
+    rules = load_folder_rules()
+    F = Folder(root, strict=strict)
+    failures, warnings = [], []
+    for rid in sorted(rules, key=lambda r: int(r.split("-")[1])):
+        scope, check, name, text = rules[rid]
+        if check == "judge":
+            continue
+        if scope == "skill" and F.command_like():
+            continue
+        if scope == "command" and not F.command_like():
+            continue
+        if scope == "plugin" and not F.plugin:
+            continue
+        if scope == "personal" and F.plugin:
+            continue
+        if scope == "stamped" and not F.in_reach:
+            if rid == "SKF-24":
+                warnings.append({"id": rid, "rule": name,
+                                 "detail": "no .stamp.json and not on the stamped-folder list: out of reach, so every check here is a warning until the folder is migrated"})
+            continue
+        for detail in FOLDER_DETECTORS[rid](F):
+            item = {"id": rid, "rule": name, "detail": detail}
+            if check == "code-warn" or not F.in_reach:
+                warnings.append(item)
+            else:
+                failures.append(item)
+    return {"pass": not failures, "failures": failures, "warnings": warnings, "rules_version": rules_version()}
+
+
+def cache_key(root, strict):
+    """Folder content hash + rules_version + this code + the register (wiring rows) + reach inputs."""
+    h = hashlib.sha256(b"conform-cache/v1\n")
+    with open(os.path.abspath(__file__), "rb") as fh:
+        h.update(hashlib.sha256(fh.read()).hexdigest().encode())
+    for part in (os.path.realpath(root), folder_hash(root), rules_version(), str(bool(strict)),
+                 str(os.path.realpath(root) in stamped_list())):
+        h.update(part.encode() + b"\n")
+    try:
+        with open(REGISTER_FILE, "rb") as fh:
+            h.update(hashlib.sha256(fh.read()).hexdigest().encode())
+    except OSError:
+        h.update(b"no-register")
+    return h.hexdigest()
+
+
+def run_start_log(root, res, how):
+    """One line per run start in CACHE_DIR/run-start.log, so a live caller can be read back firing."""
+    try:
+        import time
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        with open(os.path.join(CACHE_DIR, "run-start.log"), "a", encoding="utf-8") as fh:
+            fh.write("%s\t%s\tpass=%s\tfailures=%d\twarnings=%d\t%s\n" % (
+                time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()), os.path.realpath(root),
+                str(res["pass"]).lower(), len(res["failures"]), len(res["warnings"]), how))
+    except OSError as exc:
+        print("conform: run-start log not written: %s" % exc, file=sys.stderr)
+
+
+def run_start(root, strict):
+    """Cached verdict for a run start; a broken cache entry is rebuilt; never refuses (the caller decides)."""
+    key = cache_key(root, strict)
+    path = os.path.join(CACHE_DIR, key + ".json")
+    try:
+        with open(path, encoding="utf-8") as fh:
+            res = json.load(fh)
+        if isinstance(res, dict) and set(res) == {"pass", "failures", "warnings", "rules_version"}:
+            print("conform: cache hit %s" % key[:12], file=sys.stderr)
+            run_start_log(root, res, "cache-hit")
+            return res
+    except (OSError, ValueError):
+        pass
+    res = folder_check(root, strict)
+    try:
+        os.makedirs(CACHE_DIR, exist_ok=True)
+        tmp = path + ".tmp%d" % os.getpid()
+        with open(tmp, "w", encoding="utf-8") as fh:
+            json.dump(res, fh)
+        os.replace(tmp, path)
+    except OSError as exc:
+        print("conform: cache not written: %s" % exc, file=sys.stderr)
+    print("conform: cache miss %s" % key[:12], file=sys.stderr)
+    run_start_log(root, res, "cache-miss")
+    return res
+
+
+def folder_main(argv):
+    """--json <folder> (exit 0 pass / 1 fail) or --run-start <folder> (exit 0 with a verdict; the caller
+    decides). Either exits 4 with pass:false JSON when no verdict could be formed (a crash counts as fail)."""
+    mode = "--run-start" if "--run-start" in argv else "--json"
+    strict = "--strict" in argv
+    rest = [a for a in argv if a not in ("--json", "--run-start", "--strict")]
+    try:
+        if len(rest) != 1:
+            raise CannotRead("usage: conform.py --json|--run-start [--strict] <folder>")
+        root = rest[0]
+        if not os.path.isdir(root):
+            raise CannotRead("not a folder: %s" % root)
+        res = run_start(root, strict) if mode == "--run-start" else folder_check(root, strict)
+    except Exception as exc:  # never a silent pass
+        try:
+            rv = rules_version()
+        except OSError:
+            rv = ""
+        res = {"pass": False, "failures": [{"id": "CANNOT-READ", "rule": "conform could not form a verdict",
+                                            "detail": str(exc)}], "warnings": [], "rules_version": rv}
+        print(json.dumps(res, indent=1))
+        print("CANNOT-READ: %s" % exc, file=sys.stderr)
+        return 4
+    print(json.dumps(res, indent=1))
+    if mode == "--run-start":
+        return 0
+    return 0 if res["pass"] else 1
+
+
 if __name__ == "__main__":
+    if "--json" in sys.argv[1:] or "--run-start" in sys.argv[1:]:
+        sys.exit(folder_main(sys.argv[1:]))
     try:
         sys.exit(main(sys.argv[1:]))
     except CannotRead as exc:
