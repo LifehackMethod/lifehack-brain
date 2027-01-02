@@ -1,0 +1,219 @@
+{
+  "_readme": "A toy desk (a plant-watering desk), used only by the engine's tests and the component-builder's dry walk. Not a real desk.",
+  "family": "toy-plants",
+  "title": "The plant desk: know which plants need water this week, and log what was done.",
+  "location": "personal",
+  "desk": "toy",
+  "decisions_asked": 4,
+  "frame": {
+    "desired_outcome": "Every plant in the house gets water on time without the person keeping a schedule in their head: once a week they see which plants are due, and what they did is logged so the next week's list is right.",
+    "done_lines": [
+      "A weekly list names every plant due this week, with the day it was last watered.",
+      "What the person did is logged in one file, one dated line per plant."
+    ],
+    "decisions": [
+      {
+        "text": "One check a week, on the person's word; no daily nagging.",
+        "label": "HITL"
+      },
+      {
+        "text": "The log is one plain file the person can read without any tool.",
+        "label": "machine guess"
+      }
+    ],
+    "never_do": [
+      {
+        "text": "Never mark a plant watered without the person saying so",
+        "approved_by": "the person (toy)",
+        "on": "2027-01-02"
+      }
+    ],
+    "inputs": [
+      {
+        "name": "The plant list (names and how often each needs water)",
+        "if_absent": "the weekly check stops and asks for it; nothing is guessed."
+      },
+      {
+        "name": "The watering log",
+        "if_absent": "it is created empty on the first run."
+      }
+    ],
+    "code_does": [
+      "dates, counting days since the last watering, writing the log line"
+    ],
+    "model_does": [
+      "reading the person's words about what they did",
+      "the weekly page's plain wording"
+    ],
+    "status": "Toy family for the engine's tests; drafted, not reviewed. [machine guess]"
+  },
+  "findings": [
+    {
+      "id": "T-1",
+      "source": "toy review of the old plant note",
+      "fate": "fixed",
+      "reason": "the due list now counts days in code, not by eye.",
+      "part": "plants-weekly"
+    },
+    {
+      "id": "T-2",
+      "source": "toy review of the old plant note",
+      "fate": "carried",
+      "reason": "rain days are not counted yet; waits for the person's real use.",
+      "part": "family"
+    }
+  ],
+  "parts": [
+    {
+      "name": "plants-weekly",
+      "title": "Plants weekly",
+      "shape": "interactive-workflow",
+      "description": "Use when the person asks which plants need water this week, or says plants weekly: shows the due list, hears what was done, and logs it.",
+      "desired_outcome": "The person sees this week's due plants on one page, says what they watered, and the log is right for next week.",
+      "triggers": [
+        "which plants need water",
+        "plants weekly"
+      ],
+      "wiring": {
+        "tools": [
+          {
+            "path": "scripts/due.py",
+            "why": "counts days since each plant's last watering and lists the due ones (code, one right answer).",
+            "build": true
+          }
+        ],
+        "hard_rules": [
+          {
+            "rule": "A plant is logged as watered only on the person's words",
+            "held_by": "the log step's card check (the log line quotes the person)"
+          }
+        ],
+        "untrusted_inputs": "None: it reads only the person's own plant list and log.",
+        "write_targets": [
+          "out/ (the run's step files)",
+          "the watering log, one dated line per plant"
+        ],
+        "outside_connections": "None."
+      },
+      "steps": [
+        {
+          "id": "due-list",
+          "title": "The due list",
+          "mode": "alone",
+          "kind": "CODE",
+          "reads": [
+            {
+              "file": "frame.md",
+              "section": "Done lines",
+              "why": "what the due list must show"
+            }
+          ],
+          "do_not_load": "None.",
+          "do": "Run this part's due-list script (named in wiring.md, built by the plan runner) on the plant list and the log; write its list as it came out.",
+          "out": "out/due-list.md",
+          "inputs": [],
+          "checks": {
+            "headings": [
+              "## Due this week"
+            ],
+            "min_words": 5,
+            "code_word": true
+          }
+        },
+        {
+          "id": "what-was-done",
+          "title": "What was done",
+          "mode": "talk",
+          "kind": "HIS STOP",
+          "reads": [
+            {
+              "file": "out/due-list.md",
+              "why": "the list to show"
+            }
+          ],
+          "do_not_load": "The rest of the notes folder: this step needs only the due list.",
+          "do": "Show the due list. Ask which plants the person watered. Write their words verbatim, then one log line per plant they named.",
+          "out": "out/what-was-done.md",
+          "checks": {
+            "headings": [
+              "## Said",
+              "## Log lines"
+            ],
+            "min_words": 10,
+            "code_word": true,
+            "judgment": "person"
+          },
+          "slots": {
+            "audience": "the person, who may be new to this; they answer in their own words",
+            "screen": "one page titled 'Plants this week'",
+            "valid_responses": [
+              "names of plants watered",
+              "none watered",
+              "none-of-these"
+            ],
+            "nevers": "never log a plant the person did not name",
+            "emoji": "none"
+          },
+          "check_by_eye": "the person reads the log lines before /next."
+        }
+      ]
+    },
+    {
+      "name": "plants-add",
+      "title": "Add a plant",
+      "shape": "command",
+      "description": "Use when the person says add a plant or has a new plant: adds one line to the plant list with how often it needs water.",
+      "desired_outcome": "A new plant is on the list with its watering interval, so next week's due list includes it.",
+      "frame": {
+        "decisions": [
+          {
+            "text": "One line per plant; the interval is in days.",
+            "label": "machine guess"
+          }
+        ]
+      },
+      "wiring": {
+        "tools": "None.",
+        "hard_rules": "None.",
+        "untrusted_inputs": "None.",
+        "write_targets": [
+          "the plant list (one appended line)"
+        ],
+        "outside_connections": "None."
+      },
+      "steps": [
+        {
+          "id": "add",
+          "title": "Add the plant",
+          "mode": "talk",
+          "kind": "AI",
+          "reads": [
+            {
+              "file": "SKILL.md",
+              "why": "this command's outcome"
+            }
+          ],
+          "do_not_load": "None.",
+          "do": "Ask for the plant's name and how many days between waterings if not given; append one line to the plant list.",
+          "out": "out/add.md",
+          "checks": {
+            "headings": [
+              "## Added"
+            ],
+            "min_words": 3
+          },
+          "slots": {
+            "audience": "the person",
+            "screen": "one short confirmation",
+            "valid_responses": [
+              "name and days",
+              "none-of-these"
+            ],
+            "nevers": "never guess the interval",
+            "emoji": "none"
+          }
+        }
+      ]
+    }
+  ]
+}
