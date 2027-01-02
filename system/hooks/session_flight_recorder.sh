@@ -21,7 +21,8 @@ trap 'lhb_journal_fire "$?" "session_flight_recorder.sh" "Stop" "" 2>/dev/null |
 #      writes rather than guessing a location — set one with
 #      `python3 shared/brain_root.py --set <path>`. To preserve learnings, run
 #      /save before ending regardless of whether a notes root is set.
-# UPDATED: 2026-05-30 (ported; DRIVE resolution replaced with brain_root.py, the
+# UPDATED: 2027-01-01 (while the observe switch is on, also one line per turn in the notes folder's
+#      observe-behind.jsonl, via lib/observe_layer.py); 2026-05-30 (ported; DRIVE resolution replaced with brain_root.py, the
 #      retired per-desk email-lane flag cleanup dropped — see below)
 # ─────────────────────────────────────────────────────────────────────────────
 
@@ -136,6 +137,15 @@ except Exception:
         SAVE_FOUND=1
     fi
 fi
+
+# ── Observation layer: behind-the-scenes line, ONLY while this session's observe switch is on ──
+# Switch off = one file test and nothing else. Never changes this hook's exit or stderr.
+case "$SESSION_ID" in
+  ''|*[!A-Za-z0-9_-]*) ;;
+  *) if [ -f "${HOME:-/nonexistent}/.claude/run/observe/observe-sess-$SESSION_ID.flag" ] && [ -f "$REPO/system/hooks/lib/observe_layer.py" ]; then
+       PYTHONUTF8=1 python3 "$REPO/system/hooks/lib/observe_layer.py" behind "$SESSION_ID" "$TRANSCRIPT" "$CWD" "$TOOL_CALLS" "$FILES_WRITTEN" >/dev/null 2>&1
+     fi ;;
+esac
 
 # ── Append one flight-log line (only if a notes root is set) ────────────────────
 if [ -n "$FLIGHT_LOG" ]; then
