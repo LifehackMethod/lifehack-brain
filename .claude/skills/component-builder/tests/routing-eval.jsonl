@@ -1,0 +1,8 @@
+{"prompt": "/component-builder", "should_fire": true, "skill": "component-builder"}
+{"prompt": "/component-builder migrate marc", "should_fire": true, "skill": "component-builder"}
+{"prompt": "I want a set of skills that work together to run my rental properties", "should_fire": true, "skill": "component-builder"}
+{"prompt": "move my acting desk onto the new foundation", "should_fire": true, "skill": "component-builder"}
+{"prompt": "design a whole desk for my health records", "should_fire": true, "skill": "component-builder"}
+{"prompt": "make my monthly budget check into a skill", "should_fire": false, "skill": "component-builder", "why": "one skill: /skill-builder"}
+{"prompt": "build me the plan for this reviewed family", "should_fire": false, "skill": "component-builder", "why": "planning: /autoplan"}
+{"prompt": "review this drafted skill folder", "should_fire": false, "skill": "component-builder", "why": "the review lane"}

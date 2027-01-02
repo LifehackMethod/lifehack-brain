@@ -1,0 +1,114 @@
+{
+  "_readme": "The steps of /component-builder, in order, run by the shared step runner (system/parts/stage_runner.py; RUNNER.md). The person speaks at three stops (listen, pieces, hand-off) and moves them with /next and /back; the other four run alone and advance on a verified pass.",
+  "skill": "component-builder",
+  "stop_limit": 3,
+  "stages": [
+    {
+      "id": "open",
+      "mode": "alone",
+      "kind": "CODE",
+      "prompt": "prompts/open.md",
+      "out": "out/open.md",
+      "inputs": [],
+      "checks": {
+        "headings": ["## Mode", "## Baseline", "## Old material read"],
+        "min_words": 20,
+        "code_word": true,
+        "forbid": [
+          {"id": "baseline-first", "term": "BASELINE MISSING", "mode": "mention",
+           "why": "in a desk migration the baseline (one real run of today's skill with the person, and their own words on what is wrong today) is recorded before anything changes"},
+          {"id": "intake-faults-named", "term": "INTAKE FAULT", "mode": "mention",
+           "why": "a failed or missing intake input (a converter or loss-check failure, no old skill, a report read as zero findings, a missing job row, the notes or personal code folder unresolved) holds the run by name; it never reads as a pass"}
+        ]
+      }
+    },
+    {
+      "id": "listen",
+      "mode": "talk",
+      "kind": "HIS STOP",
+      "prompt": "prompts/listen.md",
+      "out": "out/listen.md",
+      "inputs": ["out/open.md"],
+      "checks": {
+        "headings": ["## What it is for", "## What is wrong today", "## His words", "## Played back"],
+        "min_words": 60,
+        "code_word": true,
+        "judgment": "person"
+      }
+    },
+    {
+      "id": "system-check",
+      "mode": "alone",
+      "kind": "AI",
+      "prompt": "prompts/system-check.md",
+      "out": "out/system-check.md",
+      "inputs": ["out/listen.md"],
+      "extra": ["system-candidates.md"],
+      "checks": {
+        "headings": ["## Already in the harness", "## Reuse, fix or new", "## Searched"],
+        "min_words": 60,
+        "code_word": true
+      }
+    },
+    {
+      "id": "pieces",
+      "mode": "talk",
+      "kind": "HIS STOP",
+      "prompt": "prompts/pieces.md",
+      "out": "out/pieces.md",
+      "inputs": ["out/listen.md", "out/system-check.md"],
+      "checks": {
+        "headings": ["## The parts", "## His answers", "## Held for him"],
+        "min_words": 60,
+        "code_word": true,
+        "judgment": "person"
+      }
+    },
+    {
+      "id": "draft",
+      "mode": "alone",
+      "kind": "AI",
+      "prompt": "prompts/draft.md",
+      "out": "out/draft.md",
+      "inputs": ["out/listen.md", "out/pieces.md"],
+      "extra": ["decisions.json", "family/family.json", "family/frame.md"],
+      "checks": {
+        "headings": ["## Decision set", "## Drafted", "## Engine faults"],
+        "min_words": 40,
+        "code_word": true
+      }
+    },
+    {
+      "id": "conform",
+      "mode": "alone",
+      "kind": "CODE",
+      "prompt": "prompts/conform.md",
+      "out": "out/conform.md",
+      "inputs": ["out/draft.md"],
+      "checks": {
+        "headings": ["## Conform", "## Family checks", "## Findings fates"],
+        "min_words": 20,
+        "code_word": true,
+        "forbid": [
+          {"id": "finish-on-pass-only", "mode": "regex", "pattern": "(?m)^VERDICT: FAIL",
+           "why": "K-SCOPE G5 and G10.8: the builder cannot call a family finished while any part fails conform or any finding has no fate"}
+        ]
+      }
+    },
+    {
+      "id": "hand-off",
+      "mode": "talk",
+      "kind": "HIS STOP",
+      "prompt": "prompts/hand-off.md",
+      "out": "out/hand-off.md",
+      "inputs": ["out/conform.md", "out/pieces.md"],
+      "extra": ["review-bundle.json"],
+      "checks": {
+        "headings": ["## What was drafted", "## Held for you", "## Review hand-off"],
+        "min_words": 60,
+        "code_word": true,
+        "judgment": "person"
+      }
+    }
+  ]
+}
