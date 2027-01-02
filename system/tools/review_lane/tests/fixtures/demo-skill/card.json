@@ -1,0 +1,4 @@
+{"skill": "demo-skill", "stages": [
+ {"id": "gather", "mode": "alone", "kind": "CODE", "prompt": "prompts/gather.md", "out": "out/gather.md", "inputs": [], "checks": {"headings": ["Gathered"]}},
+ {"id": "write", "mode": "talk", "kind": "AI", "prompt": "prompts/write.md", "out": "out/write.md", "inputs": ["out/gather.md"], "checks": {"forbid": [{"pattern": "TODO"}]}}
+]}

@@ -23,7 +23,7 @@ Five unit classes (schema v1's `UNIT_TYPES`):
               harvested — found and closed by B2.2 (2026-09-15) the first time this
               register was used to write the real wiring files, not a new capability
               added on purpose (schema-v1.md's "if" section has the incident).
-  tool      — every `.py`/`.sh` file under `system/tools/` or `shared/` in either repo, T1's exact governed-dir
+  tool      — every `.py`/`.sh` file under `system/tools/`, `system/parts/` or `shared/` in either repo, T1's exact governed-dir
               + exempt-test-class rules (`t1_caller_detection.py`), disk-walked.
   skill     — every `.claude/skills/**/SKILL.md` in either repo, `name`/`description` read
               straight off its own frontmatter — no re-summarizing (B1.1 (b)'s "0 hand-annotation"
@@ -449,7 +449,8 @@ def carry_forward_protects_permissions(rows, prior_register_path):
 # ---------------------------------------------------------------------------
 # Governed tool folders. `shared/` added 2026-10-29 (v2 step 1.3): the shared layer's .py/.sh were
 # never scanned, so every shared tool escaped the register. Same `type: tool`, same exempt-test rules.
-TOOL_DIRS = ("system/tools", "shared")
+# `system/parts/` added 2027-01-01: without it --update-register dropped every parts row.
+TOOL_DIRS = ("system/tools", "system/parts", "shared")
 
 
 def harvest_tools(public_root, private_root):
