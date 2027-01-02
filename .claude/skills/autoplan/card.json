@@ -1,0 +1,102 @@
+{
+  "_readme": "The /autoplan planning half, run by system/parts/stage_runner.py. Step 02 runs the canon review on any unreviewed member BEFORE anything is planned; its forbid check keeps a run whose review has not passed from ever reaching the plan. Every step is alone: the person's items become Owner: HUMAN cards in the plan, where the plan runner stops. plan.md and the skeleton are not listed as extra: check_plan.py checks them, and the finish guard would count their open cards as unfinished work. Rules: system/templates/skill-template/CONTRACT.md section 2.",
+  "skill": "autoplan",
+  "stop_limit": 3,
+  "stages": [
+    {
+      "id": "01-intake",
+      "mode": "alone",
+      "kind": "CODE",
+      "prompt": "prompts/01-intake.md",
+      "out": "out/01-intake.md",
+      "extra": ["out/intake.json"],
+      "inputs": [],
+      "checks": {"headings": ["## Input", "## Review status", "## Filing"], "min_words": 20, "code_word": true}
+    },
+    {
+      "id": "02-canon-review",
+      "mode": "alone",
+      "kind": "AI",
+      "prompt": "prompts/02-canon-review.md",
+      "out": "out/02-canon-review.md",
+      "extra": ["out/review.json"],
+      "inputs": ["out/01-intake.md", "out/intake.json"],
+      "checks": {
+        "headings": ["## Canon review", "## Result"],
+        "min_words": 10,
+        "forbid": [{"id": "planning-stopped", "term": "PLANNING STOPPED", "mode": "mention"}],
+        "code_word": true
+      }
+    },
+    {
+      "id": "03-gather",
+      "mode": "alone",
+      "kind": "CODE",
+      "prompt": "prompts/03-gather.md",
+      "out": "out/03-gather.md",
+      "extra": ["gather/packet.md", "gather/answer-ids.json"],
+      "inputs": ["out/02-canon-review.md", "out/intake.json"],
+      "checks": {"headings": ["## Packet", "## Answer by name", "## Skeleton"], "min_words": 30, "code_word": true}
+    },
+    {
+      "id": "04-draft",
+      "mode": "alone",
+      "kind": "AI",
+      "prompt": "prompts/04-draft.md",
+      "out": "out/04-draft.md",
+      "inputs": ["out/03-gather.md", "gather/packet.md", "gather/skeleton.plan.md", "gather/answer-ids.json"],
+      "checks": {
+        "headings": ["## Plan written", "## Answered by name"],
+        "min_words": 30,
+        "forbid": [{"id": "writer-failed", "term": "WRITER FAILED", "mode": "mention"}],
+        "code_word": true
+      }
+    },
+    {
+      "id": "05-check",
+      "mode": "alone",
+      "kind": "CODE",
+      "prompt": "prompts/05-check.md",
+      "out": "out/05-check.md",
+      "inputs": ["plan.md", "out/04-draft.md"],
+      "checks": {"headings": ["## Lint", "## Flags"], "min_words": 20, "code_word": true}
+    },
+    {
+      "id": "06-review",
+      "mode": "alone",
+      "kind": "AI",
+      "prompt": "prompts/06-review.md",
+      "out": "out/06-review.md",
+      "inputs": ["plan.md", "out/05-check.md", "gather/packet.md"],
+      "checks": {"headings": ["## Findings", "## For the person"], "min_words": 20, "code_word": true}
+    },
+    {
+      "id": "07-rewrite",
+      "mode": "alone",
+      "kind": "AI",
+      "prompt": "prompts/07-rewrite.md",
+      "out": "out/07-rewrite.md",
+      "inputs": ["plan.md", "out/06-review.md", "gather/skeleton.plan.md", "gather/packet.md"],
+      "checks": {
+        "headings": ["## Applied", "## Blind check", "## For the person"],
+        "min_words": 20,
+        "forbid": [{"id": "writer-failed", "term": "WRITER FAILED", "mode": "mention"}],
+        "code_word": true
+      }
+    },
+    {
+      "id": "08-land",
+      "mode": "alone",
+      "kind": "CODE",
+      "prompt": "prompts/08-land.md",
+      "out": "out/08-land.md",
+      "inputs": ["plan.md", "out/07-rewrite.md"],
+      "checks": {
+        "headings": ["## The one page"],
+        "min_words": 30,
+        "forbid": [{"id": "not-landed", "term": "NOT LANDED", "mode": "mention"}],
+        "code_word": true
+      }
+    }
+  ]
+}

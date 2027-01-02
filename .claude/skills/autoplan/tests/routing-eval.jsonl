@@ -1,0 +1,6 @@
+{"id": "S1", "prompt": "/autoplan ~/drafts/marc-checkin", "expect": "autoplan"}
+{"id": "S2", "prompt": "the marc check-in folder passed review, plan the build", "expect": "autoplan"}
+{"id": "S3", "prompt": "make a plan for this reviewed skill folder", "expect": "autoplan"}
+{"id": "N1", "prompt": "execute the plan", "expect": "build"}
+{"id": "N2", "prompt": "plan my week", "expect": "planning-weekly"}
+{"id": "N3", "prompt": "help me design a new skill for my budget", "expect": "skill-builder"}
